@@ -3,16 +3,13 @@
     public class EncodeRequest
     {
         /// <summary>
-        ///     
+        /// The input character to be encoded.
         /// </summary>
-        public string Message
-        {  
-            get; 
-            set; 
+        public string Input
+        {
+            get;
+            set;
         }
-
-
-
 
     }
 }

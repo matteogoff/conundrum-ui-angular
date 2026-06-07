@@ -1,6 +1,19 @@
 namespace conundrum_ui_angular.Server.Models
 {
-    public class CipherSettings
+    public interface ICipherSetting
+    {
+        DateOnly Date { get; set; }
+        List<RotorSetting> Rotors { get; set; }
+        ReflectorSetting Reflector { get; set; }
+        PlugBoardSetting Plugboard { get; set; }
+        string Name { get; set; }
+        string? Summary { get; set; }
+    }
+
+
+
+    public class CipherSetting : ICipherSetting
+
     {
         public DateOnly Date { get; set; }
 

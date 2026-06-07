@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_mempalace_mempalace__mempalace_list_rooms",
+      "Bash(npx nx *)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(sed 's/\\\\x1b\\\\[[0-9;]*m//g' buildhost2.log)",
+      "mcp__plugin_mempalace_mempalace__mempalace_diary_write"
+    ]
+  }
+}

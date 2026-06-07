@@ -16,9 +16,9 @@ namespace conundrum_ui_angular.Server.Controllers
         }
 
         [HttpGet(Name = "cipher/settings")]
-        public IEnumerable<CipherSettings> Get()
+        public IEnumerable<CipherSetting> Get()
         {
-            return Enumerable.Range(1, 5).Select(index => new CipherSettings
+            return Enumerable.Range(1, 5).Select(index => new CipherSetting
             {
                 Date = DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
                 Name = $"Cipher {index}",

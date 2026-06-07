@@ -1,15 +1,100 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "type": "chrome",
-            "request": "launch",
-            "name": "Launch Chrome against localhost",
-            "url": "http://localhost:8080",
-            "webRoot": "${workspaceFolder}"
-        }
-    ]
+  // Launch options for the Conundrum stack.
+  //  • API ............... the .NET 8 Web API (Swagger)
+  //  • Web ............... the Angular federation host + both remotes
+  //  • Remote (each) ..... a single remote served standalone
+  //  • Full stack ........ API + Web together (see "compounds")
+  // Tasks referenced via preLaunchTask live in tasks.json.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // .NET API only (no SPA proxy). Opens Swagger when listening.
+      "name": "API (.NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-server",
+      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net8.0/conundrum-ui-angular.Server.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/conundrum-ui-angular.Server",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "https://localhost:7020;http://localhost:5080",
+        "VaultUri": "https://conundrumkvdev.vault.azure.net/"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/swagger"
+      }
+    },
+    {
+      // .NET API with the ASP.NET SpaProxy enabled. This auto-launches the
+      // Angular app (npm start) the way the project template intends, so you do
+      // NOT also need the "Web" config below when using this one.
+      "name": "API + SPA proxy (.NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-server",
+      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net8.0/conundrum-ui-angular.Server.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/conundrum-ui-angular.Server",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "https://localhost:7020;http://localhost:5080",
+        "ASPNETCORE_HOSTINGSTARTUPASSEMBLIES": "Microsoft.AspNetCore.SpaProxy",
+        "VaultUri": "https://conundrumkvdev.vault.azure.net/"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/swagger"
+      }
+    },
+    {
+      // Federation host + both remotes, opened in Edge.
+      "name": "Web: shell + remotes (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-web",
+      "url": "https://localhost:50700",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
+    },
+    {
+      // Federation host + both remotes, opened in Chrome.
+      "name": "Web: shell + remotes (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "serve-web",
+      "url": "https://localhost:50700",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
+    },
+    {
+      // Encrypt/Decrypt remote served on its own (http, :50710).
+      "name": "Web: Encrypt/Decrypt remote only",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-encrypt-decrypt",
+      "url": "http://localhost:50710",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/encrypt-decrypt"
+    },
+    {
+      // Settings Config remote served on its own (http, :50720).
+      "name": "Web: Settings Config remote only",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-settings-config",
+      "url": "http://localhost:50720",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/settings-config"
+    }
+  ],
+  "compounds": [
+    {
+      // Run the API and the web app together.
+      "name": "Full stack (API + Web)",
+      "configurations": ["API (.NET)", "Web: shell + remotes (Edge)"],
+      "stopAll": true
+    }
+  ]
 }

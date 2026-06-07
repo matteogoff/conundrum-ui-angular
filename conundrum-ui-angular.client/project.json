@@ -1,7 +1,9 @@
 {
-  "$schema": "node_modules/nx/schemas/project-schema.json",
   "name": "conundrum-ui-angular.client",
+  "$schema": "node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "sourceRoot": "src",
+  "prefix": "app",
   "generators": {
     "@schematics/angular:component": {
       "standalone": false
@@ -13,15 +15,13 @@
       "standalone": false
     }
   },
-  "sourceRoot": "src",
-  "prefix": "app",
   "targets": {
     "build": {
-      "executor": "@angular-devkit/build-angular:application",
+      "executor": "@nx/angular:webpack-browser",
       "options": {
         "outputPath": "dist/conundrum-ui-angular.client",
         "index": "src/index.html",
-        "browser": "src/main.ts",
+        "main": "src/main.ts",
         "polyfills": [
           "zone.js"
         ],
@@ -35,7 +35,10 @@
         "styles": [
           "src/styles.css"
         ],
-        "scripts": []
+        "scripts": [],
+        "customWebpackConfig": {
+          "path": "./webpack.config.ts"
+        }
       },
       "configurations": {
         "production": {
@@ -51,7 +54,10 @@
               "maximumError": "8kB"
             }
           ],
-          "outputHashing": "all"
+          "outputHashing": "all",
+          "customWebpackConfig": {
+            "path": "./webpack.prod.config.ts"
+          }
         },
         "development": {
           "optimization": false,
@@ -62,7 +68,7 @@
       "defaultConfiguration": "production"
     },
     "serve": {
-      "executor": "@angular-devkit/build-angular:dev-server",
+      "executor": "@nx/angular:module-federation-dev-server",
       "configurations": {
         "production": {
           "buildTarget": "conundrum-ui-angular.client:build:production"

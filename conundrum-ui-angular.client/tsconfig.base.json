@@ -1,0 +1,21 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "moduleResolution": "bundler",
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@conundrum/shared-domain": ["libs/shared-domain/src/index.ts"],
+      "encryptDecrypt/Routes": [
+        "apps/encrypt-decrypt/src/app/remote-entry/entry.routes.ts"
+      ],
+      "settingsConfig/Routes": [
+        "apps/settings-config/src/app/remote-entry/entry.routes.ts"
+      ]
+    }
+  }
+}

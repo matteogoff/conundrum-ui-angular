@@ -43,12 +43,11 @@ namespace conundrum_ui_angular.Server.Factories
                 new Rotor("EKMFLGDQVZNTOWYHXUSPAIBRCJ", "F", name:"I")
             };
             var reflector = new Reflector("YRUHQSLDPXNGOKMIEBFZCWVJAT");
-            var plugboard = new Dictionary<char, char>
+            var plugboard = new PlugBoard
             {
-                {'A', 'K'},
-                {'K', 'A'}
+                {'A', 'K'}
             };
-            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard);
+            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard, [' ', '-']);
 
             return result;
         }
@@ -62,13 +61,12 @@ namespace conundrum_ui_angular.Server.Factories
                 new Rotor("BDFHJLCPRTXVZNYEIWGAKMUSQO", "F", name:"III")
             };
             var reflector = new Reflector("YRUHQSLDPXNGOKMIEBFZCWVJAT");
-            var plugboard = new Dictionary<char, char>
+            var plugboard = new PlugBoard
             {
-                {'C', 'J'},
-                {'J', 'C'}
+                {'C', 'J'}
             };
 
-            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard);
+            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard, [' ', '-']);
 
             return result;
         }

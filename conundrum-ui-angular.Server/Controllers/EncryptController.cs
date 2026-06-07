@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using conundrum_ui_angular.Server.Factories;
 using Conundrum.Crypto;
 using Conundrum.Enigma;
+using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Controllers
 {
@@ -22,19 +23,22 @@ namespace conundrum_ui_angular.Server.Controllers
             _cipher = EnigmaMachineFactory.Create(EnigmaPreset.OneRotor); // Using the factory to create the instance
         }
 
-        [HttpPut(Name = "message")]
-        public EncodeResponse EncodeMessage(EncodeRequest request)
+        [HttpPost(Name = "encode")]
+        public EncodeResponse EncodeCharacter(EncodeRequest request)
         {
-            var encodedMessage = new string(request.Message.Select(c => this._cipher.Encode(c)).ToArray());
-            return new EncodeResponse();
-        }
-
-        [HttpPost(Name = "character")]
-        public char EncodeCharacter(char input)
-        {
-            _logger.LogTrace($"Encoding {input} character");
-            char result = _cipher.Encode(input);
-            _logger.LogTrace($"Encoded {input} character as {result}");
+            if (request == null)
+            {
+                _logger.LogError("EncodeRequest is null");
+                throw new Exception("EncodeRequest is null");
+            }
+            _logger.LogTrace($"Encoding {request.Input} character");
+            EncodeResponse result = new EncodeResponse
+            {
+                Input = request.Input,
+                Output = new string(request.Input.Select(c => _cipher.Encode(c)).ToArray()),
+                Positions = _cipher.GetPositions()
+            };
+            _logger.LogTrace($"Encoded {result.Input} character as {result.Output}");
             return result;
         }
     }

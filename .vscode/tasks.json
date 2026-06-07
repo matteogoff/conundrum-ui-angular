@@ -1,0 +1,78 @@
+{
+  // Tasks that back the launch configurations in launch.json.
+  // For more information, visit: https://go.microsoft.com/fwlink/?LinkId=733558
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Builds the .NET API before launching it.
+      "label": "build-server",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
+      // Serves the federation HOST (shell) on https://localhost:50700.
+      // The Nx module-federation dev server also builds & serves both remotes
+      // (encryptDecrypt :50710, settingsConfig :50720). Uses the SSL cert that
+      // the package.json "prestart" step provisions via dotnet dev-certs.
+      "label": "serve-web",
+      "type": "npm",
+      "script": "start",
+      "path": "conundrum-ui-angular.client",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|All remotes started|server ready at|Live Development Server is listening|webpack compiled)"
+        }
+      },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Serves ONLY the encrypt/decrypt remote as a standalone app on :50710.
+      "label": "serve-encrypt-decrypt",
+      "type": "shell",
+      "command": "npx nx serve encryptDecrypt",
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|webpack compiled)"
+        }
+      },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Serves ONLY the settings-config remote as a standalone app on :50720.
+      "label": "serve-settings-config",
+      "type": "shell",
+      "command": "npx nx serve settingsConfig",
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|webpack compiled)"
+        }
+      },
+      "presentation": { "group": "web" }
+    }
+  ]
+}

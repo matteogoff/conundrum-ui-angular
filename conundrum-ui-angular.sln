@@ -1,29 +1,9 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.13.35919.96
+# Visual Studio Version 18
+VisualStudioVersion = 18.6.11806.211 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "conundrum-ui-angular.Server", "conundrum-ui-angular.Server\conundrum-ui-angular.Server.csproj", "{732E4F6C-49A5-46AE-9C11-3C41439099E0}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libs", "libs", "{6A573A82-5857-47BA-9FBE-6AF58A7FC2F6}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Model", "..\Conundrum.Core\Conundrum.Model\Conundrum.Model.csproj", "{447B721F-9724-931A-6934-ACE5CA171F0F}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Crypto", "..\Conundrum.Core\Conundrum.Crypto\Conundrum.Crypto.csproj", "{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma", "..\Conundrum.Core\Conundrum.Enyigma\Conundrum.Enigma.csproj", "{AE14F09B-9CC7-F4DB-2192-36C00110246B}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Ceasar", "..\Conundrum.Core\Conundrum.Ceasar\Conundrum.Ceasar.csproj", "{A684E191-5B1E-21DD-88D0-E9C1BAD10819}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Ceasar.Test.Unit", "..\Conundrum.Core\Tests\Conundrum.Ceasar.Test.Unit\Conundrum.Ceasar.Test.Unit.csproj", "{C06D8958-7578-8396-EBD6-DAFE998AE035}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma.Test.Unit", "..\Conundrum.Core\Tests\Conundrum.Enyigma.Tests.Unit\Conundrum.Enigma.Test.Unit.csproj", "{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Server.Tests.Unit", "Tests\Conundrum.Server.Tests.Unit\Conundrum.Server.Tests.Unit.csproj", "{ACCDD980-3FC8-4B43-AF18-227919FA9C1C}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Server.Tests.Integration", "Tests\Conundrum.Server.Tests.Integration\Conundrum.Server.Tests.Integration.csproj", "{D7C4D7BA-9B90-451B-802E-BBAC674983A4}"
 EndProject
 Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "conundrum-ui-angular.client", "conundrum-ui-angular.client\conundrum-ui-angular.client.esproj", "{90BBEA21-CD79-F997-6FD4-A92FC5E3CE52}"
 EndProject
@@ -37,38 +17,6 @@ Global
 		{732E4F6C-49A5-46AE-9C11-3C41439099E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{732E4F6C-49A5-46AE-9C11-3C41439099E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{732E4F6C-49A5-46AE-9C11-3C41439099E0}.Release|Any CPU.Build.0 = Release|Any CPU
-		{447B721F-9724-931A-6934-ACE5CA171F0F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{447B721F-9724-931A-6934-ACE5CA171F0F}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{447B721F-9724-931A-6934-ACE5CA171F0F}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{447B721F-9724-931A-6934-ACE5CA171F0F}.Release|Any CPU.Build.0 = Release|Any CPU
-		{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52}.Release|Any CPU.Build.0 = Release|Any CPU
-		{AE14F09B-9CC7-F4DB-2192-36C00110246B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{AE14F09B-9CC7-F4DB-2192-36C00110246B}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{AE14F09B-9CC7-F4DB-2192-36C00110246B}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{AE14F09B-9CC7-F4DB-2192-36C00110246B}.Release|Any CPU.Build.0 = Release|Any CPU
-		{A684E191-5B1E-21DD-88D0-E9C1BAD10819}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{A684E191-5B1E-21DD-88D0-E9C1BAD10819}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{A684E191-5B1E-21DD-88D0-E9C1BAD10819}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{A684E191-5B1E-21DD-88D0-E9C1BAD10819}.Release|Any CPU.Build.0 = Release|Any CPU
-		{C06D8958-7578-8396-EBD6-DAFE998AE035}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{C06D8958-7578-8396-EBD6-DAFE998AE035}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{C06D8958-7578-8396-EBD6-DAFE998AE035}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{C06D8958-7578-8396-EBD6-DAFE998AE035}.Release|Any CPU.Build.0 = Release|Any CPU
-		{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE}.Release|Any CPU.Build.0 = Release|Any CPU
-		{ACCDD980-3FC8-4B43-AF18-227919FA9C1C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{ACCDD980-3FC8-4B43-AF18-227919FA9C1C}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{ACCDD980-3FC8-4B43-AF18-227919FA9C1C}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{ACCDD980-3FC8-4B43-AF18-227919FA9C1C}.Release|Any CPU.Build.0 = Release|Any CPU
-		{D7C4D7BA-9B90-451B-802E-BBAC674983A4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{D7C4D7BA-9B90-451B-802E-BBAC674983A4}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{D7C4D7BA-9B90-451B-802E-BBAC674983A4}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{D7C4D7BA-9B90-451B-802E-BBAC674983A4}.Release|Any CPU.Build.0 = Release|Any CPU
 		{90BBEA21-CD79-F997-6FD4-A92FC5E3CE52}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{90BBEA21-CD79-F997-6FD4-A92FC5E3CE52}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{90BBEA21-CD79-F997-6FD4-A92FC5E3CE52}.Debug|Any CPU.Deploy.0 = Debug|Any CPU
@@ -78,16 +26,6 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
-	EndGlobalSection
-	GlobalSection(NestedProjects) = preSolution
-		{447B721F-9724-931A-6934-ACE5CA171F0F} = {6A573A82-5857-47BA-9FBE-6AF58A7FC2F6}
-		{19BA8AC1-A0A1-7BC6-D40F-7CA5BB852C52} = {6A573A82-5857-47BA-9FBE-6AF58A7FC2F6}
-		{AE14F09B-9CC7-F4DB-2192-36C00110246B} = {6A573A82-5857-47BA-9FBE-6AF58A7FC2F6}
-		{A684E191-5B1E-21DD-88D0-E9C1BAD10819} = {6A573A82-5857-47BA-9FBE-6AF58A7FC2F6}
-		{C06D8958-7578-8396-EBD6-DAFE998AE035} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
-		{606CFAA2-A8EE-5560-04EB-DBBD23EF79EE} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
-		{ACCDD980-3FC8-4B43-AF18-227919FA9C1C} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
-		{D7C4D7BA-9B90-451B-802E-BBAC674983A4} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {CF22C3C8-EBA3-4C0D-ABE0-67B32B5FB5B2}

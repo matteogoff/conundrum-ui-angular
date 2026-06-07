@@ -1,6 +1,6 @@
 @conundrum_ui_angular.Server_HostAddress = http://localhost:5080
 
-GET {{conundrum_ui_angular.Server_HostAddress}}/weatherforecast/
+GET {{conundrum_ui_angular.Server_HostAddress}}/encrypt/
 Accept: application/json
 
 ###

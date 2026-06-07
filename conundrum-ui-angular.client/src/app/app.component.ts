@@ -1,38 +1,29 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
+import { Router } from '@angular/router';
 
-interface WeatherForecast {
-  date: string;
-  temperatureC: number;
-  temperatureF: number;
-  summary: string;
+interface PageLink {
+  name: string;
+  route: string;
 }
 
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
+  styleUrl: './app.component.css',
   standalone: false,
-  styleUrl: './app.component.css'
 })
-export class AppComponent implements OnInit {
-  public forecasts: WeatherForecast[] = [];
+export class AppComponent {
+  title = 'Conundrum';
 
-  constructor(private http: HttpClient) {}
+  // Each link routes to a federated remote (see app-routing.module.ts).
+  pageLinks: PageLink[] = [
+    { name: 'Encrypt / Decrypt', route: '/encrypt-decrypt' },
+    { name: 'Settings Config', route: '/settings-config' },
+  ];
 
-  ngOnInit() {
-    this.getForecasts();
+  constructor(private router: Router) {}
+
+  navigateTo(route: string) {
+    this.router.navigate([route]);
   }
-
-  getForecasts() {
-    this.http.get<WeatherForecast[]>('/weatherforecast').subscribe(
-      (result) => {
-        this.forecasts = result;
-      },
-      (error) => {
-        console.error(error);
-      }
-    );
-  }
-
-  title = 'conundrum-ui-angular.client';
 }
