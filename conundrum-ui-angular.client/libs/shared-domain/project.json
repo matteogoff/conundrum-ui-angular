@@ -7,10 +7,11 @@
   "tags": [],
   "targets": {
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
+      "executor": "@angular/build:unit-test",
       "options": {
-        "jestConfig": "libs/shared-domain/jest.config.ts"
+        "buildTarget": "encryptDecrypt:esbuild:development",
+        "tsConfig": "libs/shared-domain/tsconfig.spec.json",
+        "runner": "vitest"
       }
     },
     "lint": {

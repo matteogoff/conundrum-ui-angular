@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.app.json",
+  "files": [
+    "../../libs/shared-domain/src/index.ts",
+    "src/app/remote-entry/entry.routes.ts"
+  ],
+  "include": [
+    "src/**/*.d.ts"
+  ]
+}

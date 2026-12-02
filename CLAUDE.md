@@ -12,7 +12,7 @@ Conundrum is a cipher-machine simulator in three layers:
 | --- | --- | --- | --- |
 | **Core** (engine + models) | [`Conundrum.Core/`](Conundrum.Core/) | .NET 8 libraries | [Conundrum.Core/CLAUDE.md](Conundrum.Core/CLAUDE.md) |
 | **Server** (Web API + host) | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 | [conundrum-ui-angular.Server/CLAUDE.md](conundrum-ui-angular.Server/CLAUDE.md) |
-| **Client** (UI) | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 19 + Nx + Module Federation | [conundrum-ui-angular.client/CLAUDE.md](conundrum-ui-angular.client/CLAUDE.md) |
+| **Client** (UI) | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 22 + Nx 23 + Vite (`@angular/build`) + Native Federation + Elf | [conundrum-ui-angular.client/CLAUDE.md](conundrum-ui-angular.client/CLAUDE.md) |
 
 Dependency direction: **Client → Server → Core**. The client never imports
 server/core code (it shares only JSON shapes); the server references Core; Core
@@ -24,14 +24,19 @@ depends on neither.
   the server or client — call the engine / the API.
 - **Don't break the Client → Server → Core direction.** No web concerns in Core;
   no server/core imports in the client.
-- **`VaultUri` + Azure auth are required to run the server.** `Program.cs` reads
-  Key Vault at startup; without `VaultUri` (set by the run profiles) and a logged-
-  in Azure identity it throws immediately.
+- **The server needs a MongoDB connection string.** Cipher settings live in a
+  document DB (local MongoDB via `docker compose up -d mongo` on :27018, or Azure
+  Cosmos DB for MongoDB). `VaultUri` is optional: when set (the run profiles set
+  it) Key Vault is loaded with `DefaultAzureCredential`. User secrets override
+  `appsettings.Development.json` — check them before assuming which DB you hit.
 - **Secrets never get committed.** DB connection strings and keys come from Key
   Vault / user secrets / env vars, not `appsettings.json` or source.
 - **Two parallel model families exist** — `Conundrum.Model` (domain/persistence)
   and `conundrum_ui_angular.Server.Models` (web DTOs). They are not
-  interchangeable; check the namespace.
+  interchangeable; check the namespace. Keep `Conundrum.Model` storage-agnostic:
+  BSON mapping lives in the server's `Persistence/MongoMappings.cs`.
+- **`Conundrum.Core` is a separate git repo** (nested, not yet a submodule of this
+  one). Commit Core changes there.
 
 ## Run
 
@@ -40,6 +45,7 @@ depends on neither.
 cd conundrum-ui-angular.Server && dotnet run     # API+Swagger https://localhost:7020/swagger
 
 # Or run parts manually:
+docker compose up -d mongo                        # local MongoDB on :27018
 cd conundrum-ui-angular.client && npm start       # host :50700 + remotes :50710/:50720
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # one remote :50710
 ```
@@ -54,16 +60,16 @@ Ports: host **50700**, encrypt/decrypt **50710**, settings-config **50720**, API
 
 ```bash
 dotnet test Conundrum.Core/Conundrum.Core.sln     # cipher engine — xUnit
+dotnet test conundrum-ui-angular.sln              # server unit + integration (Docker/Testcontainers)
 
 cd conundrum-ui-angular.client
-npx nx test                       # host shell — Karma/Jasmine
-npx nx test encryptDecrypt        # remotes + shared-domain — Jest
-npx nx run-many -t test           # all client projects
+npx nx run-many -t test           # all client projects — Vitest (@angular/build:unit-test)
+npx nx test shared-domain         # one project
 ```
 
-- **Test runners differ:** Core = xUnit; client host = Karma/Jasmine; client
-  remotes + `shared-domain` = Jest. Don't assume one command covers everything.
-- **The server has no test project yet** — verify via Swagger or the
+- **Runners:** .NET = xUnit (server integration tests start a `mongo:7`
+  container, so Docker must be running); client = Vitest everywhere.
+- Manual API checks: Swagger or the
   [`.http`](conundrum-ui-angular.Server/conundrum-ui-angular.Server.http) file.
 
 ## Build
@@ -71,7 +77,7 @@ npx nx run-many -t test           # all client projects
 ```bash
 dotnet build Conundrum.Core/Conundrum.Core.sln
 dotnet build conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj
-cd conundrum-ui-angular.client && npx nx build
+cd conundrum-ui-angular.client && npx nx run-many -t build
 # Container (build from repo root so both projects are in context):
 docker build -t conundrum -f conundrum-ui-angular.Server/Dockerfile .
 ```
@@ -85,7 +91,10 @@ docker build -t conundrum -f conundrum-ui-angular.Server/Dockerfile .
 
 - **.NET:** net8.0, nullable + implicit usings enabled, XML doc comments on
   public members.
-- **Angular:** Nx-driven; import shared code via `@conundrum/shared-domain`; all
-  API access goes through `CipherApiService` at relative `/api`. Remote names are
-  wired in multiple places — see the client `CLAUDE.md` before renaming/adding.
+- **Angular:** Nx-driven, standalone + OnPush; import shared code via
+  `@conundrum/shared-domain`; all API access goes through `CipherApiService` at
+  relative `/api`, and shared state through the Elf `CiphersRepository`. Remote
+  names are wired in multiple places — see the client `CLAUDE.md` before
+  renaming/adding. Use `npm ci` (npm 10.9 `npm install` without a lockfile
+  crashes; use `npx npm@11 install` to change deps).
 - Commit only when asked; this is a single-`master`-branch repo.

@@ -5,6 +5,7 @@
       <a [routerLink]="link.route" routerLinkActive="active">{{ link.name }}</a>
     }
   </nav>
+  <p class="shell-active">Active cipher: {{ ciphers.active()?.name ?? 'server preset' }}</p>
 </header>
 
 <main class="shell-main">

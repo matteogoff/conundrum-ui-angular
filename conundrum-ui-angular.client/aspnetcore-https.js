@@ -23,6 +23,15 @@ if (!fs.existsSync(baseFolder)) {
     fs.mkdirSync(baseFolder, { recursive: true });
 }
 
+// The dev server reads the certificate from a fixed, workspace-relative path
+// (see the host's `serve-original:ssl` configuration), so copy it into .certs/.
+const localFolder = path.join(__dirname, '.certs');
+function copyToWorkspace() {
+  fs.mkdirSync(localFolder, { recursive: true });
+  fs.copyFileSync(certFilePath, path.join(localFolder, 'dev.pem'));
+  fs.copyFileSync(keyFilePath, path.join(localFolder, 'dev.key'));
+}
+
 if (!fs.existsSync(certFilePath) || !fs.existsSync(keyFilePath)) {
   spawn('dotnet', [
     'dev-certs',
@@ -33,5 +42,12 @@ if (!fs.existsSync(certFilePath) || !fs.existsSync(keyFilePath)) {
     'Pem',
     '--no-password',
   ], { stdio: 'inherit', })
-  .on('exit', (code) => process.exit(code));
+  .on('exit', (code) => {
+    if (code === 0) {
+      copyToWorkspace();
+    }
+    process.exit(code);
+  });
+} else {
+  copyToWorkspace();
 }

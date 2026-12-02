@@ -1,4 +1,7 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
+# Build from the repository root so the server, client and Conundrum.Core are all in context:
+#   docker build -t conundrum -f conundrum-ui-angular.Server/Dockerfile .
+# Run with a MongoDB / Cosmos DB for MongoDB connection string (or VaultUri + Azure identity):
+#   docker run -p 8080:8080 -e ConnectionStrings__ConundrumDBConnection="mongodb://host.docker.internal:27018" conundrum
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
@@ -7,22 +10,33 @@ WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081
 
+# Builds the Angular host and both native-federation remotes.
+FROM node:22-bookworm-slim AS client
+WORKDIR /src/conundrum-ui-angular.client
+COPY ["conundrum-ui-angular.client/package.json", "conundrum-ui-angular.client/package-lock.json", "./"]
+RUN npm ci
+COPY conundrum-ui-angular.client/ ./
+RUN NX_DAEMON=false NX_NO_CLOUD=true npx nx run-many -t build --configuration=production \
+    -p conundrum-ui-angular.client encryptDecrypt settingsConfig
+# Lay out wwwroot: host at the root, remotes under /remotes/<name>/, and a manifest
+# that points the host at those same-origin remote entries.
+RUN mkdir -p /wwwroot/remotes \
+ && cp -r dist/conundrum-ui-angular.client/browser/. /wwwroot/ \
+ && cp -r dist/apps/encrypt-decrypt/browser /wwwroot/remotes/encrypt-decrypt \
+ && cp -r dist/apps/settings-config/browser /wwwroot/remotes/settings-config \
+ && cp deploy/federation.manifest.json /wwwroot/federation.manifest.json
 
 # This stage is used to build the service project
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS with-node
-RUN apt-get update
-RUN apt-get install curl
-RUN curl -sL https://deb.nodesource.com/setup_20.x | bash
-RUN apt-get -y install nodejs
-RUN npm install -g @angular/cli
-
-FROM with-node AS build
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj", "conundrum-ui-angular.Server/"]
-COPY ["conundrum-ui-angular.client/conundrum-ui-angular.client.esproj", "conundrum-ui-angular.client/"]
+COPY ["Conundrum.Core/Conundrum.Model/Conundrum.Model.csproj", "Conundrum.Core/Conundrum.Model/"]
+COPY ["Conundrum.Core/Conundrum.Crypto/Conundrum.Crypto.csproj", "Conundrum.Core/Conundrum.Crypto/"]
+COPY ["Conundrum.Core/Conundrum.Enyigma/Conundrum.Enigma.csproj", "Conundrum.Core/Conundrum.Enyigma/"]
 RUN dotnet restore "./conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj"
-COPY . .
+COPY conundrum-ui-angular.Server/ conundrum-ui-angular.Server/
+COPY Conundrum.Core/ Conundrum.Core/
 WORKDIR "/src/conundrum-ui-angular.Server"
 RUN dotnet build "./conundrum-ui-angular.Server.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
@@ -35,4 +49,5 @@ RUN dotnet publish "./conundrum-ui-angular.Server.csproj" -c $BUILD_CONFIGURATIO
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY --from=client /wwwroot ./wwwroot
 ENTRYPOINT ["dotnet", "conundrum-ui-angular.Server.dll"]

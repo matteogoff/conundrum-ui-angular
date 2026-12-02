@@ -1,15 +1,19 @@
-﻿namespace conundrum_ui_angular.Server.Models
+using System.ComponentModel.DataAnnotations;
+
+namespace conundrum_ui_angular.Server.Models
 {
     public class EncodeRequest
     {
         /// <summary>
-        /// The input character to be encoded.
+        /// The message to be encoded. Letters are upper-cased before encoding.
         /// </summary>
-        public string Input
-        {
-            get;
-            set;
-        }
+        [Required(AllowEmptyStrings = true)]
+        [MaxLength(10_000)]
+        public string Input { get; set; } = string.Empty;
 
+        /// <summary>
+        /// The stored cipher setting to encode with; when omitted the one-rotor preset is used.
+        /// </summary>
+        public string? CipherSettingId { get; set; }
     }
 }

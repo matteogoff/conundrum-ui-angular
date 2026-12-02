@@ -1,15 +1,9 @@
-﻿<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.2191419">
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.2191419">
   <PropertyGroup>
     <StartupCommand>npm start</StartupCommand>
-    <JavaScriptTestFramework>Jasmine</JavaScriptTestFramework>
     <!-- Allows the build (or compile) script located on package.json to run on Build -->
     <ShouldRunBuildScript>false</ShouldRunBuildScript>
-    <!-- Folder where production build objects will be placed -->
-    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist\conundrum-ui-angular.client\</BuildOutputFolder>
+    <!-- Folder where production build objects will be placed (host only; remotes build to dist/apps/*) -->
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist\conundrum-ui-angular.client\browser\</BuildOutputFolder>
   </PropertyGroup>
-  <ItemGroup>
-    <Folder Include="src\app\comp\" />
-    <Folder Include="src\app\page\" />
-    <Folder Include="src\app\store\" />
-  </ItemGroup>
 </Project>

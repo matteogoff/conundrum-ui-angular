@@ -1,6 +1,6 @@
-using System;
 using Conundrum.Crypto;
 using Conundrum.Enigma;
+using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Factories
 {
@@ -12,6 +12,8 @@ namespace conundrum_ui_angular.Server.Factories
 
     public static class EnigmaMachineFactory
     {
+        private const string Reflector = "YRUHQSLDPXNGOKMIEBFZCWVJAT";
+
         /// <summary>
         /// Creates a pre-configured EnigmaMachine instance.
         /// </summary>
@@ -19,56 +21,43 @@ namespace conundrum_ui_angular.Server.Factories
         /// <returns>A configured EnigmaMachine instance.</returns>
         public static ICipherMachine Create(EnigmaPreset preset)
         {
-            ICipherMachine machine = null;
-
-            switch (preset)
-            {
-                case EnigmaPreset.OneRotor:
-                    machine = ConfigureOneRotor();
-                    break;
-                case EnigmaPreset.ThreeRotor:
-                    machine = ConfigureThreeRotor();
-                    break;
-                default:
-                    throw new ArgumentException($"Unknown preset: {preset}");
-            }
-
-            return machine;
+            return new EnigmaMachine(CreateSetting(preset));
         }
 
-        private static ICipherMachine ConfigureOneRotor()
+        /// <summary>
+        /// Creates the settings for a preset, e.g. to seed the settings store.
+        /// </summary>
+        /// <param name="preset">The preset configuration to use.</param>
+        /// <returns>A new, unsaved <see cref="EnigmaMachineSetting"/>.</returns>
+        public static EnigmaMachineSetting CreateSetting(EnigmaPreset preset)
         {
-            var rotors = new List<Rotor>
+            return preset switch
             {
-                new Rotor("EKMFLGDQVZNTOWYHXUSPAIBRCJ", "F", name:"I")
+                EnigmaPreset.OneRotor => new EnigmaMachineSetting
+                {
+                    Name = "One rotor preset",
+                    Summary = "Rotor I, reflector B, plug A-K",
+                    Rotors = { new RotorSetting { Name = "I", Map = "EKMFLGDQVZNTOWYHXUSPAIBRCJ", Notches = "F" } },
+                    Reflector = new ReflectorSetting { Name = "Reflector", Map = Reflector },
+                    Plugboard = new PlugBoardSetting { Pairs = { "AK" } },
+                    BypassCharacters = { ' ', '-' },
+                },
+                EnigmaPreset.ThreeRotor => new EnigmaMachineSetting
+                {
+                    Name = "Three rotor preset",
+                    Summary = "Rotors I-II-III, reflector B, plug C-J",
+                    Rotors =
+                    {
+                        new RotorSetting { Name = "I", Map = "EKMFLGDQVZNTOWYHXUSPAIBRCJ", Notches = "Q" },
+                        new RotorSetting { Name = "II", Map = "AJDKSIRUXBLHWTMCQGZNPYFVOE", Notches = "D" },
+                        new RotorSetting { Name = "III", Map = "BDFHJLCPRTXVZNYEIWGAKMUSQO", Notches = "F" },
+                    },
+                    Reflector = new ReflectorSetting { Name = "Reflector", Map = Reflector },
+                    Plugboard = new PlugBoardSetting { Pairs = { "CJ" } },
+                    BypassCharacters = { ' ', '-' },
+                },
+                _ => throw new ArgumentException($"Unknown preset: {preset}", nameof(preset)),
             };
-            var reflector = new Reflector("YRUHQSLDPXNGOKMIEBFZCWVJAT");
-            var plugboard = new PlugBoard
-            {
-                {'A', 'K'}
-            };
-            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard, [' ', '-']);
-
-            return result;
-        }
-
-        private static ICipherMachine ConfigureThreeRotor()
-        {
-            var rotors = new List<Rotor>
-            {
-                new Rotor("EKMFLGDQVZNTOWYHXUSPAIBRCJ", "Q", name:"I"),
-                new Rotor("AJDKSIRUXBLHWTMCQGZNPYFVOE", "D", name:"II"),
-                new Rotor("BDFHJLCPRTXVZNYEIWGAKMUSQO", "F", name:"III")
-            };
-            var reflector = new Reflector("YRUHQSLDPXNGOKMIEBFZCWVJAT");
-            var plugboard = new PlugBoard
-            {
-                {'C', 'J'}
-            };
-
-            ICipherMachine result = new EnigmaMachine(rotors, reflector, plugboard, [' ', '-']);
-
-            return result;
         }
     }
 }

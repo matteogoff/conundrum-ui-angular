@@ -6,14 +6,20 @@
   "sourceRoot": "apps/encrypt-decrypt/src",
   "tags": [],
   "targets": {
-    "build": {
-      "executor": "@nx/angular:webpack-browser",
-      "outputs": ["{options.outputPath}"],
+    "esbuild": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/encrypt-decrypt",
         "index": "apps/encrypt-decrypt/src/index.html",
-        "main": "apps/encrypt-decrypt/src/main.ts",
-        "polyfills": ["zone.js"],
+        "browser": "apps/encrypt-decrypt/src/main.ts",
+        "polyfills": [
+          "zone.js",
+          "es-module-shims"
+        ],
         "tsConfig": "apps/encrypt-decrypt/tsconfig.app.json",
         "assets": [
           {
@@ -21,81 +27,110 @@
             "input": "apps/encrypt-decrypt/public"
           }
         ],
-        "styles": ["apps/encrypt-decrypt/src/styles.css"],
-        "scripts": [],
-        "customWebpackConfig": {
-          "path": "apps/encrypt-decrypt/webpack.config.ts"
-        }
+        "styles": [
+          "apps/encrypt-decrypt/src/styles.css"
+        ],
+        "scripts": []
       },
       "configurations": {
         "production": {
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
+              "maximumWarning": "500kB",
+              "maximumError": "1MB"
             },
             {
               "type": "anyComponentStyle",
-              "maximumWarning": "4kb",
-              "maximumError": "8kb"
+              "maximumWarning": "4kB",
+              "maximumError": "8kB"
             }
           ],
-          "outputHashing": "all",
-          "customWebpackConfig": {
-            "path": "apps/encrypt-decrypt/webpack.prod.config.ts"
-          }
+          "outputHashing": "all"
         },
         "development": {
-          "buildOptimizer": false,
           "optimization": false,
-          "vendorChunk": true,
           "extractLicenses": false,
           "sourceMap": true,
           "namedChunks": true
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
-    "serve": {
-      "executor": "@nx/angular:dev-server",
+    "build": {
+      "executor": "@angular-architects/native-federation:build",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
       "options": {
-        "port": 50710,
-        "publicHost": "http://localhost:50710"
+        "cacheExternalArtifacts": true,
+        "tsConfig": "apps/encrypt-decrypt/tsconfig.federation.json",
+        "outputPath": "dist/apps/encrypt-decrypt"
       },
       "configurations": {
         "production": {
-          "buildTarget": "encryptDecrypt:build:production"
+          "target": "encryptDecrypt:esbuild:production"
         },
         "development": {
-          "buildTarget": "encryptDecrypt:build:development"
+          "target": "encryptDecrypt:esbuild:development",
+          "dev": true
         }
+      }
+    },
+    "serve-original": {
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 50710
       },
-      "defaultConfiguration": "development"
+      "configurations": {
+        "production": {
+          "buildTarget": "encryptDecrypt:esbuild:production"
+        },
+        "development": {
+          "buildTarget": "encryptDecrypt:esbuild:development"
+        }
+      }
+    },
+    "serve": {
+      "executor": "@angular-architects/native-federation:build",
+      "continuous": true,
+      "options": {
+        "target": "encryptDecrypt:serve-original:development",
+        "tsConfig": "apps/encrypt-decrypt/tsconfig.federation.json",
+        "rebuildDelay": 500,
+        "cacheExternalArtifacts": true,
+        "dev": true,
+        "devServer": true,
+        "port": 0
+      }
     },
     "extract-i18n": {
-      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "executor": "@angular/build:extract-i18n",
       "options": {
-        "buildTarget": "encryptDecrypt:build"
+        "buildTarget": "encryptDecrypt:esbuild"
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "buildTarget": "encryptDecrypt:esbuild:development",
+        "tsConfig": "apps/encrypt-decrypt/tsconfig.spec.json",
+        "runner": "vitest"
       }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/encrypt-decrypt/jest.config.ts"
-      }
     },
     "serve-static": {
       "executor": "@nx/web:file-server",
       "defaultConfiguration": "production",
       "options": {
         "buildTarget": "encryptDecrypt:build",
+        "staticFilePath": "dist/apps/encrypt-decrypt/browser",
         "port": 50710,
-        "watch": false
+        "watch": false,
+        "cors": true
       },
       "configurations": {
         "development": {

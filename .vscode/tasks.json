@@ -19,9 +19,10 @@
     },
     {
       // Serves the federation HOST (shell) on https://localhost:50700.
-      // The Nx module-federation dev server also builds & serves both remotes
-      // (encryptDecrypt :50710, settingsConfig :50720). Uses the SSL cert that
-      // the package.json "prestart" step provisions via dotnet dev-certs.
+      // The host's serve target depends on both remotes' serve targets, so this
+      // also starts encryptDecrypt (:50710) and settingsConfig (:50720) via
+      // Native Federation. Uses the SSL cert that the package.json "prestart"
+      // step provisions via dotnet dev-certs (copied to .certs/).
       "label": "serve-web",
       "type": "npm",
       "script": "start",
@@ -33,7 +34,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|All remotes started|server ready at|Live Development Server is listening|webpack compiled)"
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|All remotes started|server ready at|Live Development Server is listening|Watching for file changes)"
         }
       },
       "presentation": { "group": "web" }
@@ -51,7 +52,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|webpack compiled)"
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|Watching for file changes)"
         }
       },
       "presentation": { "group": "web" }
@@ -69,7 +70,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|webpack compiled)"
+          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|Watching for file changes)"
         }
       },
       "presentation": { "group": "web" }

@@ -6,14 +6,20 @@
   "sourceRoot": "apps/settings-config/src",
   "tags": [],
   "targets": {
-    "build": {
-      "executor": "@nx/angular:webpack-browser",
-      "outputs": ["{options.outputPath}"],
+    "esbuild": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/settings-config",
         "index": "apps/settings-config/src/index.html",
-        "main": "apps/settings-config/src/main.ts",
-        "polyfills": ["zone.js"],
+        "browser": "apps/settings-config/src/main.ts",
+        "polyfills": [
+          "zone.js",
+          "es-module-shims"
+        ],
         "tsConfig": "apps/settings-config/tsconfig.app.json",
         "assets": [
           {
@@ -21,81 +27,110 @@
             "input": "apps/settings-config/public"
           }
         ],
-        "styles": ["apps/settings-config/src/styles.css"],
-        "scripts": [],
-        "customWebpackConfig": {
-          "path": "apps/settings-config/webpack.config.ts"
-        }
+        "styles": [
+          "apps/settings-config/src/styles.css"
+        ],
+        "scripts": []
       },
       "configurations": {
         "production": {
           "budgets": [
             {
               "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
+              "maximumWarning": "500kB",
+              "maximumError": "1MB"
             },
             {
               "type": "anyComponentStyle",
-              "maximumWarning": "4kb",
-              "maximumError": "8kb"
+              "maximumWarning": "4kB",
+              "maximumError": "8kB"
             }
           ],
-          "outputHashing": "all",
-          "customWebpackConfig": {
-            "path": "apps/settings-config/webpack.prod.config.ts"
-          }
+          "outputHashing": "all"
         },
         "development": {
-          "buildOptimizer": false,
           "optimization": false,
-          "vendorChunk": true,
           "extractLicenses": false,
           "sourceMap": true,
           "namedChunks": true
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
-    "serve": {
-      "executor": "@nx/angular:dev-server",
+    "build": {
+      "executor": "@angular-architects/native-federation:build",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
       "options": {
-        "port": 50720,
-        "publicHost": "http://localhost:50720"
+        "cacheExternalArtifacts": true,
+        "tsConfig": "apps/settings-config/tsconfig.federation.json",
+        "outputPath": "dist/apps/settings-config"
       },
       "configurations": {
         "production": {
-          "buildTarget": "settingsConfig:build:production"
+          "target": "settingsConfig:esbuild:production"
         },
         "development": {
-          "buildTarget": "settingsConfig:build:development"
+          "target": "settingsConfig:esbuild:development",
+          "dev": true
         }
+      }
+    },
+    "serve-original": {
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 50720
       },
-      "defaultConfiguration": "development"
+      "configurations": {
+        "production": {
+          "buildTarget": "settingsConfig:esbuild:production"
+        },
+        "development": {
+          "buildTarget": "settingsConfig:esbuild:development"
+        }
+      }
+    },
+    "serve": {
+      "executor": "@angular-architects/native-federation:build",
+      "continuous": true,
+      "options": {
+        "target": "settingsConfig:serve-original:development",
+        "tsConfig": "apps/settings-config/tsconfig.federation.json",
+        "rebuildDelay": 500,
+        "cacheExternalArtifacts": true,
+        "dev": true,
+        "devServer": true,
+        "port": 0
+      }
     },
     "extract-i18n": {
-      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "executor": "@angular/build:extract-i18n",
       "options": {
-        "buildTarget": "settingsConfig:build"
+        "buildTarget": "settingsConfig:esbuild"
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "buildTarget": "settingsConfig:esbuild:development",
+        "tsConfig": "apps/settings-config/tsconfig.spec.json",
+        "runner": "vitest"
       }
     },
     "lint": {
       "executor": "@nx/eslint:lint"
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "apps/settings-config/jest.config.ts"
-      }
     },
     "serve-static": {
       "executor": "@nx/web:file-server",
       "defaultConfiguration": "production",
       "options": {
         "buildTarget": "settingsConfig:build",
+        "staticFilePath": "dist/apps/settings-config/browser",
         "port": 50720,
-        "watch": false
+        "watch": false,
+        "cors": true
       },
       "configurations": {
         "development": {

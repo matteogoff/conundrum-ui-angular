@@ -6,96 +6,100 @@ the architectural overview; this file focuses on conventions and how to add code
 ## What this is
 
 The .NET 8 Web API host for Conundrum. It wraps the cipher engine in
-[`Conundrum.Core`](../Conundrum.Core/) behind HTTP endpoints, persists cipher
-settings via swappable MongoDB/Cosmos adapters, and serves the Angular SPA
-(`conundrum-ui-angular.client`). All real cipher logic belongs in
-`Conundrum.Core`, not here — this project is the web/hosting/persistence layer.
+[`Conundrum.Core`](../Conundrum.Core/) behind HTTP endpoints, stores cipher
+settings in a MongoDB-compatible document database (local MongoDB, or **Azure
+Cosmos DB for MongoDB** in Azure), and serves the Angular SPA. All real cipher
+logic belongs in `Conundrum.Core`, not here — this project is the
+web/hosting/persistence layer.
 
 ## Project map
 
-- **`Controllers/`** — `[ApiController]` endpoints under `api/[controller]`. Keep
-  them thin: validate, delegate to a factory/engine, shape the DTO response.
-- **`Factory/`** — `EnigmaMachineFactory` (preset machines via the `EnigmaPreset`
-  enum), `ConundrumDbFactory` (builds `IConundrumDBAdapter<T>` from config),
-  `ICryptoFactory`.
-- **`Adapters/`** — `IConundrumDBAdapter<T>` (CRUD + `InitializeAsync`) with
-  `ConundrumMongoDBAdapter<T>` and `ConundrumCosmosDBAdapter<T>`.
-- **`Models/`** — web request/response DTOs and server-side setting shapes.
-  Distinct from `Conundrum.Model`; don't confuse the two (see below).
-- **`Program.cs`** — bootstrap + middleware pipeline.
-- **`Properties/launchSettings.json`** — run profiles and the `VaultUri` env var.
+- **`Controllers/`** — `[ApiController]` endpoints under `api/[controller]`:
+  `EncryptController` (`POST api/encrypt`) and `CipherSettingsController` (CRUD on
+  `api/ciphersettings`). Keep them thin: map/validate, delegate, shape the DTO.
+- **`Persistence/`** — `ICipherSettingsRepository` + `MongoCipherSettingsRepository`,
+  `MongoOptions`, `MongoMappings` (BSON class maps), and
+  `CipherSettingsInitializer` (indexes + optional preset seeding at startup).
+- **`Factory/`** — `EnigmaMachineFactory`: preset `EnigmaMachineSetting`s
+  (`CreateSetting`) and machines built from them (`Create`).
+- **`Models/`** — web DTOs: `CipherSettingDto` (+ rotor/reflector records),
+  `CipherSettingMapper`, `EncodeRequest`/`EncodeResponse`.
+- **`Program.cs`** — bootstrap, DI, middleware pipeline.
 
 ## Key facts (read before editing)
 
-- **Startup needs `VaultUri`.** `Program.cs` calls
-  `Environment.GetEnvironmentVariable("VaultUri")!` and adds Azure Key Vault to
-  configuration. Without it (and Azure auth, e.g. `az login`) the app throws at
-  startup. The launch profiles already set it.
-- **Two `ICipherSetting` / `CipherSetting` / `RotorSetting` / `ReflectorSetting`
-  / `PlugBoardSetting` types exist** — one set in `conundrum_ui_angular.Server.Models`
-  (web DTOs) and one in `Conundrum.Model` (domain/persistence). They are *not*
-  interchangeable. Always check which namespace you're in.
-- **Persistence is generic over `T : IContainerCollection`** (from
-  `Conundrum.Model`). `T` supplies its own `CollectionName`;
-  `ConundrumDbFactory.Create<T>()` uses it to pick the Mongo collection.
-- **Connection strings** (`ConnectionStrings:ConundrumDBConnection`,
-  `:ConundrumDBName`) come from Key Vault / user secrets / env vars — never
-  hard-code or commit them. `appsettings.json` holds only logging + the App
-  Insights connection string.
-- Controllers currently `new` a machine per request through
-  `EnigmaMachineFactory`; machines are stateful (rotors advance on `Encode`), so a
-  fresh instance per request is intentional. Keep that in mind before introducing
-  DI singletons.
+- **`VaultUri` is optional.** When set (the launch profiles set it), Key Vault is
+  added to configuration via `DefaultAzureCredential`; without it the app uses
+  appsettings / user secrets / env vars only. In **Development**, an Azure sign-in
+  failure (e.g. Visual Studio's expired token inside the "Container (Dockerfile)"
+  profile, where `az`/PowerShell aren't available) logs a warning and skips Key
+  Vault; in other environments it still fails startup.
+- **Connection string resolution:** `Mongo:ConnectionString` →
+  `ConnectionStrings:ConundrumDBConnection` (Key Vault secret
+  `ConnectionStrings--ConundrumDBConnection`). Database: `Mongo:DatabaseName` →
+  `ConnectionStrings:ConundrumDBName` → `conundrum`. `appsettings.Development.json`
+  points at `mongodb://localhost:27018` (root `docker-compose.yml`), **but user
+  secrets override it** — this machine's user secrets point at Cosmos
+  `conundrumdb-dev`. Use `ConnectionStrings__ConundrumDBConnection` env var to
+  force local Mongo.
+- **`Mongo:SeedPresets`** (true in Development) inserts the two presets when no
+  Enigma settings exist — against whatever database the connection string names.
+- **Mongo concerns stay here.** `Conundrum.Model` is storage-agnostic (string
+  ids, no attributes); `MongoMappings.Register()` maps `Id` ↔ ObjectId, sets the
+  `_t` discriminator (`Enigma`, `Caesar`), camelCases element names, stores
+  `char` as string and unmaps `CollectionName`. Register new model types there.
+- **Two model families exist** — web DTOs in `conundrum_ui_angular.Server.Models`
+  and domain types in `Conundrum.Model`. Never return `Conundrum.Model` types from
+  a controller; map through `CipherSettingMapper`.
+- **Machines are stateful**, so `EncryptController` builds a fresh machine per
+  request (from the stored setting or the preset). Encoding therefore always
+  starts at the setting's starting positions; that's what makes decode = encode.
+- **Validation** uses `EnigmaSettingValidator` (Core) through
+  `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
+  (400). Invalid characters in encode input also return 400.
+- **Cosmos DB for MongoDB:** connection strings need `retryWrites=false`; sorting
+  needs an index (the initializer creates one on `name`); enable server-side
+  retry on the account for 429s.
 
 ## Conventions
 
 - Target **.NET 8**, nullable + implicit usings enabled — don't add redundant
-  `using` lines.
-- Root namespace is `conundrum_ui_angular.Server` (underscores).
+  `using` lines. Root namespace is `conundrum_ui_angular.Server` (underscores).
 - Controllers: `[ApiController]` + `[Route("api/[controller]")]`, constructor
-  injection of `ILogger<T>`, `[Http*]` attributes per action.
-- Logging via the injected `ILogger<T>` (`LogTrace`/`LogError`). The cipher engine
-  itself uses `Debug.WriteLine` — don't add that here.
-- XML doc comments on public members, matching the existing style.
+  injection, async actions taking a `CancellationToken`.
+- Logging via `ILogger<T>` with message templates; never log plaintext/ciphertext.
+- XML doc comments on public members.
 
 ## How to add code
 
 ### A new API endpoint
-1. Add an action to the relevant controller, or create a new
-   `[ApiController]` deriving from `ControllerBase` with
-   `[Route("api/[controller]")]`.
-2. Inject `ILogger<T>` via the constructor. Obtain cipher machines through a
-   factory, not by hand-wiring rotors in the controller.
-3. Define request/response shapes in `Models/` (don't expose `Conundrum.Model`
-   types directly across the API boundary).
-4. It auto-registers via `AddControllers()` / `MapControllers()`; verify it in
-   `/swagger`.
+1. Add an action to a controller (or a new `[ApiController]` class).
+2. Define request/response DTOs in `Models/`; map to/from `Conundrum.Model`.
+3. Get data through a repository interface registered in `Program.cs`.
+4. Add unit tests (`Tests/Conundrum.Server.Tests.Unit`, fake repository) and, for
+   persistence paths, an integration test (`Tests/Conundrum.Server.Tests.Integration`).
 
 ### A new Enigma preset
-Add a value to `EnigmaPreset` and a corresponding `Configure…` method +
-`switch` arm in `EnigmaMachineFactory`. Build the machine from
-`Conundrum.Enigma` types (`Rotor`, `Reflector`, `PlugBoard`).
+Add a value to `EnigmaPreset` and a `switch` arm in
+`EnigmaMachineFactory.CreateSetting`. Seeding picks it up automatically.
 
 ### A new persisted entity
-1. Model it in `Conundrum.Model` implementing `IContainerCollection` (it must
-   expose a `CollectionName`). Persistence types belong in the core model, not in
-   the server `Models/` folder.
-2. Resolve an adapter with `ConundrumDbFactory.Create<YourType>()`; it returns an
-   `IConundrumDBAdapter<YourType>`.
-3. For Cosmos support, the entity must implement `IPartitionKeyProvider`
-   (see `ConundrumCosmosDBAdapter<T>`).
+1. Model it in `Conundrum.Model` (string `Id`, plain get/set properties).
+2. Register its class map in `MongoMappings.Register()`.
+3. Add a repository interface + Mongo implementation in `Persistence/` and
+   register it as a singleton in `Program.cs`; add indexes in the initializer.
 
-### A new persistence back end
-Implement `IConundrumDBAdapter<T>` and wire it up in `ConundrumDbFactory`
-(mirror the existing Mongo path). Keep the generic `T : IContainerCollection`
-constraint.
-
-## Build & run
+## Build, run & test
 
 ```bash
-# from this directory; launch profiles supply VaultUri (Azure auth required)
-dotnet run
+docker compose up -d mongo        # from the repo root: local Mongo on :27018
+dotnet run                        # launch profile (sets VaultUri); or:
+ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
+
+dotnet test ../conundrum-ui-angular.sln   # unit + integration (Docker required)
 ```
 
-Swagger UI: `https://localhost:7020/swagger` (Development). For Docker, use the
-multi-stage [`Dockerfile`](Dockerfile) with the repo root as build context.
+Swagger UI: `https://localhost:7020/swagger` (Development). Requests for manual
+testing are in [`conundrum-ui-angular.Server.http`](conundrum-ui-angular.Server.http).
+The [`Dockerfile`](Dockerfile) (build from the repo root) builds the client too
+and lays out `wwwroot/` with the host plus `remotes/<name>/`.

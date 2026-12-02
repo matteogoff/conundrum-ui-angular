@@ -3,10 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { EncodeRequest, EncodeResponse } from '../models/encode.models';
 import { EnigmaMachineSetting } from '../models/enigma.models';
-import {
-  ActiveAssignmentQuery,
-  CipherAssignment,
-} from '../models/cipher-assignment';
 
 /**
  * Single client for the Conundrum .NET API. Shared by both remotes so request
@@ -26,18 +22,15 @@ export class CipherApiService {
     return this.http.post<EncodeResponse>(`${this.base}/encrypt`, request);
   }
 
-  // --- Cipher settings (the reusable "Ciphers" collection) ---
+  // --- Cipher settings (the "Ciphers" document collection) ---
 
-  listSettings(ownerUserId?: string): Observable<EnigmaMachineSetting[]> {
-    const url = ownerUserId
-      ? `${this.base}/ciphersettings?ownerUserId=${encodeURIComponent(ownerUserId)}`
-      : `${this.base}/ciphersettings`;
-    return this.http.get<EnigmaMachineSetting[]>(url);
+  listSettings(): Observable<EnigmaMachineSetting[]> {
+    return this.http.get<EnigmaMachineSetting[]>(`${this.base}/ciphersettings`);
   }
 
   getSetting(id: string): Observable<EnigmaMachineSetting> {
     return this.http.get<EnigmaMachineSetting>(
-      `${this.base}/ciphersettings/${id}`,
+      `${this.base}/ciphersettings/${encodeURIComponent(id)}`,
     );
   }
 
@@ -51,40 +44,17 @@ export class CipherApiService {
   }
 
   updateSetting(
-    setting: EnigmaMachineSetting,
+    setting: EnigmaMachineSetting & { id: string },
   ): Observable<EnigmaMachineSetting> {
     return this.http.put<EnigmaMachineSetting>(
-      `${this.base}/ciphersettings/${setting.id}`,
+      `${this.base}/ciphersettings/${encodeURIComponent(setting.id)}`,
       setting,
     );
   }
 
   deleteSetting(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.base}/ciphersettings/${id}`);
-  }
-
-  // --- Assignments (recipient + time-range) ---
-
-  createAssignment(
-    assignment: CipherAssignment,
-  ): Observable<CipherAssignment> {
-    return this.http.post<CipherAssignment>(
-      `${this.base}/assignments`,
-      assignment,
-    );
-  }
-
-  activeAssignments(
-    query: ActiveAssignmentQuery,
-  ): Observable<CipherAssignment[]> {
-    const params = new URLSearchParams({
-      recipientUserId: query.recipientUserId,
-    });
-    if (query.at) {
-      params.set('at', query.at);
-    }
-    return this.http.get<CipherAssignment[]>(
-      `${this.base}/assignments?${params.toString()}`,
+    return this.http.delete<void>(
+      `${this.base}/ciphersettings/${encodeURIComponent(id)}`,
     );
   }
 }
