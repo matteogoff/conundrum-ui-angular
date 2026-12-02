@@ -1,0 +1,4 @@
+{
+  "encryptDecrypt": "http://localhost:50710/remoteEntry.json",
+  "settingsConfig": "http://localhost:50720/remoteEntry.json"
+}

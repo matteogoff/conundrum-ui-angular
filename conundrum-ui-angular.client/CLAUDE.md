@@ -5,56 +5,77 @@ architectural overview; this file focuses on conventions and how to add code.
 
 ## What this is
 
-An **Nx 20.7 monorepo** (Angular 19, Webpack Module Federation) that is the UI for
-Conundrum. A **host shell** lazy-loads two **remote** micro-frontends, and all of
-them share a domain library. It calls the .NET API in
-[`conundrum-ui-angular.Server`](../conundrum-ui-angular.Server/); cipher logic
-itself lives in [`Conundrum.Core`](../Conundrum.Core/) — never reimplement it here.
+An **Nx 23 monorepo** (Angular 22, esbuild/Vite via `@angular/build`, **Native
+Federation**) that is the UI for Conundrum. A **host shell** lazy-loads two
+**remote** micro-frontends, and all of them share a domain library. It calls the
+.NET API in [`conundrum-ui-angular.Server`](../conundrum-ui-angular.Server/);
+cipher logic itself lives in [`Conundrum.Core`](../Conundrum.Core/) — never
+reimplement it here.
 
 ## Project map
 
 - **Host** `conundrum-ui-angular.client` — root `src/`, `project.json`,
-  `module-federation.config.ts`. NgModule-based (`AppModule`). Owns navigation
-  and the root router; lazy-loads remotes. Dev port **50700**.
-- **Remote** `encryptDecrypt` — `apps/encrypt-decrypt/`. Standalone components.
-  Exposes `./Routes`. Dev port **50710**.
-- **Remote** `settingsConfig` — `apps/settings-config/`. Standalone components.
-  Exposes `./Routes`.
+  `federation.config.mjs`, `public/federation.manifest.json`. Standalone
+  bootstrap (`src/bootstrap.ts` + `src/app/app.config.ts`). Owns navigation and
+  the root router; lazy-loads remotes. Dev port **50700** (HTTPS).
+- **Remote** `encryptDecrypt` — `apps/encrypt-decrypt/`. Exposes `./Routes`.
+  Dev port **50710**.
+- **Remote** `settingsConfig` — `apps/settings-config/`. Exposes `./Routes`.
+  Dev port **50720**.
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
-  Models, `CipherApiService`, Elf store. Re-exported from `src/index.ts`.
+  Models, `CipherApiService`, `describeApiError`, and the Elf store
+  (`CiphersRepository`). Re-exported from `src/index.ts`.
 
-## Module Federation rules (read before editing)
+## Build targets (per app `project.json`)
+
+- `esbuild` — the real `@angular/build:application` build.
+- `build` — `@angular-architects/native-federation:build` wrapping `esbuild`;
+  emits `remoteEntry.json` + shared bundles into `dist/.../browser`.
+- `serve-original` — `@angular/build:dev-server` (Vite). Port, proxy and the
+  host's `ssl` configuration live here.
+- `serve` — native-federation wrapper around `serve-original`. The host's `serve`
+  depends on both remotes' `serve`, so `nx serve conundrum-ui-angular.client`
+  starts all three.
+- `test` — `@angular/build:unit-test` with the **Vitest** runner (jsdom).
+  `buildTarget` must point at an `esbuild` target, never the federation-wrapped
+  `build`. `shared-domain` borrows `encryptDecrypt:esbuild:development`.
+
+## Native Federation rules (read before editing)
 
 - **Remote names are wired in three places** — keep them in sync:
-  1. the host's `module-federation.config.ts` (`remotes: ['encryptDecrypt',
-     'settingsConfig']`),
-  2. the lazy `import('<remote>/Routes')` in
-     `src/app/app-routing.module.ts`,
-  3. each remote's own `module-federation.config.ts` (`name` + `exposes`).
-- **TypeScript can't see federated modules at build time.** Any remote consumed
-  by the host needs a declaration in `src/remotes.d.ts` *and* a path entry in
-  `tsconfig.base.json`.
-- **Don't touch the `main.ts` → `bootstrap.ts` indirection.** The
-  `import('./bootstrap')` boundary is required by Module Federation for shared
-  dependency negotiation. New bootstrap logic goes in `bootstrap.ts`.
-- A remote exposes a feature through its `remote-entry/entry.routes.ts`
-  (`export const remoteRoutes`); the host imports exactly that.
+  1. each remote's `federation.config.mjs` (`name` + `exposes`),
+  2. the host's `public/federation.manifest.json` (dev URLs) and
+     `deploy/federation.manifest.json` (production, same-origin `/remotes/...`),
+  3. `loadRemoteModule('<name>', './Routes')` in `src/app/app.routes.ts`.
+- **Never add a remote to `tsconfig.base.json` paths.** esbuild would bundle the
+  remote into the host and federation would silently do nothing. Only workspace
+  *libraries* belong there.
+- **Keep the `main.ts` → `bootstrap.ts` indirection.** `initFederation(...)` must
+  finish (import map loaded) before Angular is imported. New bootstrap logic goes
+  in `bootstrap.ts`.
+- **Shared singletons:** `shareAll({ singleton: true, strictVersion: true })` plus
+  `sharedMappings: ['@conundrum/shared-domain']` in every `federation.config.mjs`.
+  `ignoreUnusedDeps` is on, so a package is only shared by an app that imports
+  it — the host imports `CiphersRepository` so it publishes the store. Keep the
+  three configs' `shared`/`sharedMappings` identical.
+- A remote exposes a feature through `remote-entry/entry.routes.ts`
+  (`export const remoteRoutes`); the host loads exactly that and falls back to
+  `RemoteUnavailableComponent` if the remote is down.
 
 ## Conventions
 
-- **Component style:** host components are **non-standalone** (declared in
-  `AppModule`, per the host `project.json` schematics defaults). Remote
-  components are **standalone** with `imports: [...]`. Match the project you're
-  in.
-- **Templates:** use modern control flow — `@for (x of xs; track x.id)`,
-  `@if (...)` — as in `app.component.html` and the remote entry components.
-- **Styles:** CSS (the Nx generator default), not SCSS.
-- **State/signals:** components use Angular signals (`signal(...)`) for local
-  state; cross-remote shared state goes through the Elf store in
-  `shared-domain`.
-- **HTTP:** never call `HttpClient` directly from a feature — add/extend a method
-  on `CipherApiService` so request shapes stay centralized. The API base is the
-  relative `/api` (do not hard-code origins).
+- **Components are standalone** everywhere (host included) with `imports: [...]`,
+  and use Angular 22's default **OnPush** change detection — the lint rule
+  `prefer-on-push-component-change-detection` rejects opting out. Keep async
+  state in signals so OnPush re-renders.
+- **Templates:** modern control flow — `@for (x of xs; track x.id)`, `@if (...)`.
+- **Styles:** CSS, not SCSS.
+- **State:** local UI state in `signal(...)`; cross-app state goes through the Elf
+  store in `shared-domain` (`CiphersRepository`: entities + active id + request
+  status/cache; only `activeId` is persisted to localStorage).
+- **HTTP:** never call `HttpClient` from a feature — add a method on
+  `CipherApiService` (and usually on `CiphersRepository`). The API base is the
+  relative `/api`. Show server validation messages via `describeApiError`.
 - **Imports:** use the `@conundrum/shared-domain` alias; never deep-import into
   `libs/shared-domain/src/...`.
 
@@ -62,47 +83,46 @@ itself lives in [`Conundrum.Core`](../Conundrum.Core/) — never reimplement it 
 
 ### A feature/page inside an existing remote
 Add a component under `apps/<remote>/src/app/` and route to it from that remote's
-`remote-entry/entry.routes.ts`. No host changes needed — the host loads the
-remote's `./Routes` as a whole.
+`remote-entry/entry.routes.ts`. No host changes needed.
 
 ### A new remote (micro-frontend)
-1. Generate it (Nx): `npx nx g @nx/angular:host`/`remote` or the
-   `@nx/module-federation` generators, mirroring `apps/encrypt-decrypt/`.
-2. Give it a `module-federation.config.ts` with a unique `name` and
-   `exposes: { './Routes': '.../entry.routes.ts' }`.
-3. Register it in the host: add the name to the host
-   `module-federation.config.ts` `remotes`, add a lazy route in
-   `src/app/app-routing.module.ts`, add a `declare module '<name>/Routes'` to
-   `src/remotes.d.ts`, and a path alias in `tsconfig.base.json`.
-4. Add a nav entry in `AppComponent.pageLinks`.
+1. Copy `apps/encrypt-decrypt/` as a template (project.json targets,
+   `federation.config.mjs`, `tsconfig.federation.json`, `src/main.ts` calling
+   `initFederation({})`, `src/bootstrap.ts`). Give it a unique `name` and port.
+2. Add it to both federation manifests, add a lazy route with
+   `loadRemoteRoutes('<name>')` in `src/app/app.routes.ts`, add a nav entry in
+   `AppComponent.pageLinks`, and add it to the host `serve` target's `dependsOn`.
+3. Add its `dist/.../browser` copy step to the server `Dockerfile`.
 
 ### Shared models / API calls / state
 Put them in `libs/shared-domain/src/lib/{models,services,state}` and re-export
 from `libs/shared-domain/src/index.ts`. Models that mirror the API must match the
-JSON shape the .NET server emits (see the notes in `enigma.models.ts` about C#
-`char` → single-character string and `Dictionary<char,char>` → object).
+server's `CipherSettingDto` JSON (camelCase; C# `char` → one-character string;
+plugboard → `string[]` of pairs).
 
 ## Commands
 
 ```bash
-npm install
-npm start                       # host HTTPS dev server (SPA-proxy aware), port 50700
-npx nx serve                    # host + remotes via module-federation-dev-server
-npx nx build [project]          # build (host default = production)
-npx nx run-many -t build|test   # all projects
-npx nx test                     # host tests = Karma/Jasmine
-npx nx test encryptDecrypt      # remotes + shared-domain = Jest
-npx nx lint <project>           # ESLint
-npx nx graph                    # inspect the project/MF dependency graph
+npm ci                          # use the lockfile (see note below)
+npm start                       # host (HTTPS :50700) + both remotes, proxied /api
+npm run start:http              # same over HTTP
+npx nx serve encryptDecrypt     # one remote standalone (:50710; no /api proxy)
+npx nx run-many -t build        # all apps (native federation)
+npx nx run-many -t test         # Vitest, all projects
+npx nx test shared-domain       # one project
+npx nx run-many -t lint         # ESLint
 ```
 
-> Test runner differs by project: **host = Karma/Jasmine**, **remotes &
-> `shared-domain` = Jest**. Don't assume one config covers all.
+> **npm note:** a lockfile-less `npm install` with npm 10.9 crashes in arborist
+> (`Cannot read properties of null (reading 'edgesOut')`) on Vite's optional
+> peers. `npm ci` is fine; to change dependencies use `npx npm@11 install ...`.
+> Angular 22 requires Node `^22.22.3 || ^24.15.0`.
 
 ## Don'ts
 
 - Don't add cipher/encryption logic to the client — it belongs in
   `Conundrum.Core` behind the API.
 - Don't bypass the proxy with absolute API URLs.
-- Don't rename a remote without updating all three federation touch-points plus
-  `remotes.d.ts` and `tsconfig.base.json`.
+- Don't point a `test` target at the federation `build` target.
+- Don't rename a remote without updating its config, both manifests, the host
+  route, the host `serve.dependsOn`, and the Dockerfile.

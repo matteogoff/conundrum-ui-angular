@@ -1,145 +1,152 @@
 # conundrum-ui-angular.client
 
 The Angular front end for **Conundrum**, a cipher-machine simulator. It is an
-**Nx monorepo** built with **Angular 19** and **Webpack Module Federation**: a
-host shell that lazy-loads independently deployable micro-frontends (remotes),
-plus a shared domain library.
+**Nx monorepo** built with **Angular 22**, the esbuild/**Vite**-based
+`@angular/build` toolchain and **Native Federation**: a host shell that
+lazy-loads independently deployable micro-frontends (remotes), plus a shared
+domain library. Unit tests run on **Vitest**; shared state lives in an **Elf**
+store.
 
 The UI talks to the ASP.NET Core API in
 [`conundrum-ui-angular.Server`](../conundrum-ui-angular.Server/), which also
-serves the built client and proxies `/api` during development.
+serves the built client in production.
 
 ## Workspace layout
 
-| Project | Path | Type | MF role | Dev port |
+| Project | Path | Type | Federation role | Dev port |
 | --- | --- | --- | --- | --- |
-| `conundrum-ui-angular.client` | `src/` (root) | application | **host / shell** | 50700 |
+| `conundrum-ui-angular.client` | `src/` (root) | application | **dynamic host / shell** | 50700 (HTTPS) |
 | `encryptDecrypt` | `apps/encrypt-decrypt/` | application | **remote** | 50710 |
-| `settingsConfig` | `apps/settings-config/` | application | **remote** | — |
-| `shared-domain` | `libs/shared-domain/` | library | shared code | — |
+| `settingsConfig` | `apps/settings-config/` | application | **remote** | 50720 |
+| `shared-domain` | `libs/shared-domain/` | library | shared singleton | — |
 
-- **Host** (`conundrum-ui-angular.client`) — the shell. NgModule-based
-  (`AppModule`), owns the top-level navigation and router, and lazy-loads each
-  remote's exposed `./Routes`. Config: `module-federation.config.ts`,
-  `project.json`.
-- **Remotes** — standalone-component feature apps. Each exposes `./Routes` via
-  its `module-federation.config.ts` and can be built/served on its own.
-  - `encryptDecrypt` — the Encrypt/Decrypt screen.
-  - `settingsConfig` — cipher settings management.
-- **`shared-domain`** (`@conundrum/shared-domain`) — TypeScript path alias for
-  code shared by host and remotes: API models, the `CipherApiService` HTTP
-  client, and the Elf state store.
+- **Host** — standalone Angular shell. Owns navigation and the router, shows the
+  active cipher from the shared store, and lazy-loads each remote's exposed
+  `./Routes` with `loadRemoteModule`. If a remote is down its route shows a
+  "feature unavailable" page instead of breaking the shell.
+- **Remotes** — feature apps; each can be built/served on its own.
+  - `encryptDecrypt` — pick a stored setting (or the server preset), encode text.
+    Enigma is reciprocal, so encoding the output again decodes it.
+  - `settingsConfig` — create Enigma I settings (name, starting positions,
+    plugboard pairs), list and delete saved settings.
+- **`shared-domain`** (`@conundrum/shared-domain`) — API models,
+  `CipherApiService`, `describeApiError`, and the `CiphersRepository` Elf store.
 
 ## Architecture
 
-### Module Federation topology
+### Native Federation topology
 
 ```
-              host: conundrum-ui-angular.client  (port 50700)
-                         │  lazy import('<remote>/Routes')
-            ┌────────────┴─────────────┐
-            ▼                          ▼
-   encryptDecrypt (50710)        settingsConfig
-   remote: ./Routes              remote: ./Routes
-            └────────────┬─────────────┘
-                         ▼
-              @conundrum/shared-domain
-        (models · CipherApiService · Elf store)
+          host: conundrum-ui-angular.client (50700)
+            initFederation('federation.manifest.json')
+                  │ loadRemoteModule('<name>', './Routes')
+         ┌────────┴─────────┐
+         ▼                  ▼
+ encryptDecrypt (50710)   settingsConfig (50720)
+   remoteEntry.json         remoteEntry.json
+         └────────┬─────────┘
+                  ▼
+     shared singletons (one copy at runtime):
+     @angular/*, rxjs, @ngneat/elf*, @conundrum/shared-domain
 ```
 
-- Remote names (`encryptDecrypt`, `settingsConfig`) are declared in the host's
-  `module-federation.config.ts` (`remotes: [...]`) and matched by the dynamic
-  imports in [src/app/app-routing.module.ts](src/app/app-routing.module.ts).
-- TypeScript can't resolve runtime-federated modules, so
-  [src/remotes.d.ts](src/remotes.d.ts) declares them for the compiler, and
-  `tsconfig.base.json` maps `@conundrum/shared-domain` and the `*/Routes`
-  aliases.
-- Both `main.ts` files defer to a `bootstrap.ts` (`import('./bootstrap')`) — the
-  dynamic-import boundary Module Federation requires for shared-dependency
-  negotiation.
+- Each app has a `federation.config.mjs`. Remotes expose `./Routes`; all apps
+  share npm packages via `shareAll({ singleton: true, strictVersion: true })` and
+  the workspace library via `sharedMappings: ['@conundrum/shared-domain']`.
+- The host reads remote locations from a **manifest**:
+  `public/federation.manifest.json` for development (`http://localhost:5071x`),
+  `deploy/federation.manifest.json` for production (same-origin
+  `/remotes/<name>/remoteEntry.json`).
+- `main.ts` runs `initFederation(...)` and only then imports `bootstrap.ts`, so
+  the import map is in place before Angular loads.
 
-### Shared domain
+### State (Elf)
 
-- **Models** (`models/`) — `enigma.models.ts` (mirrors the .NET
-  `EnigmaMachineSetting` hierarchy in `Conundrum.Core`), `encode.models.ts`
-  (request/response DTOs), `cipher-assignment.ts` (recipient + time-window
-  assignments).
-- **`CipherApiService`** — the single typed `HttpClient` wrapper for the API,
-  rooted at the relative `/api` path so the same code works behind the dev proxy
-  and the production wwwroot.
-- **State** — `ciphers.repository.ts`, an [Elf](https://ngneat.github.io/elf/)
-  entity store (`@ngneat/elf`) keyed by Mongo `id`, shared so both remotes read
-  and write the same cipher list.
+`CiphersRepository` wraps a module-level Elf store with:
+
+- `withEntities` — the cipher settings, keyed by Mongo `id`;
+- `withActiveId` — the setting selected for encoding (persisted to
+  localStorage via `@ngneat/elf-persist-state`, key `conundrum.ciphers`);
+- `withRequestsStatus` / `withRequestsCache` (`@ngneat/elf-requests`) — load
+  status for spinners/errors, and caching so `load()` only hits the API once
+  (`load(true)` forces a refresh).
+
+Because the store and Elf are federation singletons, a setting saved in
+*Settings Config* appears in *Encrypt / Decrypt* immediately, and selecting a
+setting there updates the host's "Active cipher" badge.
 
 ### API connection
 
-`CipherApiService` issues requests to relative `/api/...`. In development,
-[src/proxy.conf.js](src/proxy.conf.js) forwards `/api` (and `/weatherforecast`)
-to the .NET server (default `https://localhost:7020`, overridable via
+`CipherApiService` calls relative `/api/...` routes:
+
+| Method | Route | Used for |
+| --- | --- | --- |
+| `POST` | `/api/encrypt` | encode (`cipherSettingId` optional) |
+| `GET` | `/api/ciphersettings` | list settings |
+| `GET` | `/api/ciphersettings/{id}` | get one |
+| `POST` | `/api/ciphersettings` | create |
+| `PUT` | `/api/ciphersettings/{id}` | replace |
+| `DELETE` | `/api/ciphersettings/{id}` | delete |
+
+In development [src/proxy.conf.js](src/proxy.conf.js) forwards `/api` to the
+.NET server (default `https://localhost:7020`, overridable via
 `ASPNETCORE_HTTPS_PORT` / `ASPNETCORE_URLS`). In production the API serves the
-built SPA from the same origin, so no proxy is needed.
+client from the same origin.
 
 ## Getting started
 
+Requires Node `^22.22.3 || ^24.15.0` (Angular 22).
+
 ```bash
-npm install
+npm ci
 ```
+
+> A lockfile-less `npm install` with npm 10.9 hits an arborist bug
+> (`reading 'edgesOut'`). Use `npm ci`, or `npx npm@11 install <pkg>` when
+> changing dependencies.
 
 ### Run
 
-The `start` script uses `run-script-os` to pick a platform-specific HTTPS serve
-command, and `prestart` runs `aspnetcore-https.js` to generate dev certificates.
-Normally the .NET server starts the client for you via its SPA proxy
-(`dotnet run` in `conundrum-ui-angular.Server`); to run the client directly:
-
 ```bash
-npm start            # HTTPS dev server on https://localhost:50700 (SPA-proxy aware)
-# or, with the Nx CLI directly:
-npx nx serve         # host + remotes via module-federation-dev-server
+npm start            # host on https://localhost:50700 + both remotes
+npm run start:http   # the same without TLS
+npx nx serve encryptDecrypt   # a single remote standalone (no /api proxy)
 ```
 
-`nx serve` on the host uses the `module-federation-dev-server`, which also spins
-up the remotes so the federated graph resolves.
+`prestart` runs `aspnetcore-https.js`, which exports the ASP.NET Core dev
+certificate and copies it to `.certs/` (git-ignored) for the host's
+`serve-original:ssl` configuration. Normally the .NET server starts the client
+for you via its SPA proxy (`dotnet run` in `conundrum-ui-angular.Server`).
 
 ### Build
 
 ```bash
-npx nx build                     # build the host (production by default)
-npx nx build encryptDecrypt      # build a single remote
-npx nx run-many -t build         # build everything
+npx nx run-many -t build         # host → dist/conundrum-ui-angular.client/browser
+npx nx build encryptDecrypt      # remote → dist/apps/encrypt-decrypt/browser
 ```
-
-Host output goes to `dist/conundrum-ui-angular.client`.
 
 ### Test & lint
 
 ```bash
-npx nx test                      # host unit tests (Karma + Jasmine)
-npx nx test encryptDecrypt       # remote/library tests (Jest)
-npx nx run-many -t test
-npx nx lint <project>            # ESLint
+npx nx run-many -t test          # Vitest (jsdom) via @angular/build:unit-test
+npx nx test shared-domain
+npx nx run-many -t lint
 ```
-
-> Note: the **host** uses the Angular Karma/Jasmine builder for tests, while the
-> **remotes and `shared-domain`** use Jest (`@nx/jest`). Check a project's
-> `project.json`/`jest.config.ts` for which applies.
 
 ## Tooling
 
-- **Nx 20.7** — task running, caching, and the project graph (`nx.json`).
-- **Angular 19.2**, **TypeScript 5.7**, **RxJS 7.8**, **zone.js**.
-- **`@nx/module-federation`** + `@module-federation/enhanced` — federation.
-- **`@ngneat/elf`** (+ `elf-entities`) — reactive state.
-- **Application Insights** (`@microsoft/applicationinsights-web` /
-  `-angularplugin-js`) — telemetry.
-- **ESLint** + **Prettier**.
+- **Nx 23**, **Angular 22**, **TypeScript 6**, **RxJS 7.8**, **zone.js**.
+- **`@angular/build`** (esbuild + Vite dev server) and
+  **`@angular-architects/native-federation`** + `es-module-shims`.
+- **Vitest 4** + jsdom via `@angular/build:unit-test`.
+- **`@ngneat/elf`**, `elf-entities`, `elf-requests`, `elf-persist-state`.
+- **ESLint** (flat config) + **Prettier**.
 
 ## Conventions
 
-- Default style files are **CSS**; the host generates **non-standalone**
-  components (NgModule), while remotes use **standalone** components and modern
-  control-flow templates (`@for`, `@if`).
-- Import shared code via the `@conundrum/shared-domain` alias, never deep
-  relative paths into `libs/`.
+- Standalone components everywhere, OnPush change detection (Angular 22
+  default), CSS styles, modern control flow (`@for`, `@if`).
+- Import shared code via `@conundrum/shared-domain`, never deep paths into
+  `libs/`.
 - New cross-cutting models, API calls, or state belong in `shared-domain` and
   must be re-exported from its `src/index.ts`.

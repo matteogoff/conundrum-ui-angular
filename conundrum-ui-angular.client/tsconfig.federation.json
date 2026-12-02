@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.app.json",
+  "files": [
+    "libs/shared-domain/src/index.ts"
+  ],
+  "include": [
+    "src/**/*.d.ts"
+  ]
+}

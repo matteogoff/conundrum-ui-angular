@@ -3,12 +3,17 @@
   "compilerOptions": {
     "outDir": "./out-tsc/app",
     "types": [],
-    "target": "ES2020"
+    "moduleResolution": "bundler",
+    "rootDir": "."
   },
-  "files": [
-    "src/main.ts"
-  ],
-  "include": [
-    "src/**/*.d.ts"
-  ]
+  "files": ["src/main.ts"],
+  "include": ["src/**/*.d.ts"],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

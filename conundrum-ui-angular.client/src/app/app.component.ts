@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { CiphersRepository } from '@conundrum/shared-domain';
 
 interface PageLink {
   name: string;
@@ -8,22 +9,19 @@ interface PageLink {
 
 @Component({
   selector: 'app-root',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
-  standalone: false,
 })
 export class AppComponent {
   title = 'Conundrum';
 
-  // Each link routes to a federated remote (see app-routing.module.ts).
+  // Shared with the remotes: selecting a setting in Encrypt / Decrypt updates this badge.
+  protected readonly ciphers = inject(CiphersRepository);
+
+  // Each link routes to a federated remote (see app.routes.ts).
   pageLinks: PageLink[] = [
     { name: 'Encrypt / Decrypt', route: '/encrypt-decrypt' },
     { name: 'Settings Config', route: '/settings-config' },
   ];
-
-  constructor(private router: Router) {}
-
-  navigateTo(route: string) {
-    this.router.navigate([route]);
-  }
 }

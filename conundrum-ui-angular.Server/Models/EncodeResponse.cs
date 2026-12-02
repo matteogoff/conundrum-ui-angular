@@ -1,32 +1,20 @@
-﻿namespace conundrum_ui_angular.Server.Models
+namespace conundrum_ui_angular.Server.Models
 {
     public class EncodeResponse
     {
         /// <summary>
-        /// The input character to be encoded.
+        /// The message that was encoded, as received.
         /// </summary>
-        public string Input
-        {
-            get;
-            set;
-        }
+        public string Input { get; set; } = string.Empty;
 
         /// <summary>
-        /// The encoded output character.
+        /// The encoded output.
         /// </summary>
-        public string Output
-        {
-            get; 
-            set;
-        }
+        public string Output { get; set; } = string.Empty;
 
         /// <summary>
-        /// The Rotor positions of the Enigma machine after encoding.
+        /// The rotor positions after encoding, keyed by <c>"{index}:{rotor name}"</c>.
         /// </summary>
-        public Dictionary<string, char> Positions
-        {
-            get;
-            set;
-        }
+        public Dictionary<string, char> Positions { get; set; } = new();
     }
 }

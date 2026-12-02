@@ -9,8 +9,8 @@ The repository is a full stack in three parts:
 | Part | Path | Tech | Description |
 | --- | --- | --- | --- |
 | **Core** | [`Conundrum.Core/`](Conundrum.Core/) | .NET 8 class libraries | The cipher engine and domain models. No web dependencies. |
-| **Server** | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 Web API | HTTP API over the engine, persistence (MongoDB/Cosmos), and SPA host. |
-| **Client** | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 19 + Nx + Module Federation | The web UI: a host shell lazy-loading micro-frontend remotes. |
+| **Server** | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 Web API | HTTP API over the engine, cipher settings in a document DB (MongoDB / Cosmos DB for MongoDB), and SPA host. |
+| **Client** | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 22 + Nx + Vite + Native Federation + Elf | The web UI: a host shell lazy-loading micro-frontend remotes that share one Elf store. |
 
 Each part has its own `README.md` and `CLAUDE.md` with deeper detail. This file
 covers how the pieces fit together and how to **run and test** the whole stack.
@@ -30,14 +30,14 @@ conundrum-ui-angular.Server  (ASP.NET Core Web API)
 Conundrum.Core  (Conundrum.Model · Conundrum.Crypto · Conundrum.Ceasar · Conundrum.Enigma)
    │
    ▼
-MongoDB / Azure Cosmos DB   +   Azure Key Vault (secrets)   +   App Insights (telemetry)
+MongoDB / Cosmos DB for MongoDB   +   Azure Key Vault (optional)   +   App Insights
 ```
 
 - The **client** calls relative `/api` routes. In development the Angular
   dev-server proxies `/api` to the API; in production the API serves the built
   Angular app from the same origin.
-- The **server** wraps the `Conundrum.Core` engine in controllers and persists
-  cipher settings through a swappable DB adapter.
+- The **server** wraps the `Conundrum.Core` engine in controllers and stores
+  cipher settings as documents in the `Ciphers` collection.
 - The **core** has no knowledge of the web layer and can be used standalone.
 
 The Visual Studio solution `conundrum-ui-angular.sln` ties the server and client
@@ -46,12 +46,11 @@ together; `Conundrum.Core/Conundrum.Core.sln` builds the engine and its tests.
 ## Prerequisites
 
 - **.NET 8 SDK**
-- **Node.js 20+** and npm
-- **Azure auth** (e.g. `az login`) — the server reads secrets from Azure Key
-  Vault at startup via `DefaultAzureCredential`, and requires the `VaultUri`
-  environment variable (the run profiles already set it).
-- A reachable **MongoDB** (or Cosmos) connection string in configuration/secrets
-  for the persistence features.
+- **Node.js `^22.22.3` or `^24.15.0`** (required by Angular 22) and npm
+- **Docker** — local MongoDB (`docker compose up -d mongo`, port 27018) and the
+  server integration tests (Testcontainers).
+- Optional **Azure auth** (e.g. `az login`) when `VaultUri` is set (the run
+  profiles set it) so Key Vault secrets load via `DefaultAzureCredential`.
 
 ## Running the stack
 
@@ -82,11 +81,15 @@ dotnet run                       # or: dotnet run --launch-profile https
 ### Running the parts manually
 
 ```bash
-# API (set VaultUri + be logged into Azure)
-cd conundrum-ui-angular.Server && dotnet run
+# Local document DB
+docker compose up -d mongo
 
-# Client: host shell + both remotes (Nx module-federation dev server)
-cd conundrum-ui-angular.client && npm start      # https://localhost:50700
+# API (launch profile sets VaultUri; env var forces local Mongo)
+cd conundrum-ui-angular.Server && dotnet run
+#   ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
+
+# Client: host shell + both remotes (Native Federation)
+cd conundrum-ui-angular.client && npm ci && npm start   # https://localhost:50700
 # or a single remote
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # :50710
 ```
@@ -100,16 +103,16 @@ remote **50720**, API **7020** (https) / **5080** (http).
 # Cipher engine (xUnit)
 dotnet test Conundrum.Core/Conundrum.Core.sln
 
-# Client — note the runner differs by project:
+# Server: unit + integration (integration tests need Docker)
+dotnet test conundrum-ui-angular.sln
+
+# Client — Vitest for every project
 cd conundrum-ui-angular.client
-npx nx test                      # host shell tests  → Karma/Jasmine
-npx nx test encryptDecrypt       # remotes + shared-domain → Jest
-npx nx run-many -t test          # everything
-npx nx lint <project>            # ESLint
+npx nx run-many -t test
+npx nx run-many -t lint
 ```
 
-There is currently no automated test project for the server; verify it via
-Swagger (<https://localhost:7020/swagger>) or the
+For manual API checks use Swagger (<https://localhost:7020/swagger>) or the
 [`.http`](conundrum-ui-angular.Server/conundrum-ui-angular.Server.http) file.
 
 ## Building
@@ -117,23 +120,25 @@ Swagger (<https://localhost:7020/swagger>) or the
 ```bash
 dotnet build Conundrum.Core/Conundrum.Core.sln
 dotnet build conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj
-cd conundrum-ui-angular.client && npx nx build      # host → dist/conundrum-ui-angular.client
+cd conundrum-ui-angular.client && npx nx run-many -t build   # host + remotes → dist/
 ```
 
 ### Docker
 
 A multi-stage [`Dockerfile`](conundrum-ui-angular.Server/Dockerfile) builds the
-Angular client and the .NET API into one runtime image (exposes 8080/8081).
-Build from the repo root so both projects are in the context:
+Angular host + remotes and the .NET API into one runtime image (exposes
+8080/8081), serving remotes from `/remotes/<name>/`. Build from the repo root so
+all projects (including `Conundrum.Core`) are in the context:
 
 ```bash
 docker build -t conundrum -f conundrum-ui-angular.Server/Dockerfile .
+docker run -p 8080:8080 -e ConnectionStrings__ConundrumDBConnection="mongodb://host.docker.internal:27018" conundrum
 ```
 
-Provide `VaultUri` and Azure credentials to the container at runtime.
+Supply the connection string (or `VaultUri` + Azure credentials) at runtime.
 
 ## Where to go next
 
 - Cipher engine internals → [`Conundrum.Core/README.md`](Conundrum.Core/README.md)
 - API endpoints, persistence, config → [`conundrum-ui-angular.Server/README.md`](conundrum-ui-angular.Server/README.md)
-- Front-end / Module Federation → [`conundrum-ui-angular.client/README.md`](conundrum-ui-angular.client/README.md)
+- Front-end / Native Federation / Elf → [`conundrum-ui-angular.client/README.md`](conundrum-ui-angular.client/README.md)

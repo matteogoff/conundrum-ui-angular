@@ -1,6 +1,44 @@
-@conundrum_ui_angular.Server_HostAddress = http://localhost:5080
+@host = http://localhost:5080
 
-GET {{conundrum_ui_angular.Server_HostAddress}}/encrypt/
+### Encode with the one-rotor preset
+POST {{host}}/api/encrypt
+Content-Type: application/json
+
+{ "input": "HELLO WORLD" }
+
+### List stored cipher settings
+GET {{host}}/api/ciphersettings
 Accept: application/json
 
-###
+### Create a cipher setting
+# @name create
+POST {{host}}/api/ciphersettings
+Content-Type: application/json
+
+{
+  "date": "2026-09-27",
+  "type": "Enigma",
+  "name": "Enigma I (I-II-III, B)",
+  "summary": "Created from the .http file",
+  "bypassCharacters": " -",
+  "rotors": [
+    { "name": "I",   "startingPosition": "A", "ringSetting": 0, "map": "EKMFLGDQVZNTOWYHXUSPAIBRCJ", "notches": "Q" },
+    { "name": "II",  "startingPosition": "A", "ringSetting": 0, "map": "AJDKSIRUXBLHWTMCQGZNPYFVOE", "notches": "E" },
+    { "name": "III", "startingPosition": "A", "ringSetting": 0, "map": "BDFHJLCPRTXVZNYEIWGAKMUSQO", "notches": "V" }
+  ],
+  "reflector": { "name": "B", "map": "YRUHQSLDPXNGOKMIEBFZCWVJAT" },
+  "plugboard": ["AB", "CD"]
+}
+
+### Get the created setting
+GET {{host}}/api/ciphersettings/{{create.response.body.$.id}}
+Accept: application/json
+
+### Encode with the created setting (send the output back to decode)
+POST {{host}}/api/encrypt
+Content-Type: application/json
+
+{ "input": "ATTACK AT DAWN", "cipherSettingId": "{{create.response.body.$.id}}" }
+
+### Delete the created setting
+DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}

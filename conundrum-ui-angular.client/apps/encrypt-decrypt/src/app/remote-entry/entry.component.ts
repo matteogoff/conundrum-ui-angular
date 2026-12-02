@@ -1,42 +1,45 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
   CipherApiService,
+  CiphersRepository,
   EncodeResponse,
-  EnigmaMachineSetting,
+  describeApiError,
 } from '@conundrum/shared-domain';
 
 /**
  * Module 1 — Encrypt / Decrypt.
  *
- * Starter UI: choose a saved cipher setting, type a message, and encode it via
- * the API. Enigma is reciprocal, so the same action decodes. This is a working
- * skeleton wired to the shared CipherApiService — flesh out styling/validation
- * and per-user setting loading next.
+ * Choose a stored cipher setting, type a message, and encode it via the API.
+ * Enigma is reciprocal, so encoding the output again (with the same setting)
+ * decodes it. The setting list and selection live in the shared Elf store, so
+ * settings saved in the Settings Config remote appear here without a reload.
  */
 @Component({
   selector: 'app-encrypt-decrypt-entry',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, JsonPipe],
   template: `
     <section class="ed">
       <h2>Encrypt / Decrypt</h2>
 
       <label>
         Cipher setting
-        <select [(ngModel)]="selectedId">
-          <option [ngValue]="undefined">— preset (server default) —</option>
-          @for (s of settings(); track s.id) {
+        <select [ngModel]="repo.activeId() ?? null" (ngModelChange)="repo.setActive($event)">
+          <option [ngValue]="null">— preset (server default) —</option>
+          @for (s of repo.ciphers(); track s.id) {
             <option [ngValue]="s.id">{{ s.name }} ({{ s.type }})</option>
           }
         </select>
       </label>
+      @if (repo.status().value === 'pending') {
+        <p class="hint">Loading cipher settings…</p>
+      }
 
       <label>
         Message
         <textarea [(ngModel)]="input" rows="4"
-                  placeholder="Type a message to encode"></textarea>
+                  placeholder="Type a message to encode (letters, plus the setting's bypass characters)"></textarea>
       </label>
 
       <button (click)="encode()" [disabled]="busy() || !input">Encode</button>
@@ -60,26 +63,24 @@ import {
       label { display: flex; flex-direction: column; gap: 0.25rem; }
       .result { border: 1px solid #ccc; padding: 0.5rem 1rem; }
       pre { white-space: pre-wrap; }
+      .hint { color: #555; }
       .error { color: #b00020; }
     `,
   ],
 })
 export class RemoteEntryComponent {
   private readonly api = inject(CipherApiService);
+  protected readonly repo = inject(CiphersRepository);
 
-  // TODO: source from the authenticated user (userId GUID).
-  selectedId: string | undefined;
   input = '';
 
-  readonly settings = signal<EnigmaMachineSetting[]>([]);
   readonly result = signal<EncodeResponse | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
 
   constructor() {
-    this.api.listSettings().subscribe({
-      next: (s) => this.settings.set(s),
-      error: () => this.error.set('Could not load cipher settings.'),
+    this.repo.load().subscribe({
+      error: (err) => this.error.set(describeApiError(err, 'Could not load cipher settings.')),
     });
   }
 
@@ -87,14 +88,14 @@ export class RemoteEntryComponent {
     this.busy.set(true);
     this.error.set(null);
     this.api
-      .encode({ input: this.input, cipherSettingId: this.selectedId })
+      .encode({ input: this.input, cipherSettingId: this.repo.active()?.id })
       .subscribe({
         next: (r) => {
           this.result.set(r);
           this.busy.set(false);
         },
-        error: () => {
-          this.error.set('Encode failed.');
+        error: (err) => {
+          this.error.set(describeApiError(err, 'Encode failed.'));
           this.busy.set(false);
         },
       });

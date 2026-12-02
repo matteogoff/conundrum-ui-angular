@@ -46,3 +46,11 @@ Thumbs.db
 .nx/cache
 .nx/workspace-data
 .angular
+
+.claude/worktrees
+.claude/settings.local.json
+.nx/polygraph
+.nx/self-healing
+.nx/migrate-runs
+# Dev HTTPS certificate copied by aspnetcore-https.js
+/.certs

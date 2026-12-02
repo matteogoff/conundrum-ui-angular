@@ -1,0 +1,13 @@
+# Local document store for development and manual testing.
+#   docker compose up -d mongo
+# The server's appsettings.Development.json points ConnectionStrings:ConundrumDBConnection at mongodb://localhost:27018.
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - conundrum-mongo:/data/db
+
+volumes:
+  conundrum-mongo:

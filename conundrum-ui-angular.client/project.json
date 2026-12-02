@@ -4,26 +4,20 @@
   "projectType": "application",
   "sourceRoot": "src",
   "prefix": "app",
-  "generators": {
-    "@schematics/angular:component": {
-      "standalone": false
-    },
-    "@schematics/angular:directive": {
-      "standalone": false
-    },
-    "@schematics/angular:pipe": {
-      "standalone": false
-    }
-  },
   "targets": {
-    "build": {
-      "executor": "@nx/angular:webpack-browser",
+    "esbuild": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/conundrum-ui-angular.client",
         "index": "src/index.html",
-        "main": "src/main.ts",
+        "browser": "src/main.ts",
         "polyfills": [
-          "zone.js"
+          "zone.js",
+          "es-module-shims"
         ],
         "tsConfig": "tsconfig.app.json",
         "assets": [
@@ -35,10 +29,7 @@
         "styles": [
           "src/styles.css"
         ],
-        "scripts": [],
-        "customWebpackConfig": {
-          "path": "./webpack.config.ts"
-        }
+        "scripts": []
       },
       "configurations": {
         "production": {
@@ -54,57 +45,96 @@
               "maximumError": "8kB"
             }
           ],
-          "outputHashing": "all",
-          "customWebpackConfig": {
-            "path": "./webpack.prod.config.ts"
-          }
+          "outputHashing": "all"
         },
         "development": {
           "optimization": false,
           "extractLicenses": false,
-          "sourceMap": true
+          "sourceMap": true,
+          "namedChunks": true
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
-    "serve": {
-      "executor": "@nx/angular:module-federation-dev-server",
+    "build": {
+      "executor": "@angular-architects/native-federation:build",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "cacheExternalArtifacts": true,
+        "tsConfig": "tsconfig.federation.json",
+        "outputPath": "dist/conundrum-ui-angular.client"
+      },
       "configurations": {
         "production": {
-          "buildTarget": "conundrum-ui-angular.client:build:production"
+          "target": "conundrum-ui-angular.client:esbuild:production"
         },
         "development": {
-          "buildTarget": "conundrum-ui-angular.client:build:development"
+          "target": "conundrum-ui-angular.client:esbuild:development",
+          "dev": true
         }
-      },
+      }
+    },
+    "serve-original": {
+      "executor": "@angular/build:dev-server",
       "defaultConfiguration": "development",
       "options": {
+        "port": 50700,
         "proxyConfig": "src/proxy.conf.js",
-        "port": 50700
+        "buildTarget": "conundrum-ui-angular.client:esbuild:development"
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "conundrum-ui-angular.client:esbuild:production"
+        },
+        "development": {},
+        "ssl": {
+          "ssl": true,
+          "sslCert": ".certs/dev.pem",
+          "sslKey": ".certs/dev.key"
+        }
+      }
+    },
+    "serve": {
+      "executor": "@angular-architects/native-federation:build",
+      "continuous": true,
+      "options": {
+        "target": "conundrum-ui-angular.client:serve-original:development",
+        "tsConfig": "tsconfig.federation.json",
+        "rebuildDelay": 500,
+        "cacheExternalArtifacts": true,
+        "dev": true,
+        "devServer": true,
+        "port": 0
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "encryptDecrypt",
+            "settingsConfig"
+          ],
+          "target": "serve"
+        }
+      ],
+      "configurations": {
+        "ssl": {
+          "target": "conundrum-ui-angular.client:serve-original:ssl"
+        }
       }
     },
     "extract-i18n": {
-      "executor": "@angular-devkit/build-angular:extract-i18n"
+      "executor": "@angular/build:extract-i18n",
+      "options": {
+        "buildTarget": "conundrum-ui-angular.client:esbuild"
+      }
     },
     "test": {
-      "executor": "@angular-devkit/build-angular:karma",
+      "executor": "@angular/build:unit-test",
       "options": {
-        "polyfills": [
-          "zone.js",
-          "zone.js/testing"
-        ],
+        "buildTarget": "conundrum-ui-angular.client:esbuild:development",
         "tsConfig": "tsconfig.spec.json",
-        "assets": [
-          {
-            "glob": "**/*",
-            "input": "public"
-          }
-        ],
-        "styles": [
-          "src/styles.css"
-        ],
-        "scripts": [],
-        "karmaConfig": "karma.conf.js"
+        "runner": "vitest"
       }
     }
   }
