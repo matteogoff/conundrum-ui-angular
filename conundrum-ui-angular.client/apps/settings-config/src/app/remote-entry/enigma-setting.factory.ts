@@ -22,7 +22,7 @@ export interface EnigmaSettingForm {
  * starter form. The server validates the result; this only normalises input.
  */
 export function buildEnigmaSetting(form: EnigmaSettingForm, today = new Date()): EnigmaMachineSetting {
-  const positions = form.startingPositions.toUpperCase().replace(/[^A-Z]/g, '');
+  const positions = parsePositions(form.startingPositions);
   return {
     date: today.toISOString().slice(0, 10),
     type: 'Enigma',
@@ -35,9 +35,43 @@ export function buildEnigmaSetting(form: EnigmaSettingForm, today = new Date()):
       ringSetting: 0,
     })),
     reflector: { ...REFLECTOR_B },
-    plugboard: form.plugboard
-      .toUpperCase()
-      .split(/[\s,]+/)
-      .filter((pair) => pair.length > 0),
+    plugboard: parsePlugboard(form.plugboard),
   };
+}
+
+/** Fills the starter form from a stored setting, for editing it. */
+export function toEnigmaSettingForm(setting: EnigmaMachineSetting): EnigmaSettingForm {
+  return {
+    name: setting.name,
+    summary: setting.summary ?? '',
+    startingPositions: setting.rotors.map((rotor) => rotor.startingPosition).join(''),
+    plugboard: (setting.plugboard ?? []).join(' '),
+  };
+}
+
+/**
+ * Applies the starter form to a stored setting. Only the form's fields change:
+ * the setting keeps its own rotors, reflector and bypass characters, so editing
+ * (say) a one-rotor preset doesn't turn it into an Enigma I.
+ */
+export function applyEnigmaSettingForm<T extends EnigmaMachineSetting>(setting: T, form: EnigmaSettingForm): T {
+  const positions = parsePositions(form.startingPositions);
+  return {
+    ...setting,
+    name: form.name.trim(),
+    summary: form.summary.trim() || undefined,
+    rotors: setting.rotors.map((rotor, i) => ({ ...rotor, startingPosition: positions[i] ?? 'A' })),
+    plugboard: parsePlugboard(form.plugboard),
+  };
+}
+
+function parsePositions(input: string): string {
+  return input.toUpperCase().replace(/[^A-Z]/g, '');
+}
+
+function parsePlugboard(input: string): string[] {
+  return input
+    .toUpperCase()
+    .split(/[\s,]+/)
+    .filter((pair) => pair.length > 0);
 }

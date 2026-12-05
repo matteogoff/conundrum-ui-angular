@@ -36,6 +36,12 @@ namespace conundrum_ui_angular.Server.Persistence
         public string CiphersCollection { get; set; } = "Ciphers";
 
         /// <summary>
+        /// The collection that stores users.
+        /// </summary>
+        [Required]
+        public string UsersCollection { get; set; } = "Users";
+
+        /// <summary>
         /// When <see langword="true"/>, the preset Enigma settings are inserted at startup if the collection is empty.
         /// </summary>
         public bool SeedPresets { get; set; }

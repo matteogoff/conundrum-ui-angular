@@ -59,6 +59,17 @@ namespace conundrum_ui_angular.Server.Persistence
                 cm.SetDiscriminator(CeasarMachineSetting.MachineType);
             });
 
+            // A user's _id is their identity-provider object id (a GUID string), not an ObjectId, so the
+            // unique _id doubles as the guard against copying presets twice.
+            BsonClassMap.TryRegisterClassMap<User>(cm =>
+            {
+                cm.AutoMap();
+                cm.MapIdMember(u => u.Id);
+                cm.MapMember(u => u.PresetsCopiedAt)
+                    .SetSerializer(new NullableSerializer<DateTimeOffset>(new DateTimeOffsetSerializer(BsonType.DateTime)));
+                cm.UnmapMember(u => u.CollectionName);
+            });
+
             BsonClassMap.TryRegisterClassMap<PlugBoardSetting>(cm =>
             {
                 cm.MapProperty(p => p.Pairs);

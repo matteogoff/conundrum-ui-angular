@@ -62,6 +62,22 @@ reimplement it here.
   (`export const remoteRoutes`); the host loads exactly that and falls back to
   `RemoteUnavailableComponent` if the remote is down.
 
+## Sign-in (Entra ID / MSAL)
+
+- **Host only.** `@azure/msal-angular` is configured in the host's
+  `src/app/app.config.ts` from `src/app/auth.config.ts` (SPA client id, `common`
+  authority, API scope — none secret). Remotes load as lazy routes inside the
+  host, so their `CipherApiService` calls go through the host's `HttpClient` and
+  `MsalInterceptor`, which adds a token to every `/api/*` call. Don't import MSAL
+  in a remote or in `shared-domain`.
+- **`MsalGuard`** protects both feature routes, so the first visit redirects to
+  Microsoft sign-in. `AppComponent` completes redirects
+  (`handleRedirectObservable`), sets the active account and offers Sign out.
+- **`/redirect`** is the sign-in return URI. `bootstrap.ts` bootstraps only
+  `RedirectComponent` (MSAL's redirect bridge) there, never the app. Register
+  `<origin>/redirect` in the SPA app registration for every origin you run on.
+- Remotes served standalone (:50710/:50720) have no sign-in and no `/api` proxy.
+
 ## Conventions
 
 - **Components are standalone** everywhere (host included) with `imports: [...]`,

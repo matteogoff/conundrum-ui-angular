@@ -1,43 +1,129 @@
+using System.Text.Json;
 using Conundrum.Model;
 using conundrum_ui_angular.Server.Persistence;
 
 namespace Conundrum.Server.Tests.Unit
 {
     /// <summary>
-    /// A dictionary-backed <see cref="ICipherSettingsRepository"/> for controller tests.
+    /// A dictionary-backed <see cref="ICipherSettingsRepository"/> for controller tests. Like the database, it stores
+    /// and returns copies, so callers can't change stored settings without going through the repository.
     /// </summary>
     internal sealed class InMemoryCipherSettingsRepository : ICipherSettingsRepository
     {
         private readonly Dictionary<string, EnigmaMachineSetting> _items = new();
+        private readonly object _lock = new();
         private int _nextId = 1;
 
-        public Task<IReadOnlyList<EnigmaMachineSetting>> ListAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(_items.Values.OrderBy(s => s.Name).ToList());
+        /// <summary>
+        /// How many times <see cref="TouchAsync"/> changed a stored date.
+        /// </summary>
+        public int TouchWrites { get; private set; }
 
-        public Task<EnigmaMachineSetting?> GetAsync(string id, CancellationToken cancellationToken = default)
-            => Task.FromResult(_items.GetValueOrDefault(id));
+        /// <summary>
+        /// Copies of every stored setting, of every owner, for assertions.
+        /// </summary>
+        public IReadOnlyList<EnigmaMachineSetting> All
+        {
+            get { lock (_lock) { return _items.Values.Select(Clone).ToList(); } }
+        }
+
+        public Task<IReadOnlyList<EnigmaMachineSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                return Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(
+                    _items.Values.Where(s => s.OwnerUserId == ownerUserId).OrderBy(s => s.Name).Select(Clone).ToList());
+            }
+        }
+
+        public Task<EnigmaMachineSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                return Task.FromResult(TryGetOwned(ownerUserId, id, out var setting) ? Clone(setting) : null);
+            }
+        }
+
+        public Task<long> CountAsync(string ownerUserId, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                return Task.FromResult(_items.Values.LongCount(s => s.OwnerUserId == ownerUserId));
+            }
+        }
 
         public Task<EnigmaMachineSetting> CreateAsync(EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
         {
-            setting.Id = (_nextId++).ToString("x24");
-            _items[setting.Id] = setting;
-            return Task.FromResult(setting);
-        }
-
-        public Task<bool> ReplaceAsync(string id, EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
-        {
-            if (!_items.ContainsKey(id))
+            lock (_lock)
             {
-                return Task.FromResult(false);
+                setting.Id = (_nextId++).ToString("x24");
+                _items[setting.Id] = Clone(setting);
+                return Task.FromResult(setting);
             }
-            setting.Id = id;
-            _items[id] = setting;
-            return Task.FromResult(true);
         }
 
-        public Task<bool> DeleteAsync(string id, CancellationToken cancellationToken = default)
-            => Task.FromResult(_items.Remove(id));
+        public async Task CreateManyAsync(IReadOnlyCollection<EnigmaMachineSetting> settings, CancellationToken cancellationToken = default)
+        {
+            foreach (var setting in settings)
+            {
+                await CreateAsync(setting, cancellationToken);
+            }
+        }
+
+        public Task<bool> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                if (!TryGetOwned(ownerUserId, id, out _))
+                {
+                    return Task.FromResult(false);
+                }
+                setting.Id = id;
+                setting.OwnerUserId = ownerUserId;
+                _items[id] = Clone(setting);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> DeleteAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                return Task.FromResult(TryGetOwned(ownerUserId, id, out _) && _items.Remove(id));
+            }
+        }
+
+        public Task<bool> TouchAsync(string ownerUserId, string id, DateOnly date, CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                if (!TryGetOwned(ownerUserId, id, out var setting) || setting.Date >= date)
+                {
+                    return Task.FromResult(false);
+                }
+                setting.Date = date;
+                TouchWrites++;
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<IReadOnlyList<EnigmaMachineSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                return Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(
+                    _items.Values.Where(s => s.OwnerUserId is null).Select(Clone).ToList());
+            }
+        }
 
         public Task EnsureIndexesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        private bool TryGetOwned(string ownerUserId, string id, out EnigmaMachineSetting setting)
+        {
+            return _items.TryGetValue(id, out setting!) && setting.OwnerUserId == ownerUserId;
+        }
+
+        private static EnigmaMachineSetting Clone(EnigmaMachineSetting setting)
+            => JsonSerializer.Deserialize<EnigmaMachineSetting>(JsonSerializer.Serialize(setting))!;
     }
 }

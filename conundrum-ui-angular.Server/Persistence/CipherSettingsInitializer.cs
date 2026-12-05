@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 namespace conundrum_ui_angular.Server.Persistence
 {
     /// <summary>
-    /// Creates indexes and (optionally) seeds preset settings when the app starts.
+    /// Creates indexes and (optionally) seeds the preset templates when the app starts.
     /// </summary>
     /// <remarks>
     /// Failures are logged rather than thrown so the API still starts (and preset encoding still works)
@@ -33,13 +33,14 @@ namespace conundrum_ui_angular.Server.Persistence
             {
                 await _repository.EnsureIndexesAsync(cancellationToken);
 
-                if (_options.Value.SeedPresets && (await _repository.ListAsync(cancellationToken)).Count == 0)
+                // Templates have no owner; each user gets their own copies on first sign-in (see UserProvisioner).
+                if (_options.Value.SeedPresets && (await _repository.ListTemplatesAsync(cancellationToken)).Count == 0)
                 {
                     foreach (var preset in Enum.GetValues<EnigmaPreset>())
                     {
                         await _repository.CreateAsync(EnigmaMachineFactory.CreateSetting(preset), cancellationToken);
                     }
-                    _logger.LogInformation("Seeded {Count} preset cipher settings", Enum.GetValues<EnigmaPreset>().Length);
+                    _logger.LogInformation("Seeded {Count} preset templates", Enum.GetValues<EnigmaPreset>().Length);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

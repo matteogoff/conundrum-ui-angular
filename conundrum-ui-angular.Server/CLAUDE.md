@@ -16,10 +16,16 @@ web/hosting/persistence layer.
 
 - **`Controllers/`** — `[ApiController]` endpoints under `api/[controller]`:
   `EncryptController` (`POST api/encrypt`) and `CipherSettingsController` (CRUD on
-  `api/ciphersettings`). Keep them thin: map/validate, delegate, shape the DTO.
+  `api/ciphersettings`), plus `CipherSettingsOptions` (per-user cap). Keep them
+  thin: map/validate, delegate, shape the DTO.
+- **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
+  Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
+- **`Users/`** — `UserProvisioner` (copies preset templates into a user's account
+  once) and `UserProvisioningFilter` (runs it before every API action).
 - **`Persistence/`** — `ICipherSettingsRepository` + `MongoCipherSettingsRepository`,
-  `MongoOptions`, `MongoMappings` (BSON class maps), and
-  `CipherSettingsInitializer` (indexes + optional preset seeding at startup).
+  `IUserRepository` + `MongoUserRepository`, `MongoOptions`, `MongoMappings` (BSON
+  class maps), and `CipherSettingsInitializer` (indexes + optional template
+  seeding at startup).
 - **`Factory/`** — `EnigmaMachineFactory`: preset `EnigmaMachineSetting`s
   (`CreateSetting`) and machines built from them (`Create`).
 - **`Models/`** — web DTOs: `CipherSettingDto` (+ rotor/reflector records),
@@ -28,6 +34,23 @@ web/hosting/persistence layer.
 
 ## Key facts (read before editing)
 
+- **All of `/api` requires sign-in** (`MapControllers().RequireAuthorization()`);
+  static files and the SPA fallback stay anonymous. Tokens are Entra ID v2
+  access tokens (`Microsoft.Identity.Web`, `AzureAd` section, `TenantId: common`
+  = work, school and personal Microsoft accounts). **Startup fails if
+  `AzureAd:ClientId` is empty** outside the `Testing` environment.
+- **Settings are per user.** `CipherSetting.OwnerUserId` = the caller's `oid`
+  (via `ICurrentUser`, never from the request body). Every repository method
+  except template ones filters on it; another user's id answers 404. Settings
+  with a `null`/missing owner are **preset templates**: never served by the API,
+  only copied into each user's account on their first request (`Users`
+  collection `_id` = `oid` is the copy-once lock). Users may store at most
+  `CipherSettings:MaxPerUser` (50) settings → 409. Encrypting with a stored
+  setting sets its `date` (last used) to today.
+- **`Testing` environment** swaps Entra for `TestAuthHandler`: any request with
+  an `X-Test-User: <id>` header is signed in as that id. Integration tests and
+  the API E2E suite rely on it. It is never registered in Development or
+  Production.
 - **`VaultUri` is optional.** When set (the launch profiles set it), Key Vault is
   added to configuration via `DefaultAzureCredential`; without it the app uses
   appsettings / user secrets / env vars only. In **Development**, an Azure sign-in
@@ -42,8 +65,8 @@ web/hosting/persistence layer.
   secrets override it** — this machine's user secrets point at Cosmos
   `conundrumdb-dev`. Use `ConnectionStrings__ConundrumDBConnection` env var to
   force local Mongo.
-- **`Mongo:SeedPresets`** (true in Development) inserts the two presets when no
-  Enigma settings exist — against whatever database the connection string names.
+- **`Mongo:SeedPresets`** (true in Development) inserts the two preset templates
+  when no templates exist — against whatever database the connection string names.
 - **Mongo concerns stay here.** `Conundrum.Model` is storage-agnostic (string
   ids, no attributes); `MongoMappings.Register()` maps `Id` ↔ ObjectId, sets the
   `_t` discriminator (`Enigma`, `Caesar`), camelCases element names, stores
@@ -58,7 +81,7 @@ web/hosting/persistence layer.
   `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
   (400). Invalid characters in encode input also return 400.
 - **Cosmos DB for MongoDB:** connection strings need `retryWrites=false`; sorting
-  needs an index (the initializer creates one on `name`); enable server-side
+  needs an index (the initializer creates `{ownerUserId, name}`); enable server-side
   retry on the account for 429s.
 
 ## Conventions
@@ -97,6 +120,10 @@ dotnet run                        # launch profile (sets VaultUri); or:
 ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
 
 dotnet test ../conundrum-ui-angular.sln   # unit + integration (Docker required)
+
+# API E2E (Tests/E2E): run the server in the Testing environment on :5080, then
+ASPNETCORE_ENVIRONMENT=Testing ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018   Mongo__SeedPresets=true ASPNETCORE_URLS=http://localhost:5080 dotnet run --no-launch-profile
+dotnet test ../Tests/E2E/Conundrum.E2E.Api
 ```
 
 Swagger UI: `https://localhost:7020/swagger` (Development). Requests for manual

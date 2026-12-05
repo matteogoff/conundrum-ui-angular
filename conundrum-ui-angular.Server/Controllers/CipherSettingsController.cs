@@ -1,47 +1,54 @@
+using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Models;
 using conundrum_ui_angular.Server.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace conundrum_ui_angular.Server.Controllers
 {
     /// <summary>
-    /// CRUD for stored Enigma cipher settings.
+    /// CRUD for the signed-in user's stored Enigma cipher settings.
     /// </summary>
+    /// <remarks>
+    /// Every action is scoped to the current user: another user's setting answers 404, as if it did not exist.
+    /// </remarks>
     [ApiController]
     [Route("api/[controller]")]
     public class CipherSettingsController : ControllerBase
     {
         private readonly ICipherSettingsRepository _repository;
+        private readonly ICurrentUser _currentUser;
+        private readonly CipherSettingsOptions _options;
 
-        public CipherSettingsController(ICipherSettingsRepository repository)
+        public CipherSettingsController(ICipherSettingsRepository repository, ICurrentUser currentUser, IOptions<CipherSettingsOptions> options)
         {
             _repository = repository;
+            _currentUser = currentUser;
+            _options = options.Value;
         }
 
         /// <summary>
-        /// Lists stored settings, ordered by name.
+        /// Lists the user's settings, ordered by name.
         /// </summary>
-        /// <param name="ownerUserId">Reserved for per-user scoping once authentication exists; currently ignored.</param>
-        /// <param name="cancellationToken">The request cancellation token.</param>
         [HttpGet]
-        public async Task<IEnumerable<CipherSettingDto>> List([FromQuery] string? ownerUserId, CancellationToken cancellationToken)
+        public async Task<IEnumerable<CipherSettingDto>> List(CancellationToken cancellationToken)
         {
-            var settings = await _repository.ListAsync(cancellationToken);
+            var settings = await _repository.ListAsync(_currentUser.Id, cancellationToken);
             return settings.Select(CipherSettingMapper.ToDto);
         }
 
         /// <summary>
-        /// Gets a stored setting.
+        /// Gets one of the user's settings.
         /// </summary>
         [HttpGet("{id}")]
         public async Task<ActionResult<CipherSettingDto>> Get(string id, CancellationToken cancellationToken)
         {
-            var setting = await _repository.GetAsync(id, cancellationToken);
+            var setting = await _repository.GetAsync(_currentUser.Id, id, cancellationToken);
             return setting is null ? NotFound() : CipherSettingMapper.ToDto(setting);
         }
 
         /// <summary>
-        /// Stores a new setting.
+        /// Stores a new setting for the user, unless they already have <see cref="CipherSettingsOptions.MaxPerUser"/>.
         /// </summary>
         [HttpPost]
         public async Task<ActionResult<CipherSettingDto>> Create(CipherSettingDto dto, CancellationToken cancellationToken)
@@ -51,12 +58,24 @@ namespace conundrum_ui_angular.Server.Controllers
                 return SettingValidationProblem(errors);
             }
 
-            var created = await _repository.CreateAsync(setting!, cancellationToken);
+            // Count-then-insert isn't atomic: simultaneous creates can overshoot the cap by a few, which is acceptable.
+            if (await _repository.CountAsync(_currentUser.Id, cancellationToken) >= _options.MaxPerUser)
+            {
+                return Conflict(new ProblemDetails
+                {
+                    Title = "Setting limit reached",
+                    Detail = $"You can store at most {_options.MaxPerUser} cipher settings. Delete one to add another.",
+                    Status = StatusCodes.Status409Conflict,
+                });
+            }
+
+            setting!.OwnerUserId = _currentUser.Id;
+            var created = await _repository.CreateAsync(setting, cancellationToken);
             return CreatedAtAction(nameof(Get), new { id = created.Id }, CipherSettingMapper.ToDto(created));
         }
 
         /// <summary>
-        /// Replaces a stored setting.
+        /// Replaces one of the user's settings.
         /// </summary>
         [HttpPut("{id}")]
         public async Task<ActionResult<CipherSettingDto>> Update(string id, CipherSettingDto dto, CancellationToken cancellationToken)
@@ -70,18 +89,18 @@ namespace conundrum_ui_angular.Server.Controllers
                 return SettingValidationProblem(errors);
             }
 
-            return await _repository.ReplaceAsync(id, setting!, cancellationToken)
+            return await _repository.ReplaceAsync(_currentUser.Id, id, setting!, cancellationToken)
                 ? CipherSettingMapper.ToDto(setting!)
                 : NotFound();
         }
 
         /// <summary>
-        /// Deletes a stored setting.
+        /// Deletes one of the user's settings.
         /// </summary>
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
         {
-            return await _repository.DeleteAsync(id, cancellationToken) ? NoContent() : NotFound();
+            return await _repository.DeleteAsync(_currentUser.Id, id, cancellationToken) ? NoContent() : NotFound();
         }
 
         private ActionResult SettingValidationProblem(IEnumerable<string> errors)

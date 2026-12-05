@@ -1,6 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
+import { AccountInfo, InteractionStatus } from '@azure/msal-browser';
 import { CiphersRepository } from '@conundrum/shared-domain';
+import { filter } from 'rxjs';
 
 interface PageLink {
   name: string;
@@ -19,9 +23,44 @@ export class AppComponent {
   // Shared with the remotes: selecting a setting in Encrypt / Decrypt updates this badge.
   protected readonly ciphers = inject(CiphersRepository);
 
+  private readonly auth = inject(MsalService);
+
+  /** The signed-in Microsoft account, once sign-in has finished. */
+  protected readonly account = signal<AccountInfo | null>(null);
+
   // Each link routes to a federated remote (see app.routes.ts).
   pageLinks: PageLink[] = [
     { name: 'Encrypt / Decrypt', route: '/encrypt-decrypt' },
     { name: 'Settings Config', route: '/settings-config' },
   ];
+
+  constructor() {
+    // Completes a sign-in redirect (and initializes MSAL) wherever the browser lands.
+    this.auth.handleRedirectObservable().pipe(takeUntilDestroyed()).subscribe();
+    inject(MsalBroadcastService)
+      .inProgress$.pipe(
+        filter((status) => status === InteractionStatus.None),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.syncAccount());
+  }
+
+  signOut(): void {
+    // The selected setting belongs to this user; don't carry it over to the next one.
+    this.ciphers.setActive(null);
+    this.auth.logoutRedirect().subscribe();
+  }
+
+  /** The interceptor gets tokens for the active account, so make sure there is one. */
+  private syncAccount(): void {
+    const instance = this.auth.instance;
+    let active = instance.getActiveAccount();
+    if (!active) {
+      active = instance.getAllAccounts()[0] ?? null;
+      if (active) {
+        instance.setActiveAccount(active);
+      }
+    }
+    this.account.set(active);
+  }
 }

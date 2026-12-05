@@ -1,18 +1,29 @@
 @host = http://localhost:5080
 
+# Every API call needs a signed-in user. Against a server in the Testing environment the X-Test-User
+# header is enough; otherwise paste an Entra access token for the API's Settings.ReadWrite scope.
+@testUser = http-file-user
+@token = 
+
 ### Encode with the one-rotor preset
 POST {{host}}/api/encrypt
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
 Content-Type: application/json
 
 { "input": "HELLO WORLD" }
 
-### List stored cipher settings
+### List my cipher settings (a new user starts with copies of the presets)
 GET {{host}}/api/ciphersettings
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
 Accept: application/json
 
 ### Create a cipher setting
 # @name create
 POST {{host}}/api/ciphersettings
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
 Content-Type: application/json
 
 {
@@ -32,13 +43,19 @@ Content-Type: application/json
 
 ### Get the created setting
 GET {{host}}/api/ciphersettings/{{create.response.body.$.id}}
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
 Accept: application/json
 
 ### Encode with the created setting (send the output back to decode)
 POST {{host}}/api/encrypt
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
 Content-Type: application/json
 
 { "input": "ATTACK AT DAWN", "cipherSettingId": "{{create.response.body.$.id}}" }
 
 ### Delete the created setting
 DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}

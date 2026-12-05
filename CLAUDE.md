@@ -29,6 +29,10 @@ depends on neither.
   Cosmos DB for MongoDB). `VaultUri` is optional: when set (the run profiles set
   it) Key Vault is loaded with `DefaultAzureCredential`. User secrets override
   `appsettings.Development.json` — check them before assuming which DB you hit.
+- **The API requires Entra ID sign-in.** Every `/api` call needs a bearer token,
+  and settings are scoped to the caller (`ownerUserId`). The server won't start
+  without `AzureAd:ClientId`, except in the `Testing` environment, which accepts
+  an `X-Test-User` header instead (integration + API E2E tests).
 - **Secrets never get committed.** DB connection strings and keys come from Key
   Vault / user secrets / env vars, not `appsettings.json` or source.
 - **Two parallel model families exist** — `Conundrum.Model` (domain/persistence)
