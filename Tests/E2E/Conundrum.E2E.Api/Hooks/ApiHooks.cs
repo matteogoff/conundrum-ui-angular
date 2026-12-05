@@ -9,6 +9,10 @@ namespace Conundrum.E2E.Api.Hooks
     /// <summary>
     /// One Playwright driver per test run; a fresh request context (and API client) per scenario.
     /// </summary>
+    /// <remarks>
+    /// The API must run in the <c>Testing</c> environment, which authenticates from the <c>X-Test-User</c> header.
+    /// Each scenario signs in as a brand-new user, so it starts with only that user's copies of the presets.
+    /// </remarks>
     [Binding]
     public sealed class ApiHooks
     {
@@ -33,7 +37,11 @@ namespace Conundrum.E2E.Api.Hooks
             {
                 BaseURL = E2ESettings.ApiBaseUrl,
                 IgnoreHTTPSErrors = true, // the ASP.NET dev certificate
-                ExtraHTTPHeaders = new Dictionary<string, string> { ["Accept"] = "application/json" },
+                ExtraHTTPHeaders = new Dictionary<string, string>
+                {
+                    ["Accept"] = "application/json",
+                    ["X-Test-User"] = $"e2e-{Guid.NewGuid()}",
+                },
             });
             container.RegisterInstanceAs(request);
             container.RegisterInstanceAs(new CipherSettingsApi(request));

@@ -16,6 +16,12 @@ WORKDIR /src/conundrum-ui-angular.client
 COPY ["conundrum-ui-angular.client/package.json", "conundrum-ui-angular.client/package-lock.json", "./"]
 RUN npm ci
 COPY conundrum-ui-angular.client/ ./
+# Each environment has its own Entra registrations (infra/stacks/2-identity); infra/scripts/deploy-app.ps1
+# passes their client ids. Without them the placeholders in auth.config.ts are left as they are.
+ARG SPA_CLIENT_ID=
+ARG API_CLIENT_ID=
+RUN if [ -n "$SPA_CLIENT_ID" ]; then sed -i "s/REPLACE-WITH-SPA-CLIENT-ID/$SPA_CLIENT_ID/" src/app/auth.config.ts; fi \
+ && if [ -n "$API_CLIENT_ID" ]; then sed -i "s/REPLACE-WITH-API-CLIENT-ID/$API_CLIENT_ID/" src/app/auth.config.ts; fi
 RUN NX_DAEMON=false NX_NO_CLOUD=true npx nx run-many -t build --configuration=production \
     -p conundrum-ui-angular.client encryptDecrypt settingsConfig
 # Lay out wwwroot: host at the root, remotes under /remotes/<name>/, and a manifest

@@ -1,3 +1,4 @@
+using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Factories;
 using conundrum_ui_angular.Server.Models;
 using conundrum_ui_angular.Server.Persistence;
@@ -9,7 +10,7 @@ namespace conundrum_ui_angular.Server.Controllers
 {
     /// <summary>
     /// Encodes messages. Encoding is stateless: every request starts from the setting's starting positions,
-    /// so decoding is the same call with the ciphertext as input.
+    /// so decoding is the same call with the ciphertext as input. Stored settings must belong to the signed-in user.
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -17,16 +18,20 @@ namespace conundrum_ui_angular.Server.Controllers
     {
         private readonly ILogger<EncryptController> _logger;
         private readonly ICipherSettingsRepository _repository;
+        private readonly ICurrentUser _currentUser;
+        private readonly TimeProvider _time;
 
-        public EncryptController(ILogger<EncryptController> logger, ICipherSettingsRepository repository)
+        public EncryptController(ILogger<EncryptController> logger, ICipherSettingsRepository repository, ICurrentUser currentUser, TimeProvider time)
         {
             _logger = logger;
             _repository = repository;
+            _currentUser = currentUser;
+            _time = time;
         }
 
         /// <summary>
         /// Encodes <see cref="EncodeRequest.Input"/> with the stored setting <see cref="EncodeRequest.CipherSettingId"/>,
-        /// or the one-rotor preset when no id is given.
+        /// or the one-rotor preset when no id is given. Using a stored setting records today as its last-used date.
         /// </summary>
         [HttpPost]
         public async Task<ActionResult<EncodeResponse>> Encode(EncodeRequest request, CancellationToken cancellationToken)
@@ -38,7 +43,7 @@ namespace conundrum_ui_angular.Server.Controllers
             }
             else
             {
-                var setting = await _repository.GetAsync(request.CipherSettingId, cancellationToken);
+                var setting = await _repository.GetAsync(_currentUser.Id, request.CipherSettingId, cancellationToken);
                 if (setting is null)
                 {
                     return NotFound();
@@ -58,6 +63,12 @@ namespace conundrum_ui_angular.Server.Controllers
                     ["input"] = new[] { ex.Message }
                 })
                 { Status = StatusCodes.Status400BadRequest });
+            }
+
+            if (!string.IsNullOrEmpty(request.CipherSettingId))
+            {
+                var today = DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
+                await _repository.TouchAsync(_currentUser.Id, request.CipherSettingId, today, cancellationToken);
             }
 
             _logger.LogDebug("Encoded {Length} characters with setting {CipherSettingId}", request.Input.Length, request.CipherSettingId ?? "preset");

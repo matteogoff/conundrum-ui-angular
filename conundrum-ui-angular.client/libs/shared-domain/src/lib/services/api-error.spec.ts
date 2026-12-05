@@ -11,6 +11,17 @@ describe('describeApiError', () => {
     expect(describeApiError(error, 'Failed.')).toBe('Name is required. Rotor 1 map is invalid.');
   });
 
+  it('shows a ProblemDetails detail, such as the setting limit', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      error: { title: 'Setting limit reached', detail: 'You can store at most 50 cipher settings. Delete one to add another.' },
+    });
+
+    expect(describeApiError(error, 'Saving the setting failed.')).toBe(
+      'You can store at most 50 cipher settings. Delete one to add another.',
+    );
+  });
+
   it('marks 404s', () => {
     expect(describeApiError(new HttpErrorResponse({ status: 404 }), 'Encode failed.')).toBe('Encode failed. (not found)');
   });

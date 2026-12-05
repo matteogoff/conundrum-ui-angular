@@ -1,5 +1,18 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { appConfig } from './app/app.config';
-import { AppComponent } from './app/app.component';
+import { REDIRECT_PATH } from './app/redirect-path';
 
-bootstrapApplication(AppComponent, appConfig).catch((err) => console.error(err));
+async function bootstrap() {
+  // Entra redirects back to /redirect: run only MSAL's bridge there, never the app.
+  if (window.location.pathname.replace(/\/$/, '') === REDIRECT_PATH) {
+    const { RedirectComponent } = await import('./app/redirect.component');
+    return bootstrapApplication(RedirectComponent);
+  }
+
+  const [{ AppComponent }, { appConfig }] = await Promise.all([
+    import('./app/app.component'),
+    import('./app/app.config'),
+  ]);
+  return bootstrapApplication(AppComponent, appConfig);
+}
+
+bootstrap().catch((err) => console.error(err));

@@ -6,6 +6,12 @@
     }
   </nav>
   <p class="shell-active">Active cipher: {{ ciphers.active()?.name ?? 'server preset' }}</p>
+  @if (account(); as signedIn) {
+    <p class="shell-account">
+      Signed in as {{ signedIn.name || signedIn.username }}
+      <button type="button" (click)="signOut()">Sign out</button>
+    </p>
+  }
 </header>
 
 <main class="shell-main">
