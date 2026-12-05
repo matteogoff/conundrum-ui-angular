@@ -1,0 +1,1305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conundrum — Enigma UI mockup</title>
+<!--
+  Conundrum UI mockup v2 (static, self-contained). Open in a browser.
+  Mirrors the planned Angular structure: host shell + two remotes
+  (encrypt-decrypt, settings-config). Toggle "Component map" in the header
+  to see which planned component each region becomes.
+
+  Demonstrates: channel tabs (one machine each), per-browser-tab workspaces
+  (sessionStorage id + navigator.locks; duplicated tabs fork), snapshot + re-key
+  notice, the message-key procedure helper, all models from
+  enigma-models-reference.md, and a phone layout.
+
+  The <script id="engine"> block is a demo-only Enigma engine so the mockup is
+  interactive. In the real app, cipher logic stays in Conundrum.Core and the UI
+  calls the API (see enigma-ui-plan.md and enigma-ui-state.md).
+-->
+<style>
+:root {
+  --bg:#0e1116; --panel:#161a21; --panel-2:#1c212a; --panel-3:#232935; --line:#2a313c; --text:#e7eaf0; --muted:#8a94a6; --faint:#5b6577;
+  --accent:#7c9cff; --amber:#ffb547; --amber-glow:rgba(255,181,71,.55); --cyan:#4cc9f0; --ok:#3ddc97; --err:#ff5c7a; --note:#b07cff; --red:#ff6b6b;
+  --radius:12px; --mono:"JetBrains Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  --key:50px; --lamp:46px; --kgap:10px;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif; }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { background:var(--panel-3); border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--accent); }
+button:disabled { opacity:.45; cursor:not-allowed; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#0b1020; font-weight:600; }
+button.ghost { background:transparent; }
+button.sm { padding:3px 9px; font-size:12px; }
+button.danger:hover { border-color:var(--err); color:var(--err); }
+input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:7px 10px; width:100%; }
+input:focus, select:focus, textarea:focus, .wheel:focus-visible, button:focus-visible, .tab:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.mono { font-family:var(--mono); letter-spacing:.04em; }
+.muted { color:var(--muted); }
+.hint { color:var(--muted); font-size:12.5px; margin:10px 0 0; }
+.ok { color:var(--ok); margin:8px 0 0; }
+.error { color:var(--err); margin:8px 0 0; }
+.warn { color:var(--amber); font-size:12.5px; margin:8px 0 0; }
+[hidden] { display:none !important; }
+
+/* ---------- shell (host app) ---------- */
+.shell-header { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:18px; padding:10px 24px; flex-wrap:wrap;
+  background:rgba(14,17,22,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+.brand { display:flex; align-items:center; gap:10px; }
+.brand h1 { font-size:18px; margin:0; letter-spacing:.02em; }
+.logo { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:800; color:#0b1020; background:conic-gradient(var(--amber),var(--accent),var(--cyan),var(--amber)); }
+.shell-nav { display:flex; gap:4px; }
+.shell-nav a { color:var(--muted); text-decoration:none; padding:8px 14px; border-radius:8px; white-space:nowrap; }
+.shell-nav a:hover { color:var(--text); background:var(--panel-2); }
+.shell-nav a.active { color:var(--text); background:var(--panel-3); box-shadow:inset 0 -2px 0 var(--accent); }
+.shell-active { margin-left:auto; color:var(--muted); font-size:13px; white-space:nowrap; }
+.shell-active b { color:var(--text); font-weight:600; }
+.shell-ws { position:relative; }
+.shell-ws > button { font-size:12px; font-family:var(--mono); color:var(--muted); padding:4px 10px; }
+.shell-account { display:flex; gap:10px; align-items:center; color:var(--muted); font-size:13px; }
+.annot-toggle { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--note); cursor:pointer; white-space:nowrap; }
+.annot-toggle input { width:auto; }
+.shell-main { max-width:1360px; margin:0 auto; padding:20px 24px 60px; }
+.page-head { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+.page-head h2 { margin:0; font-size:22px; }
+.page-head .sub { margin:0; color:var(--muted); }
+.toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:50; background:var(--panel-3); border:1px solid var(--line); border-radius:10px; padding:10px 14px; box-shadow:0 10px 30px #000a; display:flex; gap:12px; align-items:center; font-size:13px; }
+
+/* popover */
+.pop { position:absolute; top:calc(100% + 6px); right:0; z-index:30; min-width:280px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:8px; box-shadow:0 14px 40px #000b; }
+.pop h5 { margin:4px 8px 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.pop button.item { display:flex; width:100%; text-align:left; background:transparent; border:0; border-radius:8px; padding:8px 10px; gap:10px; align-items:center; }
+.pop button.item:hover { background:var(--panel-3); }
+.pop button.item small { color:var(--muted); font-size:11.5px; display:block; }
+.pop .item .grow { flex:1; min-width:0; }
+.pop .item .mini { display:flex; gap:4px; }
+.pop .item .mini button { font-size:11px; padding:2px 7px; }
+.pop .empty { color:var(--faint); font-size:12.5px; padding:6px 10px; }
+
+/* ---------- cards & layout ---------- */
+.card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; }
+.card + .card { margin-top:16px; }
+.card-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.card-head h3 { margin:0; font-size:15px; }
+.spacer { flex:1; }
+.de { font-weight:400; color:var(--muted); font-size:12px; margin-left:6px; font-style:italic; }
+.settings-grid, .enc-grid { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; align-items:start; }
+.col-side > * + * { margin-top:16px; }
+.btns { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.seg { display:inline-flex; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; gap:2px; flex-wrap:wrap; }
+.seg button { border:0; background:transparent; padding:6px 14px; border-radius:7px; color:var(--muted); }
+.seg button.on { background:var(--panel-3); color:var(--text); box-shadow:0 0 0 1px var(--line); }
+.seg.small button { padding:3px 10px; font-size:12px; }
+.tag { display:inline-block; font-size:10px; padding:1px 6px; border-radius:6px; background:#1d2440; color:var(--accent); margin-left:6px; vertical-align:middle; }
+.tag.warn { background:#3a2f17; color:var(--amber); }
+.tag.err { background:#3a1a22; color:var(--err); }
+.count { font-family:var(--mono); font-size:12px; color:var(--muted); background:var(--bg); border:1px solid var(--line); padding:2px 8px; border-radius:999px; }
+
+/* model picker */
+.model-groups { display:grid; gap:12px; }
+.model-group h4 { margin:0 0 6px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.models { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; }
+.model-card { text-align:left; padding:10px 12px; border-radius:10px; background:var(--panel-2); }
+.model-card b { display:block; font-size:14px; margin-bottom:1px; }
+.model-card span { color:var(--muted); font-size:11.5px; line-height:1.35; display:block; }
+.model-card.on { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:#1d2440; }
+.facts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.facts span { font-size:11px; padding:2px 8px; border-radius:999px; background:var(--bg); border:1px solid var(--line); color:var(--muted); }
+
+/* ---------- rotor thumbwheel ---------- */
+.wheel { display:inline-flex; flex-direction:column; align-items:center; gap:3px; outline:none; border-radius:10px; padding:2px; }
+.wheel .w-btn { padding:0; width:34px; height:20px; font-size:10px; line-height:1; border-radius:6px; background:var(--panel-2); color:var(--muted); }
+.w-win { width:52px; height:76px; border-radius:10px; border:1px solid var(--line); cursor:ns-resize; user-select:none; touch-action:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden;
+  background:linear-gradient(#090b0f,#1a1f27 32%,#1a1f27 68%,#090b0f); font-family:var(--mono); }
+.w-prev, .w-next { font-size:12px; color:var(--faint); line-height:1.5; }
+.w-cur { font-size:22px; font-weight:700; line-height:1.2; width:100%; text-align:center; border-top:1px solid #2e3542; border-bottom:1px solid #2e3542; background:#12161c; }
+.w-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+.wheel.lg .w-win { width:72px; height:110px; border-radius:14px; }
+.wheel.lg .w-cur { font-size:36px; color:var(--amber); text-shadow:0 0 18px rgba(255,181,71,.35); }
+.wheel.lg .w-prev, .wheel.lg .w-next { font-size:15px; }
+.wheel.lg .w-btn { width:50px; height:24px; }
+.wheel.ukw .w-cur, .win.ukw .rname { color:var(--note); }
+.wheel.greek .w-cur { color:var(--cyan) !important; }
+.bump { animation:bump .28s ease-out; }
+@keyframes bump { from { transform:translateY(60%); opacity:.2; } to { transform:none; opacity:1; } }
+
+/* ---------- rotor tray & slots ---------- */
+.tray { display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:10px; border:1px dashed var(--line); border-radius:10px; margin-bottom:14px; }
+.tray .tray-label { color:var(--muted); font-size:12px; margin-right:4px; }
+.chip { position:relative; min-width:48px; padding:8px 10px; font-family:var(--mono); font-weight:700; border-radius:8px; background:var(--panel-2); cursor:grab; }
+.chip small { display:block; font-weight:400; font-size:10px; color:var(--muted); max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chip.used { opacity:.5; }
+.chip .in-slot { position:absolute; top:-7px; right:-7px; background:var(--accent); color:#0b1020; font-size:10px; border-radius:6px; padding:0 5px; font-weight:700; }
+.slots { display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; }
+.slot { flex:1 1 150px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; align-items:center; cursor:pointer; transition:border-color .15s; }
+.slot.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.slot.drop { border-color:var(--amber); border-style:dashed; }
+.slot.fixed { cursor:default; flex:0 1 160px; }
+.slot-h { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
+.slot-rotor { font-family:var(--mono); font-size:28px; font-weight:800; cursor:grab; }
+.slot-meta { font-size:11.5px; color:var(--muted); text-align:center; min-height:16px; max-width:150px; }
+.slot-wheels { display:flex; gap:10px; }
+.flow-arrow { align-self:center; color:var(--faint); font-size:18px; }
+
+/* ---------- plugboard / UKW-D board ---------- */
+.plugboard { position:relative; padding:14px 8px 30px; background:#12161c; border:1px solid var(--line); border-radius:12px; }
+.plugboard svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.sock-row { display:flex; justify-content:center; gap:10px; margin:10px 0; }
+.sock { width:46px; padding:4px 0 6px; display:flex; flex-direction:column; align-items:center; gap:4px; background:var(--panel-2); border-radius:10px; touch-action:none; position:relative; }
+.sock span { font-family:var(--mono); font-weight:700; font-size:13px; }
+.sock .hole { width:18px; height:18px; border-radius:50%; background:#07090c; border:2px solid #39414f; box-shadow:inset 0 2px 4px #000; }
+.sock.plugged .hole { background:var(--c); border-color:var(--c); box-shadow:0 0 10px var(--c); }
+.sock.plugged { border-color:var(--c); }
+.sock.pending { border-color:var(--amber); animation:pulse 1s infinite; }
+.sock .pn { position:absolute; top:-7px; right:-5px; font:700 9px var(--mono); padding:0 4px; border-radius:5px; background:#ddd; color:#111; }
+.sock .pn.a { background:var(--red); color:#fff; }
+@keyframes pulse { 50% { box-shadow:0 0 0 4px rgba(255,181,71,.25); } }
+.cable { fill:none; stroke-width:4; stroke-linecap:round; opacity:.72; transition:opacity .15s; }
+.cable-shadow { fill:none; stroke:#000; stroke-width:8; stroke-linecap:round; opacity:.35; }
+svg.focus .cable, svg.focus .cable-shadow { opacity:.12; }
+svg.focus .cable.hl { opacity:1; stroke-width:5; }
+.cable.temp { stroke:var(--amber); stroke-dasharray:6 6; }
+.uhr { display:flex; align-items:center; gap:10px; }
+.uhr .dial { font-family:var(--mono); font-size:22px; font-weight:800; width:64px; text-align:center; background:#090b0f; border:1px solid var(--line); border-radius:10px; padding:4px 0; color:var(--amber); }
+
+/* ---------- form & saved list ---------- */
+fieldset { border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px 16px; margin:0; background:var(--panel); }
+legend { padding:0 6px; font-weight:600; }
+form.card { padding:0; border:0; background:none; }
+label.field { display:block; margin-bottom:10px; font-size:12.5px; color:var(--muted); }
+label.field input, label.field textarea { margin-top:4px; color:var(--text); font-size:14px; }
+.keysheet { font-size:12px; color:var(--amber); background:#1a1710; border:1px solid #3a2f17; border-radius:8px; padding:8px 10px; margin:4px 0 12px; word-break:break-word; }
+.keysheet b { color:var(--muted); font-weight:400; }
+.saved ul { list-style:none; margin:0; padding:0; }
+.saved li { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+.saved li:first-child { border-top:0; }
+.saved li .info { flex:1; min-width:180px; }
+.saved li .info b { display:block; }
+.saved li .ks { display:block; font-size:11px; color:var(--muted); margin-top:2px; }
+.saved li small { color:var(--faint); }
+
+/* ---------- channel tabs ---------- */
+.tabs { display:flex; gap:4px; align-items:flex-end; overflow-x:auto; padding:0 0 0 2px; margin-bottom:-1px; scrollbar-width:thin; }
+.tab { display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:var(--panel-2); color:var(--muted); cursor:pointer; white-space:nowrap; max-width:220px; position:relative; }
+.tab .dot { width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; }
+.tab .t { overflow:hidden; text-overflow:ellipsis; }
+.tab .x { border:0; background:transparent; padding:0 2px; color:var(--faint); font-size:14px; line-height:1; }
+.tab .x:hover { color:var(--err); }
+.tab.on { background:var(--panel); color:var(--text); border-color:var(--line); box-shadow:inset 0 2px 0 var(--c); }
+.tab.stale::after { content:""; position:absolute; top:6px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--amber); }
+.tab.add { padding:8px 12px; color:var(--accent); }
+.tabs-wrap { position:relative; }
+.tabs-wrap .pop { left:0; right:auto; top:auto; margin-top:4px; }
+.chan-card { border-top-left-radius:0; }
+.banner { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:10px 14px; border-radius:10px; margin-bottom:14px; background:#2a2412; border:1px solid #5c4a1f; font-size:13px; }
+.banner.err { background:#2a161c; border-color:#5c2f3c; }
+.empty-state { text-align:center; color:var(--muted); padding:60px 20px; }
+.empty-state h3 { color:var(--text); }
+
+/* ---------- machine (encrypt-decrypt) ---------- */
+.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.toolbar .title { font-weight:600; font-size:16px; border:0; background:transparent; width:auto; min-width:120px; max-width:260px; padding:4px 6px; }
+.toolbar .title:focus { background:var(--bg); }
+.toolbar .src { font-size:12px; color:var(--muted); }
+.machine { display:flex; flex-direction:column; align-items:center; gap:20px; padding:22px 16px; }
+.windows { display:flex; gap:16px; align-items:center; padding:14px 20px; background:#101318; border:1px solid var(--line); border-radius:16px; flex-wrap:wrap; justify-content:center; }
+.win { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.win .rname { font-family:var(--mono); font-weight:700; font-size:13px; color:var(--muted); }
+.win .ring { font-size:11px; color:var(--faint); font-family:var(--mono); }
+.ukw-badge { writing-mode:vertical-rl; transform:rotate(180deg); font-family:var(--mono); font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:10px; padding:12px 6px; background:var(--panel-2); }
+.counter { font-family:var(--mono); font-size:20px; letter-spacing:.2em; background:#090b0f; border:1px solid var(--line); border-radius:8px; padding:6px 8px 6px 12px; color:#ddd; }
+.counter small { display:block; font-size:9px; letter-spacing:.1em; color:var(--faint); }
+.events { min-height:22px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.evt { font-size:11.5px; padding:2px 9px; border-radius:999px; background:var(--panel-2); border:1px solid var(--line); color:var(--muted); }
+.evt.hot { color:#0b1020; background:var(--amber); border-color:var(--amber); font-weight:600; }
+.evt.err { color:var(--err); border-color:var(--err); }
+.board { display:flex; flex-direction:column; gap:var(--kgap); align-items:center; }
+.board .row { display:flex; gap:var(--kgap); }
+.lamp { width:var(--lamp); height:var(--lamp); border-radius:50%; display:grid; place-items:center; font-family:var(--mono); font-weight:700; background:#1b2029; border:1px solid #2c3340; color:#4a5263; transition:background .08s, box-shadow .08s, color .08s; }
+.lamp.lit { background:radial-gradient(circle at 50% 45%,#fff6d6,var(--amber) 55%,#c27b12); color:#2a1800; border-color:var(--amber); box-shadow:0 0 26px var(--amber-glow), 0 0 4px #fff inset; }
+.key { width:var(--key); height:var(--key); border-radius:50%; font-family:var(--mono); font-weight:700; font-size:16px; background:var(--panel-3); border:1px solid #343c4a; border-bottom:4px solid #12161c; padding:0; transition:transform .05s; touch-action:manipulation; }
+.key:hover { border-color:var(--accent); border-bottom-color:#12161c; }
+.key.down { transform:translateY(3px); border-bottom-width:1px; background:var(--accent); color:#0b1020; }
+.board-label { font-size:11px; color:var(--faint); letter-spacing:.14em; text-transform:uppercase; text-align:center; }
+.plugstrip { font-size:12px; color:var(--muted); text-align:center; }
+.plugstrip .mono { color:var(--text); }
+.plugstrip a { color:var(--accent); }
+.paste { width:100%; max-width:640px; }
+.paste textarea { min-height:120px; resize:vertical; font-family:var(--mono); color:var(--text); margin-top:4px; }
+.result { margin-top:12px; background:#101318; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+.result pre { margin:0 0 6px; font-family:var(--mono); white-space:pre-wrap; word-break:break-word; }
+.result .positions { color:var(--muted); font-size:12px; }
+
+/* message-key helper */
+.proc .step { display:grid; grid-template-columns:22px 1fr; gap:8px; padding:8px 0; border-top:1px solid var(--line); align-items:start; }
+.proc .step:first-of-type { border-top:0; }
+.proc .n { width:20px; height:20px; border-radius:50%; background:var(--panel-3); color:var(--muted); font:700 11px var(--mono); display:grid; place-items:center; margin-top:2px; }
+.proc .step.done .n { background:var(--ok); color:#042; }
+.proc .step.now .n { background:var(--amber); color:#2a1800; }
+.proc .step b { font-size:13px; display:block; }
+.proc .step .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:5px; }
+.proc input.letters { width:84px; font-family:var(--mono); text-transform:uppercase; letter-spacing:.2em; text-align:center; padding:5px 6px; }
+.proc .out { font-family:var(--mono); font-weight:700; letter-spacing:.2em; color:var(--amber); font-size:16px; }
+.proc .send-line { margin-top:8px; font-size:12px; color:var(--muted); background:#101318; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+.proc .send-line b { font-family:var(--mono); color:var(--text); letter-spacing:.1em; }
+
+/* tape */
+.tape-rows { font-family:var(--mono); font-size:15px; line-height:1.9; background:#101318; border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:96px; max-height:240px; overflow:auto; }
+.tape-row { display:grid; grid-template-columns:34px 1fr; gap:8px; }
+.tape-row i { font-style:normal; font-size:10px; color:var(--faint); padding-top:5px; }
+.tape-row .t-in { color:var(--muted); word-break:break-all; }
+.tape-row .t-out { color:var(--amber); word-break:break-all; }
+.tape-row .last { background:var(--amber); color:#2a1800; border-radius:3px; }
+.tape-row .t-in .last { background:var(--panel-3); color:var(--text); }
+.tape-row .pend { color:var(--faint); }
+.tape-mark { font:11px var(--mono); color:var(--note); border-top:1px dashed #3a2f5c; margin:4px 0; padding-top:2px; }
+
+/* signal path */
+.path-svg { width:100%; height:auto; display:block; }
+.path-svg .dot { fill:#2f3644; }
+.path-svg .band { fill:#161b22; stroke:#232a35; }
+.path-svg .blabel { fill:var(--muted); font:10px var(--mono); text-anchor:middle; }
+.path-svg .rlabel { fill:var(--faint); font:10px var(--mono); dominant-baseline:middle; }
+.path-svg .rlabel.k { fill:var(--amber); font-weight:700; }
+.path-svg .rlabel.l { fill:var(--cyan); font-weight:700; }
+.path-svg .fwd { fill:none; stroke:var(--amber); stroke-width:2; stroke-linejoin:round; }
+.path-svg .back { fill:none; stroke:var(--cyan); stroke-width:2; stroke-linejoin:round; stroke-dasharray:5 3; }
+.stages { display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; font-family:var(--mono); font-size:11px; }
+.stage { display:inline-flex; flex-direction:column; align-items:center; padding:3px 6px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line); }
+.stage i { font-style:normal; color:var(--faint); font-size:9.5px; }
+.stage b { font-size:13px; }
+.stage.f b { color:var(--amber); } .stage.b b { color:var(--cyan); }
+.legend { display:flex; gap:14px; font-size:11.5px; color:var(--muted); }
+.legend span::before { content:""; display:inline-block; width:16px; height:2px; margin-right:6px; vertical-align:middle; background:var(--amber); }
+.legend span.b::before { background:repeating-linear-gradient(90deg,var(--cyan) 0 5px,transparent 5px 8px); }
+
+/* ---------- component map annotations ---------- */
+body.annotate [data-note] { position:relative; outline:1px dashed var(--note); outline-offset:3px; }
+body.annotate [data-note]::before { content:attr(data-note); position:absolute; top:-11px; left:10px; z-index:30; white-space:nowrap; font:600 10px var(--mono); color:#fff; background:var(--note); padding:1px 7px; border-radius:5px; pointer-events:none; }
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px) { .settings-grid, .enc-grid { grid-template-columns:1fr; } }
+@media (max-width:760px) {
+  :root { --key:34px; --lamp:32px; --kgap:5px; }
+  .shell-header { gap:8px; padding:8px 12px; }
+  .brand h1 { display:none; }
+  .shell-nav a { padding:6px 10px; font-size:13px; }
+  .shell-active, .shell-account span, .annot-toggle { display:none; }
+  .shell-main { padding:12px 10px 40px; }
+  .card { padding:12px; }
+  .page-head .sub { display:none; }
+  .machine { padding:12px 6px; gap:12px; }
+  .windows { gap:8px; padding:10px; }
+  .wheel.lg .w-win { width:52px; height:84px; }
+  .wheel.lg .w-cur { font-size:28px; }
+  .wheel.lg .w-btn { width:40px; height:20px; }
+  .ukw-badge { display:none; }
+  .key { font-size:13px; }
+  .lamp { font-size:12px; }
+  .board-label { font-size:9.5px; letter-spacing:.08em; }
+  .slot { flex:1 1 44%; padding:8px; }
+  .slot.fixed { flex:1 1 44%; }
+  .sock { width:32px; }
+  .sock .hole { width:14px; height:14px; }
+  .sock-row { gap:5px; }
+  .toolbar .title { max-width:160px; font-size:15px; }
+  .stages { font-size:10px; }
+}
+@media (prefers-reduced-motion:reduce) { .bump, .sock.pending { animation:none; } }
+</style>
+</head>
+<body>
+<header class="shell-header" data-note="host › AppComponent (shell)">
+  <div class="brand"><span class="logo">C</span><h1>Conundrum</h1></div>
+  <nav class="shell-nav">
+    <a href="#/encrypt-decrypt" data-route="encrypt">Encrypt / Decrypt</a>
+    <a href="#/settings-config" data-route="settings">Settings Config</a>
+  </nav>
+  <div class="shell-active">Active channel: <b id="activeName">—</b></div>
+  <div class="shell-ws" data-note="host › WorkspaceMenu (initWorkspace)">
+    <button id="wsBtn" title="This browser tab's workspace. Other tabs have their own.">⧉ window <span id="wsId">…</span></button>
+    <div class="pop" id="wsPop" hidden></div>
+  </div>
+  <label class="annot-toggle"><input type="checkbox" id="annot"> Component map</label>
+  <div class="shell-account"><span>signed in</span><button class="ghost sm">Sign out</button></div>
+</header>
+
+<main class="shell-main">
+  <!-- ================= encrypt-decrypt remote ================= -->
+  <section id="page-encrypt" data-page="encrypt" hidden>
+    <div class="page-head">
+      <h2>Encrypt / Decrypt</h2>
+      <p class="sub">Each tab is a channel: its own machine, rotor positions and tape. Enigma is its own inverse — type ciphertext from the same start to decrypt.</p>
+    </div>
+    <div class="tabs-wrap" data-note="encrypt-decrypt › ChannelTabsComponent (workspace store)">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="pop" id="newPop" hidden></div>
+    </div>
+    <div id="noChannel" class="card chan-card empty-state" hidden>
+      <h3>No channels open</h3>
+      <p>Open one from a saved setting with <b>+</b> above, or from Settings Config. Every channel keeps its own copy of the key, so two channels on the same setting never interfere.</p>
+      <button class="primary" id="emptyOpen">+ New channel</button>
+    </div>
+    <div id="channelView">
+      <div class="card chan-card toolbar" data-note="encrypt-decrypt › ChannelToolbar">
+        <input class="title" id="chTitle" aria-label="Channel title">
+        <span class="src" id="chSrc"></span>
+        <span class="spacer"></span>
+        <div class="seg" id="modeSeg"><button data-mode="keys" class="on">Keyboard</button><button data-mode="paste">Paste message</button></div>
+        <button id="resetBtn" title="Return the rotors to the key's start positions (tape is kept, a mark is added)">↺ Reset to start</button>
+        <button id="dupBtn" class="sm" title="Second operator on the same net: same key and positions, fresh tape">⧉ Duplicate</button>
+        <button id="popBtn" class="sm" title="Move this channel to a new browser window">↗ Pop out</button>
+        <button id="closeBtn" class="sm danger" title="Close channel (undo available for 8s)">✕ Close</button>
+      </div>
+      <div class="banner" id="staleBanner" hidden data-note="encrypt-decrypt › StaleKeyBanner"></div>
+      <div class="enc-grid">
+        <div class="card machine" data-note="encrypt-decrypt › EnigmaMachineComponent (ChannelSession)">
+          <div class="windows" id="windows" data-note="enigma-ui › RotorWheelComponent ×n"></div>
+          <div class="events" id="events" aria-live="polite"></div>
+          <div id="keysMode">
+            <div class="board" data-note="enigma-ui › LampboardComponent">
+              <div class="board-label">Lampboard</div>
+              <div id="lampboard" class="board"></div>
+            </div>
+            <div style="height:18px"></div>
+            <div class="board" data-note="enigma-ui › KeyboardComponent">
+              <div id="keyboard" class="board"></div>
+              <div class="board-label">Keyboard — type or tap · Backspace = undo</div>
+            </div>
+          </div>
+          <div id="pasteMode" class="paste" hidden data-note="encrypt-decrypt › PasteModeComponent (POST /api/encrypt)">
+            <label class="field">Message<textarea id="message" placeholder="Paste plaintext or ciphertext…"></textarea></label>
+            <div class="btns"><button class="primary" id="encodeBtn">Encode</button><span class="hint" style="margin:0">Runs from the key's start positions, like the existing /api/encrypt. Does not move this channel's rotors.</span></div>
+            <div class="result" id="result" hidden><pre id="resultOut"></pre><pre class="positions" id="resultPos"></pre></div>
+            <p class="error" id="pasteErr" hidden></p>
+          </div>
+          <div class="plugstrip" id="plugstrip"></div>
+        </div>
+        <div class="col-side">
+          <div class="card proc" data-note="encrypt-decrypt › MessageKeyHelperComponent">
+            <div class="card-head"><h3>Message key <span class="de">Spruchschlüssel</span></h3><span class="spacer"></span>
+              <div class="seg small" id="procMode"><button data-pm="send" class="on">Sending</button><button data-pm="recv">Receiving</button></div></div>
+            <div id="procBody"></div>
+          </div>
+          <div class="card" data-note="encrypt-decrypt › TapeComponent">
+            <div class="card-head"><h3>Tape</h3><span class="spacer"></span>
+              <button id="undoBtn" class="sm" title="Undo last key (Backspace)">Undo</button><button id="copyBtn" class="sm">Copy output</button><button id="clearBtn" class="sm danger">Clear</button></div>
+            <div class="tape-rows" id="tape" aria-live="polite"></div>
+          </div>
+          <div class="card" data-note="enigma-ui › SignalPathComponent">
+            <div class="card-head"><h3>Signal path</h3><span class="spacer"></span>
+              <div class="legend"><span>forward</span><span class="b">return</span></div></div>
+            <svg class="path-svg" id="pathSvg" role="img" aria-label="Signal path through the machine"></svg>
+            <div class="stages" id="stages"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= settings-config remote ================= -->
+  <section id="page-settings" data-page="settings" hidden>
+    <div class="page-head">
+      <h2>Cipher Settings Config</h2>
+      <p class="sub">Set the machine up from a key sheet: model, wheel order, ring settings, start positions, reflector, plugboard. The draft is saved per browser tab.</p>
+    </div>
+    <div class="settings-grid">
+      <div>
+        <div class="card" data-note="settings-config › ModelPickerComponent (catalog store)">
+          <div class="card-head"><h3>Model</h3><span class="spacer"></span><span class="muted" style="font-size:12px" id="modelCount"></span></div>
+          <div class="model-groups" id="models"></div>
+          <div class="facts" id="facts"></div>
+        </div>
+        <div class="card" data-note="settings-config › WheelOrderComponent">
+          <div class="card-head">
+            <h3>Wheels <span class="de">Walzenlage · Ringstellung · Grundstellung</span></h3>
+            <span class="spacer"></span>
+            <span class="muted" style="font-size:12px">Show as</span>
+            <div class="seg small" id="fmtSeg"><button data-fmt="alpha" class="on">A–Z</button><button data-fmt="num">01–26</button></div>
+          </div>
+          <div class="tray" id="tray" data-note="RotorTray (cdk drag source)"></div>
+          <div class="slots" id="slots"></div>
+          <p class="hint">Click a slot, then pick a rotor, or drag a rotor onto a slot (drag between slots to swap). To turn a wheel, scroll it, drag it up or down, or focus it and press ↑/↓. Type a letter to jump to it.</p>
+        </div>
+        <div class="card" id="ukwdCard" hidden data-note="enigma-ui › PlugboardComponent (UKW-D variant)">
+          <div class="card-head"><h3>UKW-D wiring <span class="de">Steckerverbindungen an der Umkehrwalze</span></h3><span class="count" id="ukwdCount"></span><span class="spacer"></span>
+            <button class="sm" id="ukwdPreset">Load 11 Mar 1945 key</button></div>
+          <div class="plugboard" id="ukwdBoard"><div class="socks"></div><svg></svg></div>
+          <p class="hint">12 cables on 24 sockets, in the German (GAF) labelling: J and Y are not printed because that pair is soldered. Converted to Bletchley-Park letters it becomes <span class="mono" id="ukwdBP"></span>.</p>
+        </div>
+        <div class="card" id="plugCard" data-note="enigma-ui › PlugboardComponent">
+          <div class="card-head">
+            <h3>Plugboard <span class="de">Steckerbrett</span></h3>
+            <span class="count" id="plugCount"></span>
+            <span class="spacer"></span>
+            <label class="annot-toggle" id="uhrToggleWrap" style="color:var(--muted)"><input type="checkbox" id="uhrToggle"> Uhr attached</label>
+            <button class="sm" id="plugRandom">Random 10</button><button class="sm danger" id="plugClear">Clear</button>
+          </div>
+          <div class="uhr" id="uhrRow" hidden>
+            <span class="muted" style="font-size:12.5px">Uhr position</span>
+            <button class="sm" data-uhr="-1">−</button><span class="dial" id="uhrDial">00</span><button class="sm" data-uhr="1">+</button>
+            <span class="muted" style="font-size:12px">code</span><input id="uhrCode" class="mono" maxlength="4" style="width:84px;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:5px 6px" title="4-letter Uhr code (from 2 Nov 1944): tens pair A–F=0 G–M=1 N–S=2 T–Z=3, units pair ABC=0 DE=1 FGH=2 IJ=3 KLM=4 NO=5 PQR=6 ST=7 UVW=8 XYZ=9"><button class="sm" id="uhrRecode" title="Another valid spelling of the same position">🎲</button>
+            <span class="hint" style="margin:0">Exactly 10 cables, plugged in key-sheet order (1a red / 1b white). Reciprocal only at 00, 04, 08 … 36.</span>
+          </div>
+          <div class="plugboard" id="plugBoard"><div class="socks"></div><svg></svg></div>
+          <p class="hint" id="plugHint">Drag from one socket to another to patch a cable, or click two sockets. Click a patched socket to unplug it. Historically 10 cables were used, and at most 13 fit.</p>
+        </div>
+      </div>
+      <div class="col-side">
+        <form id="settingForm" class="card" data-note="settings-config › SettingFormComponent (workspace.draft)" autocomplete="off">
+          <fieldset>
+            <legend id="formLegend"></legend>
+            <label class="field">Name<input id="fName"></label>
+            <label class="field">Summary<input id="fSummary"></label>
+            <label class="field">Starting positions<input id="fStart" class="mono" title="Windows left → right (UKW / Greek wheel first when present)"></label>
+            <label class="field" id="fPlugsWrap">Plugboard pairs<input id="fPlugs" class="mono" placeholder="AB CD EF"></label>
+            <div class="keysheet mono" id="keysheet"></div>
+            <div class="btns">
+              <button type="submit" class="primary" id="saveBtn" disabled>Save setting</button>
+              <button type="button" id="cancelBtn" hidden>Cancel</button>
+              <button type="button" id="openDraftBtn" title="Open a channel keyed from this unsaved draft">▶ Open channel from draft</button>
+            </div>
+            <p class="ok" id="okMsg" hidden></p>
+            <p class="error" id="errMsg" hidden></p>
+          </fieldset>
+        </form>
+        <fieldset class="saved" data-note="settings-config › SavedSettingsComponent (ciphers store)">
+          <legend>Saved settings</legend>
+          <ul id="savedList"></ul>
+        </fieldset>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script id="engine">
+// ===== Demo-only Enigma engine. Data and rules from enigma-models-reference.md. =====
+const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const mod = (n) => ((n % 26) + 26) % 26;
+const R = (map, to) => ({ map, to });
+const G_TO = ['SUVWZABCEFGIKLOPQ', 'STVYZACDFGHKMNQ', 'UWXAEFHKMNR'];
+const SETS = {
+  wehr: { I: R('EKMFLGDQVZNTOWYHXUSPAIBRCJ', 'Q'), II: R('AJDKSIRUXBLHWTMCQGZNPYFVOE', 'E'), III: R('BDFHJLCPRTXVZNYEIWGAKMUSQO', 'V'), IV: R('ESOVPZJAYQUIRHXLNFTGKDCMWB', 'J'),
+    V: R('VZBRGITYUPSDNHLXAWMJQOFECK', 'Z'), VI: R('JPGVOUMFYQBENHZRDKASXLICTW', 'ZM'), VII: R('NZJHGRCXMYSWBOUFAIVLPEKQDT', 'ZM'), VIII: R('FKQHTLXOCBJSPDZRAMEWNIUYGV', 'ZM') },
+  greek: { Beta: R('LEYJVCNIXWPBQMDRTAKZGFUHOS', ''), Gamma: R('FSOKANUERHMBTIYCWLQPZXVGJD', '') },
+  com: { I: R('LPGSZMHAEOQKVXRFYBUTNICJDW', 'Y'), II: R('SLVGBTFXJQOHEWIRZYAMKPCNDU', 'E'), III: R('CJGDPSHKTURAWZXFMYNQOBVLIE', 'N') },
+  swiss: { I: R('PEZUOHXSCVFMTBGLRINQJWAYDK', 'Y'), II: R('ZOUESYDKFWPCIQXHMVBLGNJRAT', 'E'), III: R('EHRVXGAOBQUSIMZFLYNWKTPDJC', 'N') },
+  rail: { I: R('EVLPKUDJHTGSZFRABWYICOXNMQ', 'Y'), II: R('HXMQKGJTSCZFLBERNAWYIDOVPU', 'E'), III: R('JHDBSKYPZNMVXURECLIGQOAWTF', 'N') },
+  railBP: { I: R('JGDQOXUSCAMIFRVTPNEWKBLZYH', 'N'), II: R('NTZPSFBOKMWRCJDIVLAEYUXHGQ', 'E'), III: R('JVIUBHTCDYAKEQZPOSGXNRMWFL', 'Y') },
+  g: { I: R('LPGSZMHAEOQKVXRFYBUTNICJDW', G_TO[0]), II: R('SLVGBTFXJQOHEWIRZYAMKPCNDU', G_TO[1]), III: R('CJGDPSHKTURAWZXFMYNQOBVLIE', G_TO[2]) },
+  g312: { I: R('DMTWSILRUYQNKFEJCAZBPGXOHV', G_TO[0]), II: R('HQZGPJTMOBLNCIFDYAWVEUSRKX', G_TO[1]), III: R('UQNTLSZFMREHDPXKIBVYGJCWOA', G_TO[2]) },
+  g260: { I: R('RCSPBLKQAUMHWYTIFZVGOJNEXD', G_TO[0]), II: R('WCMIBVPJXAROSGNDLZKEYHUFQT', G_TO[1]), III: R('FVDHZELSQMAXOKYIWPGCBUJTNR', G_TO[2]) },
+  t: { I: R('KPTYUELOCVGRFQDANJMBSWHZXI', 'WZEKQ'), II: R('UPHZLWEQMTDJXCAKSOIGVBYFNR', 'WZFLR'), III: R('QUDLYRFEKONVZAXWHMGPJBSICT', 'WZEKQ'), IV: R('CIWTBKXNRESPFLYDAGVHQUOJZM', 'WZFLR'),
+    V: R('UAXGISNJBVERDYLFZWTPCKOHMQ', 'YCFKR'), VI: R('XFUZGALVHCNYSEWQTDMRBKPIOJ', 'XEIMQ'), VII: R('BJVFTXPLNAYOZIKWGDQERUCHSM', 'YCFKR'), VIII: R('YMTPNZHWKODAJXELUQVGCBISFR', 'XEIMQ') },
+};
+const UKWS = { A: 'EJMZALYXVBWFCRQUONTSPIKHGD', B: 'YRUHQSLDPXNGOKMIEBFZCWVJAT', C: 'FVPJIAOYEDRZXWGCTKUQSBNMHL', 'B thin': 'ENKQAUYWJICOPBLMDXZVFTHRGS', 'C thin': 'RDOBJNTKVEHMLFCWZAXGYIPSUQ',
+  Commercial: 'IMETCGFRAYSQBZXWLHKDVUPOJN', Railway: 'DNSAJQIPGEXRWBVHFLCZYOMKUT', 'Railway (BP)': 'QYHOGNECVPUZTFDJAXWMKISRBL', 'G-312': 'RULQMZJSYGOCETKWDAHNBXPVIF', T: 'GEKPBTAUMOCNILJDXZYFHWVQSR' };
+const ETW = { abc: A, qwertz: 'QWERTZUIOASDFGHJKPYXCVBNML', t: 'KZROUQHYAIGBLWVSTDXFPNMCJE' };
+const M = (o) => Object.assign({ etw: 'abc', stepper: 'lever', settableUkw: false, ukwSteps: false, plugboard: false, uhr: false, greek: false, bodyNotch: false, counter: false }, o);
+const MODELS = {
+  I:      M({ label: 'Enigma I', group: 'Wehrmacht · Luftwaffe', blurb: 'Army & Air Force 1932–45. 3 of 5 rotors, UKW A/B/C, plugboard. Luftwaffe added UKW-D (1944) and the Uhr.', set: 'wehr', pick: ['I','II','III','IV','V'], ukws: ['A','B','C','D'], plugboard: true, uhr: true }),
+  M3:     M({ label: 'Enigma M3', group: 'Kriegsmarine', blurb: 'Navy 1934–. 3 of 8 rotors (VI–VIII have two notches), UKW B/C, plugboard.', set: 'wehr', pick: ['I','II','III','IV','V','VI','VII','VIII'], ukws: ['B','C','D'], plugboard: true }),
+  M4:     M({ label: 'Enigma M4', group: 'Kriegsmarine', blurb: 'U-boats 1942–. Adds a fixed Greek wheel (β/γ) beside a thin UKW. β + B thin at A/A ≡ M3 UKW B.', set: 'wehr', pick: ['I','II','III','IV','V','VI','VII','VIII'], ukws: ['B thin','C thin','D'], plugboard: true, greek: true }),
+  D:      M({ label: 'Enigma D', group: 'Commercial', blurb: 'A26, 1926. QWERTZ entry wheel, settable UKW, no plugboard. Notch on the rotor body, so ring settings only relabel.', set: 'com', pick: ['I','II','III'], ukws: ['Commercial'], etw: 'qwertz', settableUkw: true, bodyNotch: true }),
+  K:      M({ label: 'Enigma K', group: 'Commercial', blurb: 'A27, 1927. Like D but the notch sits on the letter ring (turnovers Y/E/N).', set: 'com', pick: ['I','II','III'], ukws: ['Commercial'], etw: 'qwertz', settableUkw: true }),
+  SwissK: M({ label: 'Swiss-K', group: 'Commercial', blurb: 'Swiss Air Force rewiring of the K (from 1939). Same mechanics as K.', set: 'swiss', pick: ['I','II','III'], ukws: ['Commercial'], etw: 'qwertz', settableUkw: true }),
+  Rail:   M({ label: 'Railway (Rocket)', group: 'Commercial', blurb: 'Reichsbahn 1940–41. K with rewired rotors and UKW (physical wiring, K438).', set: 'rail', pick: ['I','II','III'], ukws: ['Railway'], etw: 'qwertz', settableUkw: true }),
+  RailBP: M({ label: 'Railway (BP wiring)', group: 'Commercial', blurb: 'The Bletchley Park reconstruction used by most simulators; equivalent to the physical set with adjusted rings.', set: 'railBP', pick: ['I','II','III'], ukws: ['Railway (BP)'], etw: 'qwertz', settableUkw: true }),
+  G31:    M({ label: 'Zählwerk G31 / A28', group: 'Abwehr', blurb: 'Cog-wheel odometer stepping, no double step. 17/15/11-notch rotors; the UKW is settable and steps. Key-press counter.', set: 'g', pick: ['I','II','III'], ukws: ['Commercial'], etw: 'qwertz', stepper: 'cog', settableUkw: true, ukwSteps: true, counter: true }),
+  G312:   M({ label: 'Enigma G-312', group: 'Abwehr', blurb: 'Abwehr machine at Bletchley Park. G31 mechanics with its own rotor and UKW wiring.', set: 'g312', pick: ['I','II','III'], ukws: ['G-312'], etw: 'qwertz', stepper: 'cog', settableUkw: true, ukwSteps: true, counter: true }),
+  G260:   M({ label: 'Enigma G-260', group: 'Abwehr', blurb: 'Abwehr machine from Argentina (NCM). G31 mechanics, commercial UKW.', set: 'g260', pick: ['I','II','III'], ukws: ['Commercial'], etw: 'qwertz', stepper: 'cog', settableUkw: true, ukwSteps: true, counter: true }),
+  T:      M({ label: 'Enigma T (Tirpitz)', group: 'Kriegsmarine · Japan', blurb: '1942, for the Japanese navy. 3 of 8 five-notch rotors, unique entry wheel, settable UKW, no plugboard.', set: 't', pick: ['I','II','III','IV','V','VI','VII','VIII'], ukws: ['T'], etw: 't', settableUkw: true }),
+};
+const GAF2BP = { A:'A',B:'Z',C:'Y',D:'X',E:'W',F:'V',G:'U',H:'T',I:'S',J:'O',K:'R',L:'Q',M:'P',N:'N',O:'M',P:'L',Q:'K',R:'J',S:'I',T:'H',U:'G',V:'F',W:'E',X:'D',Y:'B',Z:'C' };
+const UKWD_LETTERS = 'ABCDEFGHIKLMNOPQRSTUVWXZ';
+/** 12 GAF pairs (+ the soldered JY) → a Bletchley-Park-letter wiring string. */
+function ukwDWiring(pairs) {
+  const w = Array(26).fill(null);
+  for (const p of [...pairs, 'JY']) { const a = A.indexOf(GAF2BP[p[0]]), b = A.indexOf(GAF2BP[p[1]]); w[a] = A[b]; w[b] = A[a]; }
+  if (w.includes(null)) throw new Error('UKW-D needs all 12 cables plugged');
+  return w.join('');
+}
+// Enigma-Uhr wiring (de.wikipedia; identical in Palloks, rmsk2, meinEnigma)
+const WS2RT = [26,11,24,21,2,31,0,25,30,39,28,13,22,35,20,37,6,23,4,33,34,19,32,9,18,7,16,17,10,3,8,1,38,27,36,29,14,15,12,5];
+const RT2WS = [6,31,4,29,18,39,16,25,30,23,28,1,38,11,36,37,26,27,24,21,14,3,12,17,2,7,0,33,10,35,8,5,22,19,20,13,34,15,32,9];
+const WHITE_AT = [7,1,8,6,2,9,5,3,10,4];
+function plugMaps(cfg) {
+  const f = [...Array(26).keys()];
+  if (!MODELS[cfg.model].plugboard) return { f, b: f };
+  if (cfg.uhr != null && cfg.plugs.length === 10) {
+    const p = cfg.uhr;
+    cfg.plugs.forEach((pair, k) => {
+      const a = A.indexOf(pair[0]), b = A.indexOf(pair[1]);
+      let c = (RT2WS[(4 * k + p) % 40] - p + 40) % 40;
+      f[a] = A.indexOf(cfg.plugs[WHITE_AT[Math.floor((c - 2) / 4)] - 1][1]);
+      const j = WHITE_AT.indexOf(k + 1);
+      c = (WS2RT[(4 * j + p) % 40] - p + 40) % 40;
+      f[b] = A.indexOf(cfg.plugs[Math.floor((c - 2) / 4)][0]);
+    });
+    const bk = []; f.forEach((v, i) => (bk[v] = i));
+    return { f, b: bk };
+  }
+  for (const p of cfg.plugs) { const a = A.indexOf(p[0]), b = A.indexOf(p[1]); f[a] = b; f[b] = a; }
+  return { f, b: f };
+}
+const rotorDef = (cfg, i) => SETS[MODELS[cfg.model].set][cfg.rotors[i].name];
+const ukwMap = (cfg) => (cfg.ukw.name === 'D' ? ukwDWiring(cfg.ukwD) : UKWS[cfg.ukw.name]);
+const hasGreek = (cfg) => MODELS[cfg.model].greek && cfg.ukw.name !== 'D';
+function atTurnover(cfg, i, pos) {
+  const r = cfg.rotors[i];
+  return MODELS[cfg.model].bodyNotch ? mod(pos - r.ring) === 25 : rotorDef(cfg, i).to.includes(A[pos]);
+}
+/** Rotor positions after one key press. Rotors are [left, middle, right]. */
+function stepState(cfg, st) {
+  const m = MODELS[cfg.model], p = st.pos.slice(); let u = st.upos;
+  const at = (i) => atTurnover(cfg, i, p[i]);
+  if (m.stepper === 'lever') {
+    if (at(1)) { p[1]++; p[0]++; } else if (at(2)) { p[1]++; }
+    p[2]++;
+  } else { // cog-wheel odometer (Zählwerk): no double step, UKW is driven
+    const r = at(2); p[2]++;
+    if (r) { const mm = at(1); p[1]++; if (mm) { const l = at(0); p[0]++; if (l) u++; } }
+  }
+  return { ...st, pos: p.map(mod), upos: m.ukwSteps ? mod(u) : st.upos, count: st.count + 1 };
+}
+function pass(map, x, off, inverse) {
+  const i = mod(x + off);
+  const o = inverse ? map.indexOf(A[i]) : A.indexOf(map[i]);
+  return mod(o - off);
+}
+/** Encode one key: steps first, then traces the current through every stage. */
+function encodeChar(cfg, st, ch) {
+  const m = MODELS[cfg.model];
+  st = stepState(cfg, st);
+  const pm = plugMaps(cfg), etw = ETW[m.etw], t = [];
+  let c = A.indexOf(ch); t.push({ s: 'key', c });
+  c = pm.f[c]; t.push({ s: 'plug', c });
+  c = etw.indexOf(A[c]); t.push({ s: 'etw', c });
+  for (let i = 2; i >= 0; i--) { c = pass(rotorDef(cfg, i).map, c, st.pos[i] - cfg.rotors[i].ring, false); t.push({ s: 'RML'[2 - i], c }); }
+  if (hasGreek(cfg)) { c = pass(SETS.greek[cfg.greek.name].map, c, st.gpos - cfg.greek.ring, false); t.push({ s: 'G', c }); }
+  c = pass(ukwMap(cfg), c, m.settableUkw ? st.upos - cfg.ukw.ring : 0, false); t.push({ s: 'ukw', c });
+  if (hasGreek(cfg)) { c = pass(SETS.greek[cfg.greek.name].map, c, st.gpos - cfg.greek.ring, true); t.push({ s: 'G', c }); }
+  for (let i = 0; i < 3; i++) { c = pass(rotorDef(cfg, i).map, c, st.pos[i] - cfg.rotors[i].ring, true); t.push({ s: 'LMR'[i], c }); }
+  c = A.indexOf(etw[c]); t.push({ s: 'etw', c });
+  c = pm.b[c]; t.push({ s: 'plug', c }); t.push({ s: 'lamp', c });
+  return { out: A[c], st, trace: t };
+}
+// Uhr position as the 4-letter code used from 2 Nov 1944: two bigrams, tens then units, each letter free within its group.
+const UHR_TENS = ['ABCDEF', 'GHIJKLM', 'NOPQRS', 'TUVWXYZ'], UHR_UNITS = ['ABC', 'DE', 'FGH', 'IJ', 'KLM', 'NO', 'PQR', 'ST', 'UVW', 'XYZ'];
+const pick = (g) => g[Math.floor(Math.random() * g.length)];
+function uhrCode(p) { const t = UHR_TENS[Math.floor(p / 10)], u = UHR_UNITS[p % 10]; return pick(t) + pick(t) + pick(u) + pick(u); }
+function uhrDecode(code) {
+  code = code.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 4) return null;
+  const t = UHR_TENS.findIndex((g) => g.includes(code[0])), t2 = UHR_TENS.findIndex((g) => g.includes(code[1]));
+  const u = UHR_UNITS.findIndex((g) => g.includes(code[2])), u2 = UHR_UNITS.findIndex((g) => g.includes(code[3]));
+  return t >= 0 && t === t2 && u >= 0 && u === u2 ? t * 10 + u : null;
+}
+const startState = (cfg) => ({ pos: cfg.rotors.map((r) => r.start), gpos: cfg.greek ? cfg.greek.start : 0, upos: cfg.ukw.pos || 0, count: 0 });
+/** Windows as the operator reads them, left → right. */
+function windowsOf(cfg) {
+  const m = MODELS[cfg.model], w = [];
+  if (m.settableUkw) w.push({ k: 'ukw', label: 'UKW', cls: 'ukw' });
+  if (hasGreek(cfg)) w.push({ k: 'greek', label: cfg.greek.name === 'Beta' ? 'β' : 'γ', cls: 'greek' });
+  cfg.rotors.forEach((r, i) => w.push({ k: 'rotor', i, label: r.name, cls: '' }));
+  return w;
+}
+const getWin = (st, w) => (w.k === 'ukw' ? st.upos : w.k === 'greek' ? st.gpos : st.pos[w.i]);
+function setWin(st, w, v) { v = mod(v); if (w.k === 'ukw') st.upos = v; else if (w.k === 'greek') st.gpos = v; else st.pos[w.i] = v; }
+const posString = (cfg, st) => windowsOf(cfg).map((w) => A[getWin(st, w)]).join('');
+const startString = (cfg) => posString(cfg, startState(cfg));
+function encodeMessage(cfg, text) {
+  let st = startState(cfg), out = '';
+  for (const ch of text.toUpperCase()) {
+    if (ch === ' ' || ch === '-') { out += ch; continue; }
+    if (!A.includes(ch)) throw new Error(`Invalid character '${ch}' — only A–Z, space and '-' are allowed.`);
+    const r = encodeChar(cfg, st, ch); st = r.st; out += r.out;
+  }
+  return { out, st };
+}
+/** Coerce a setting into a valid shape for its model (used when the model changes). */
+function normaliseCfg(cfg) {
+  const m = MODELS[cfg.model] || MODELS.I; if (!MODELS[cfg.model]) cfg.model = 'I';
+  cfg.rotors = (cfg.rotors || []).slice(0, 3);
+  while (cfg.rotors.length < 3) cfg.rotors.push({ name: '', ring: 0, start: 0 });
+  cfg.rotors.forEach((r) => { if (!m.pick.includes(r.name) || cfg.rotors.filter((x) => x.name === r.name).length > 1) r.name = m.pick.find((n) => !cfg.rotors.some((x) => x.name === n)); });
+  cfg.ukw = cfg.ukw || { name: '', ring: 0, pos: 0 };
+  if (!m.ukws.includes(cfg.ukw.name)) cfg.ukw.name = m.ukws.includes('B') ? 'B' : m.ukws.includes('B thin') ? 'B thin' : m.ukws[0];
+  cfg.ukwD = cfg.ukwD && cfg.ukwD.length ? cfg.ukwD : ['AV','BO','CT','DM','EZ','FN','GX','HQ','IS','KR','LU','PW'];
+  cfg.greek = m.greek ? (cfg.greek || { name: 'Beta', ring: 0, start: 0 }) : null;
+  cfg.plugs = m.plugboard ? (cfg.plugs || []) : [];
+  cfg.uhr = m.uhr && cfg.uhr != null ? cfg.uhr : null;
+  return cfg;
+}
+if (typeof module !== 'undefined') module.exports = { uhrCode, uhrDecode, A, SETS, UKWS, ETW, MODELS, encodeChar, encodeMessage, stepState, startState, windowsOf, posString, startString, normaliseCfg, ukwDWiring, plugMaps, hasGreek, getWin, setWin, mod };
+</script>
+<script>
+// ===== Mock app: stands in for the Elf stores (ciphers / catalog / workspace), the repositories and the API =====
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
+const today = () => new Date().toISOString().slice(0, 10);
+const ROWS = ['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'];
+const UKWD_ROWS = ['ABCDEFGH', 'IKLMNOPQ', 'RSTUVWXZ'];
+const CABLE_COLORS = ['#ff6b6b','#ffb547','#ffd93d','#6bcb77','#4cc9f0','#7c9cff','#c77dff','#ff8fab','#2ec4b6','#f4a261','#a0e426','#e9c46a','#90caf9'];
+const TAB_COLORS = ['#ffb547','#4cc9f0','#7c9cff','#3ddc97','#ff8fab','#c77dff','#f4a261','#2ec4b6'];
+const SLOT_NAMES = ['Left', 'Middle', 'Right'];
+const letters = (s) => [...s].map((c) => A.indexOf(c));
+const ring2 = (i) => String(i + 1).padStart(2, '0');
+const mk = (model, names, rings, starts, o = {}) => normaliseCfg({ model, rotors: names.map((n, i) => ({ name: n, ring: letters(rings)[i], start: letters(starts)[i] })),
+  ukw: { name: o.ukw || '', ring: A.indexOf(o.ur || 'A'), pos: A.indexOf(o.up || 'A') }, greek: o.greek || null, ukwD: o.ukwD, plugs: o.plugs || [], uhr: o.uhr ?? null });
+
+// ---------- "server": saved settings, shared by every browser tab via localStorage + BroadcastChannel ----------
+const LS = { settings: 'conundrum.mock.settings.v2', index: 'conundrum.ws-index', ws: (id) => 'conundrum.ws.' + id, wsId: 'conundrum.wsId' };
+const bc = 'BroadcastChannel' in window ? new BroadcastChannel('conundrum') : null;
+let settings = [];
+function seedSettings() {
+  return [
+    { id: 's-barb', name: 'Barbarossa, 7 Jul 1941', summary: 'Enigma I key of the day; message key BLA decrypts the famous intercept', date: '2026-11-28', revision: 1,
+      cfg: mk('I', ['II','IV','V'], 'BUL', 'BLA', { ukw: 'B', plugs: 'AV BS CG DL FU HZ IN KM OW RX'.split(' ') }) },
+    { id: 's-looks', name: 'U-264 (Looks), Nov 1942', summary: 'M4 Shark key: β + B thin, II-IV-I', date: '2026-11-30', revision: 1,
+      cfg: mk('M4', ['II','IV','I'], 'AAV', 'JNA', { ukw: 'B thin', greek: { name: 'Beta', ring: 0, start: 21 }, plugs: 'AT BL DF GJ HM NW OP QY RZ VX'.split(' ') }) },
+    { id: 's-ukwd', name: 'Luftwaffe UKW-D, 11 Mar 1945', summary: 'Enigma I with rewirable reflector, message key REJ', date: '2026-12-01', revision: 1,
+      cfg: mk('I', ['I','II','V'], 'PLX', 'REJ', { ukw: 'D', ukwD: 'AV BO CT DM EZ FN GX HQ IS KR LU PW'.split(' '), plugs: 'AJ CP DO FU GI MX QZ RW SV TY'.split(' ') }) },
+    { id: 's-tirpitz', name: 'Tirpitz “Rommel” message', summary: 'Enigma T, VII-VIII-V, UKW ring K', date: '2026-12-02', revision: 1,
+      cfg: mk('T', ['VII','VIII','V'], 'QRB', 'CFM', { ukw: 'T', ur: 'K', up: 'A' }) },
+    { id: 's-g312', name: 'Abwehr G-312 test', summary: 'Cog stepping, UKW steps; 65×A → GJUIY…', date: '2026-12-02', revision: 1,
+      cfg: mk('G312', ['III','II','I'], 'AAA', 'AAA', { ukw: 'G-312' }) },
+  ];
+}
+function loadSettings() { settings = JSON.parse(localStorage.getItem(LS.settings) || 'null') || seedSettings(); }
+function saveSettings() { localStorage.setItem(LS.settings, JSON.stringify(settings)); bc && bc.postMessage({ type: 'settings-changed' }); }
+const settingById = (id) => settings.find((s) => s.id === id);
+
+// ---------- workspace: one per browser tab, persisted under its own key ----------
+let ws = null, wsForked = false;
+const newWs = (id) => ({ wsId: id, order: [], activeId: null, channels: {}, draft: null, createdAt: Date.now() });
+const readWs = (id) => JSON.parse(localStorage.getItem(LS.ws(id)) || 'null');
+const readIndex = () => JSON.parse(localStorage.getItem(LS.index) || '[]');
+let saveTimer = null;
+function saveWs(now = false) {
+  clearTimeout(saveTimer);
+  const write = () => {
+    localStorage.setItem(LS.ws(ws.wsId), JSON.stringify(ws));
+    const idx = readIndex().filter((x) => x.wsId !== ws.wsId);
+    idx.push({ wsId: ws.wsId, updatedAt: Date.now(), channelCount: ws.order.length, titles: ws.order.map((id) => ws.channels[id].title).slice(0, 4) });
+    localStorage.setItem(LS.index, JSON.stringify(idx));
+  };
+  now ? write() : (saveTimer = setTimeout(write, 200));
+}
+/** navigator.locks marks a workspace as owned by a living tab. ifAvailable → false when another tab holds it. */
+function tryLock(id) {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((res) => navigator.locks.request('conundrum.ws.' + id, { ifAvailable: true }, (lock) => { if (!lock) { res(false); return; } res(true); return new Promise(() => {}); }));
+}
+async function heldLocks() {
+  if (!navigator.locks) return new Set();
+  const q = await navigator.locks.query();
+  return new Set(q.held.map((l) => l.name.replace('conundrum.ws.', '')));
+}
+function forkWs(src) {
+  const f = newWs(uid()); f.draft = src.draft;
+  for (const oldId of src.order) { const c = clone(src.channels[oldId]); c.id = uid(); f.channels[c.id] = c; f.order.push(c.id); if (src.activeId === oldId) f.activeId = c.id; }
+  return f;
+}
+async function initWorkspace() {
+  const url = new URL(location.href);
+  let id = url.searchParams.get('ws') || sessionStorage.getItem(LS.wsId);
+  if (url.searchParams.get('ws')) { url.searchParams.delete('ws'); history.replaceState(null, '', url.pathname + url.search + url.hash); }
+  if (id) {
+    if (await tryLock(id)) ws = readWs(id) || newWs(id);
+    else { ws = forkWs(readWs(id) || newWs(id)); wsForked = true; await tryLock(ws.wsId); }   // duplicated tab
+  } else {
+    const held = await heldLocks();
+    const cand = readIndex().filter((x) => !held.has(x.wsId)).sort((a, b) => b.updatedAt - a.updatedAt);
+    for (const c of cand) { if (await tryLock(c.wsId)) { ws = readWs(c.wsId); break; } }   // adopt the last unclaimed one
+    if (!ws) { ws = newWs(uid()); await tryLock(ws.wsId); }
+  }
+  // cleanup: unclaimed, empty or stale workspaces
+  const held = await heldLocks(), cutoff = Date.now() - 30 * 86400e3;
+  const idx = readIndex().filter((x) => { const dead = !held.has(x.wsId) && x.wsId !== ws.wsId && (x.channelCount === 0 || x.updatedAt < cutoff); if (dead) localStorage.removeItem(LS.ws(x.wsId)); return !dead; });
+  localStorage.setItem(LS.index, JSON.stringify(idx));
+  sessionStorage.setItem(LS.wsId, ws.wsId);
+  saveWs(true);
+}
+
+// ---------- channels (ChannelsRepository) ----------
+const chan = (id = ws.activeId) => (id ? ws.channels[id] : null);
+function uniqueTitle(base) { let t = base, n = 2; const titles = new Set(ws.order.map((id) => ws.channels[id].title)); while (titles.has(t)) t = `${base} #${n++}`; return t; }
+function openChannel(source, key, title) {
+  const id = uid(), used = ws.order.map((x) => ws.channels[x].color);
+  const color = TAB_COLORS.find((c) => !used.includes(c)) || TAB_COLORS[ws.order.length % TAB_COLORS.length];
+  ws.channels[id] = { id, title: uniqueTitle(title), color, source, key: clone(key), st: startState(key), tape: [], history: [], pending: '', epoch: 0, trace: null, events: [], proc: { mode: 'send', grund: '', mkey: '', ind: '' }, dismissedRev: null, createdAt: Date.now() };
+  ws.order.push(id); ws.activeId = id; saveWs(); return id;
+}
+function closeChannel(id) {
+  const c = ws.channels[id], at = ws.order.indexOf(id); if (!c) return;
+  delete ws.channels[id]; ws.order = ws.order.filter((x) => x !== id);
+  if (ws.activeId === id) ws.activeId = ws.order[Math.min(at, ws.order.length - 1)] || null;
+  saveWs();
+  toast(`Closed “${c.title}”`, 'Undo', () => { ws.channels[id] = c; ws.order.splice(Math.min(at, ws.order.length), 0, id); ws.activeId = id; saveWs(); route(); });
+}
+function duplicateChannel(id) { const s = ws.channels[id]; const n = openChannel(clone(s.source), s.key, s.title); const c = ws.channels[n]; c.st = clone(s.st); c.proc = clone(s.proc); saveWs(); return n; }
+function popOut(id) {
+  const c = ws.channels[id]; const f = newWs(uid()); f.channels[c.id] = c; f.order = [c.id]; f.activeId = c.id;
+  localStorage.setItem(LS.ws(f.wsId), JSON.stringify(f));
+  const idx = readIndex(); idx.push({ wsId: f.wsId, updatedAt: Date.now(), channelCount: 1, titles: [c.title] }); localStorage.setItem(LS.index, JSON.stringify(idx));
+  delete ws.channels[id]; ws.order = ws.order.filter((x) => x !== id); if (ws.activeId === id) ws.activeId = ws.order[0] || null; saveWs(true);
+  window.open(location.pathname + '?ws=' + f.wsId + '#/encrypt-decrypt', '_blank');
+}
+function mark(c, text) { c.tape.push({ t: 'm', text }); }
+function staleOf(c) {
+  if (c.source.kind !== 'saved') return null;
+  const s = settingById(c.source.settingId);
+  if (!s) return { kind: 'deleted' };
+  if (s.revision > c.source.revision && c.dismissedRev !== s.revision) return { kind: 'edited', from: c.source.revision, to: s.revision, setting: s };
+  return null;
+}
+function rekey(c) { const s = settingById(c.source.settingId); c.key = clone(s.cfg); c.source.revision = s.revision; c.st = startState(c.key); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `Re-keyed to “${s.name}” rev ${s.revision} · start ${startString(c.key)}`); c.events = ['re-keyed']; saveWs(); }
+function resetChannel(c) { c.st = startState(c.key); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `Reset to start ${startString(c.key)}`); c.events = ['reset to start']; saveWs(); }
+function setPositions(c, str, why) { const wins = windowsOf(c.key); [...str].slice(0, wins.length).forEach((l, i) => setWin(c.st, wins[i], A.indexOf(l))); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `${why} · rotors set to ${posString(c.key, c.st)}`); saveWs(); }
+function undo(c) {
+  if (c.pending) { c.pending = ''; c.epoch++; saveWs(); return; }
+  if (!c.history.length) return;
+  c.st = c.history.pop();
+  for (let i = c.tape.length - 1; i >= 0; i--) { const e = c.tape[i]; c.tape.pop(); if (e.t === 'k') break; }
+  c.trace = null; c.events = ['undid last key']; c.epoch++; saveWs();
+}
+const tapeIn = (c) => c.tape.filter((e) => e.t === 'k').map((e) => e.i).join('');
+const tapeOut = (c) => c.tape.filter((e) => e.t === 'k').map((e) => e.o).join('');
+
+// ---------- ChannelSession: per-channel key queue with simulated API latency and an epoch guard ----------
+const LATENCY = 70;
+const sessions = {};
+function pressKey(c, letter) {
+  c.pending += letter;
+  const s = (sessions[c.id] ??= { timer: null, inflight: false });
+  if (!s.timer && !s.inflight) s.timer = setTimeout(() => flush(c.id), 10);
+  renderTape(c);
+}
+function flush(id) {
+  const c = ws.channels[id], s = sessions[id]; s.timer = null; if (!c || !c.pending) return;
+  const batch = c.pending, epoch = c.epoch; c.pending = ''; s.inflight = true;
+  setTimeout(() => {   // "response" arrives
+    s.inflight = false;
+    const cc = ws.channels[id]; if (!cc || cc.epoch !== epoch) return;   // reset/undo happened meanwhile → drop
+    for (const l of batch) applyKey(cc, l);
+    if (cc.pending) flush(id);
+    if (ws.activeId === id && !$('#page-encrypt').hidden) renderEncrypt();
+    saveWs();
+  }, LATENCY);
+}
+function applyKey(c, l) {
+  const before = clone(c.st);
+  let r; try { r = encodeChar(c.key, c.st, l); } catch (e) { c.events = ['err:' + e.message]; return; }
+  c.history.push(before); if (c.history.length > 2000) c.history.shift();
+  c.events = [];
+  const m = MODELS[c.key.model];
+  const mid = m.stepper === 'lever' && atTurnover(c.key, 1, before.pos[1]), right = atTurnover(c.key, 2, before.pos[2]);
+  if (mid) c.events.push('hot:Double step! Middle + left rotors stepped');
+  else if (right) c.events.push(`Turnover: right rotor ${A[before.pos[2]]}→${A[r.st.pos[2]]} carried the middle rotor`);
+  if (m.ukwSteps && r.st.upos !== before.upos) c.events.push('hot:UKW stepped (cog drive)');
+  c.bumped = windowsOf(c.key).map((w) => getWin(r.st, w) !== getWin(before, w));
+  c.st = r.st; c.trace = r.trace; c.tape.push({ t: 'k', i: l, o: r.out });
+  if (c.tape.length > 20000) { c.tape.splice(0, 5000); c.tape.unshift({ t: 'm', text: 'older tape trimmed' }); }
+  ui.lit = r.out;
+}
+
+// ---------- draft (Settings Config working copy, per browser tab) ----------
+function draft() {
+  if (!ws.draft) ws.draft = { cfg: clone(settingById('s-barb')?.cfg || seedSettings()[0].cfg), name: '', summary: '', editingId: null };
+  return ws.draft;
+}
+const dcfg = () => draft().cfg;
+
+// ---------- cross-tab sync ----------
+function onSettingsChanged() { loadSettings(); if (!$('#page-settings').hidden) renderSettings(); else renderEncrypt(); }
+bc && bc.addEventListener('message', (e) => { if (e.data?.type === 'settings-changed') onSettingsChanged(); });
+window.addEventListener('storage', (e) => { if (e.key === LS.settings) onSettingsChanged(); });
+
+// ---------- UI-only transient state (component signals, never persisted) ----------
+const ui = { down: null, lit: null, mode: 'keys', fmt: 'alpha', selectedSlot: 2, pending: {}, drag: null, wdrag: null };
+let toastTimer = null;
+function toast(text, action, fn) {
+  const t = $('#toast'); t.hidden = false; t.innerHTML = `<span>${text}</span>${action ? `<button class="sm primary" id="toastAct">${action}</button>` : ''}`;
+  if (action) $('#toastAct').onclick = () => { t.hidden = true; fn(); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 8000);
+}
+function keySheet(c, html = false) {
+  const b = (s) => (html ? `<b>${s}</b>` : s), m = MODELS[c.model];
+  const parts = [m.label, `${b('UKW')} ${c.ukw.name}${m.settableUkw ? ` ${ring2(c.ukw.ring)}/${A[c.ukw.pos]}` : ''}`];
+  const wheels = (hasGreek(c) ? [c.greek.name === 'Beta' ? 'β' : 'γ'] : []).concat(c.rotors.map((r) => r.name)).join(' ');
+  const rings = (hasGreek(c) ? [c.greek.ring] : []).concat(c.rotors.map((r) => r.ring)).map(ring2).join(' ');
+  parts.push(`${b('Walzen')} ${wheels}`, `${b('Ringe')} ${rings}`, `${b('Grund')} ${startString(c)}`);
+  if (m.plugboard) parts.push(`${b(c.uhr != null ? `Uhr ${String(c.uhr).padStart(2, '0')}${c.uhrCode ? ' ' + c.uhrCode : ''}` : 'Stecker')} ${c.plugs.length ? c.plugs.join(' ') : '—'}`);
+  if (c.ukw.name === 'D') parts.push(`${b('UKW-D')} ${c.ukwD.join(' ')}`);
+  return parts.join(' · ');
+}
+</script>
+<script>
+// ===== shared thumbwheel (RotorWheelComponent) =====
+const fmt = (i) => (ui.fmt === 'alpha' ? A[i] : ring2(i));
+function wheelGet(k) {
+  const [kind, a, b] = k.split(':'), c = dcfg();
+  if (kind === 'r') return c.rotors[+a][b];
+  if (kind === 'g') return c.greek[a];
+  if (kind === 'u') return c.ukw[a];
+  if (kind === 'run') { const ch = chan(); return getWin(ch.st, windowsOf(ch.key)[+a]); }
+}
+function wheelSet(k, v) {
+  v = mod(v);
+  const [kind, a, b] = k.split(':'), c = dcfg();
+  if (kind === 'r') c.rotors[+a][b] = v;
+  else if (kind === 'g') c.greek[a] = v;
+  else if (kind === 'u') c.ukw[a] = v;
+  else if (kind === 'run') { const ch = chan(); setWin(ch.st, windowsOf(ch.key)[+a], v); ch.trace = null; ch.pending = ''; ch.epoch++; ch.events = ['rotor turned by hand']; }
+  saveWs();
+  withFocus(() => (kind === 'run' ? renderEncrypt() : renderSettings()));
+}
+function wheelHtml(k, label, cls = '', fmtFn = fmt) {
+  const v = wheelGet(k);
+  return `<div class="wheel ${cls}" tabindex="0" data-wheel="${k}" role="spinbutton" aria-valuemin="1" aria-valuemax="26" aria-valuenow="${v + 1}" aria-valuetext="${A[v]}" aria-label="${label}">
+    <button class="w-btn" type="button" tabindex="-1" data-d="1" aria-label="Advance">▲</button>
+    <div class="w-win"><span class="w-prev">${fmtFn(mod(v - 1))}</span><span class="w-cur">${fmtFn(v)}</span><span class="w-next">${fmtFn(mod(v + 1))}</span></div>
+    <button class="w-btn" type="button" tabindex="-1" data-d="-1" aria-label="Back">▼</button>
+    ${label && !cls.includes('lg') ? `<span class="w-label">${label.split(' ').pop()}</span>` : ''}
+  </div>`;
+}
+function withFocus(fn) { const fk = document.activeElement?.dataset?.wheel; fn(); if (fk) document.querySelector(`[data-wheel="${fk}"]`)?.focus(); }
+
+// ===== plug boards (PlugboardComponent; also used for the UKW-D) =====
+class Board {
+  constructor(el, opts) { this.el = el; this.o = opts; this.pending = null; this.pairs = []; this.built = false; }
+  build() {
+    this.el.querySelector('.socks').innerHTML = this.o.rows.map((row) => `<div class="sock-row">${[...row].map((l) =>
+      `<button type="button" class="sock" data-l="${l}" aria-label="Socket ${l}"><span>${l}</span><i class="hole"></i></button>`).join('')}</div>`).join('');
+    this.built = true;
+  }
+  partner(l) { return this.pairs.find((p) => p.includes(l)); }
+  render(pairs, tempTo) {
+    if (!this.built) this.build();
+    this.pairs = pairs;
+    $$('.sock', this.el).forEach((s) => {
+      const l = s.dataset.l, idx = pairs.findIndex((p) => p.includes(l));
+      s.classList.toggle('plugged', idx >= 0); s.classList.toggle('pending', this.pending === l);
+      s.style.setProperty('--c', idx >= 0 ? CABLE_COLORS[idx % CABLE_COLORS.length] : 'transparent');
+      s.title = idx >= 0 ? `${pairs[idx][0]} ↔ ${pairs[idx][1]} (click to unplug)` : `Socket ${l}`;
+      const pn = s.querySelector('.pn'); if (pn) pn.remove();
+      if (this.o.numbered && idx >= 0) { const isA = pairs[idx][0] === l; s.insertAdjacentHTML('beforeend', `<span class="pn ${isA ? 'a' : 'b'}">${idx + 1}${isA ? 'a' : 'b'}</span>`); }
+    });
+    this.drawCables(tempTo);
+  }
+  hole(l) { const host = this.el.getBoundingClientRect(), r = $(`.sock[data-l="${l}"] .hole`, this.el).getBoundingClientRect(); return { x: r.left - host.left + r.width / 2, y: r.top - host.top + r.height / 2 }; }
+  path(a, b) { const sag = 26 + Math.abs(b.x - a.x) * .18 + Math.abs(b.y - a.y) * .2; return `M${a.x},${a.y} C${a.x},${a.y + sag} ${b.x},${b.y + sag} ${b.x},${b.y}`; }
+  drawCables(tempTo) {
+    if (!this.el.offsetParent) return;
+    let html = this.pairs.map((p, i) => { const d = this.path(this.hole(p[0]), this.hole(p[1])); return `<path class="cable-shadow" d="${d}"/><path class="cable" data-pair="${p}" d="${d}" stroke="${CABLE_COLORS[i % CABLE_COLORS.length]}"/>`; }).join('');
+    if (ui.drag?.board === this && tempTo) html += `<path class="cable temp" d="${this.path(this.hole(ui.drag.from), tempTo)}"/>`;
+    $('svg', this.el).innerHTML = html;
+  }
+  unplug(l) { this.pairs = this.pairs.filter((p) => !p.includes(l)); }
+  connect(a, b) { if (a === b) return; this.unplug(a); this.unplug(b); if (this.pairs.length >= this.o.max) { toast(`At most ${this.o.max} cables fit`); return; } this.pairs.push(a + b); this.pending = null; this.o.onChange(this.pairs); }
+  click(l) {
+    if (this.partner(l)) { this.unplug(l); this.pending = null; this.o.onChange(this.pairs); }
+    else if (this.pending && this.pending !== l) this.connect(this.pending, l);
+    else { this.pending = this.pending === l ? null : l; this.render(this.pairs); }
+  }
+}
+const plugBoard = new Board($('#plugBoard'), { rows: ROWS, max: 13, numbered: false, onChange: (pairs) => { dcfg().plugs = pairs; saveWs(); renderSettings(); } });
+const ukwdBoard = new Board($('#ukwdBoard'), { rows: UKWD_ROWS, max: 12, numbered: false, onChange: (pairs) => { dcfg().ukwD = pairs; saveWs(); renderSettings(); } });
+const boards = [plugBoard, ukwdBoard];
+const boardOf = (el) => boards.find((b) => b.el === el.closest('.plugboard'));
+
+// ===== Settings page =====
+function setModel(m) { const c = dcfg(); c.model = m; normaliseCfg(c); saveWs(); renderSettings(); }
+function assignRotor(slot, name) {
+  const c = dcfg(), other = c.rotors.findIndex((r) => r.name === name);
+  if (other === slot) return;
+  if (other >= 0) c.rotors[other].name = c.rotors[slot].name;
+  c.rotors[slot].name = name; saveWs(); renderSettings();
+}
+function turnoverText(c, name) {
+  const m = MODELS[c.model]; if (m.bodyNotch) return 'turnover at ring − 1 (notch on body)';
+  const to = SETS[m.set][name].to; if (!to) return 'never steps';
+  return to.length > 3 ? `${to.length} turnovers: ${to}` : 'turnover ' + [...to].map((n) => `${n}→${A[mod(A.indexOf(n) + 1)]}`).join(', ');
+}
+function parsePairs(text, allowed = A) {
+  const pairs = text.toUpperCase().split(/[\s,]+/).filter(Boolean), seen = new Set();
+  for (const p of pairs) {
+    if (!/^[A-Z]{2}$/.test(p) || p[0] === p[1]) return { error: `“${p}” is not a pair of two different letters.` };
+    for (const ch of p) { if (!allowed.includes(ch)) return { error: `Letter ${ch} has no socket here.` }; if (seen.has(ch)) return { error: `Letter ${ch} is plugged twice.` }; seen.add(ch); }
+  }
+  return { pairs };
+}
+function showMsg(ok, err) { $('#okMsg').hidden = !ok; $('#okMsg').textContent = ok ?? ''; $('#errMsg').hidden = !err; $('#errMsg').textContent = err ?? ''; }
+
+function renderSettings() {
+  const d = draft(), c = d.cfg, m = MODELS[c.model];
+  // model picker, grouped
+  const groups = {}; Object.entries(MODELS).forEach(([k, v]) => (groups[v.group] ??= []).push([k, v]));
+  $('#models').innerHTML = Object.entries(groups).map(([g, list]) => `<div class="model-group"><h4>${g}</h4><div class="models">${list.map(([k, v]) =>
+    `<button type="button" class="model-card ${k === c.model ? 'on' : ''}" data-model="${k}"><b>${v.label}</b><span>${v.blurb}</span></button>`).join('')}</div></div>`).join('');
+  $('#modelCount').textContent = `${Object.keys(MODELS).length} models`;
+  $('#facts').innerHTML = [`entry wheel ${m.etw === 'abc' ? 'A–Z' : m.etw === 't' ? 'Tirpitz' : 'QWERTZ'}`, m.stepper === 'lever' ? 'lever stepping + double step' : 'cog-wheel odometer, no double step',
+    m.settableUkw ? (m.ukwSteps ? 'UKW settable and stepping' : 'UKW settable') : 'UKW fixed', m.plugboard ? 'plugboard' : 'no plugboard', m.greek ? 'Greek wheel' : null, m.counter ? 'key counter' : null, m.bodyNotch ? 'ring setting has no cipher effect' : null]
+    .filter(Boolean).map((f) => `<span>${f}</span>`).join('');
+  $$('#fmtSeg button').forEach((b) => b.classList.toggle('on', b.dataset.fmt === ui.fmt));
+  // rotor box
+  $('#tray').innerHTML = `<span class="tray-label">Rotor box</span>` + m.pick.map((n) => {
+    const idx = c.rotors.findIndex((r) => r.name === n), to = SETS[m.set][n].to;
+    return `<button type="button" class="chip ${idx >= 0 ? 'used' : ''}" draggable="true" data-rotor="${n}" title="${turnoverText(c, n)}">${n}<small>${m.bodyNotch ? 'body' : to.length > 4 ? to.length + ' notches' : to.split('').join('+')}</small>${idx >= 0 ? `<span class="in-slot">${SLOT_NAMES[idx][0]}</span>` : ''}</button>`;
+  }).join('');
+  // slots
+  const ukwSeg = `<div class="seg small">${m.ukws.map((r) => `<button type="button" data-refl="${r}" class="${r === c.ukw.name ? 'on' : ''}">${r === 'D' ? 'D (rewirable)' : r}</button>`).join('')}</div>`;
+  const refl = `<div class="slot fixed" data-note="RotorSlotComponent">
+      <div class="slot-h">Reflector · UKW</div><div class="slot-rotor" style="${c.ukw.name === 'D' ? 'color:var(--err)' : ''}">${c.ukw.name === 'D' ? 'D' : c.ukw.name.replace(' thin', '').replace('Railway (BP)', 'R').replace('Railway', 'R').replace('Commercial', 'K').replace('G-312', 'G')}</div>
+      <div class="slot-meta">${c.ukw.name === 'D' ? 'rewirable, 12 cables' : m.settableUkw ? (m.ukwSteps ? 'settable · driven by L' : 'settable, never moves') : c.ukw.name.includes('thin') ? 'thin (M4), fixed' : 'fixed'}</div>
+      ${ukwSeg}
+      ${m.settableUkw ? `<div class="slot-wheels">${wheelHtml('u:ring', 'UKW Ring', 'ukw')}${wheelHtml('u:pos', 'UKW Position', 'ukw')}</div>` : ''}
+    </div>`;
+  const greek = hasGreek(c) ? `<div class="slot fixed">
+      <div class="slot-h">Greek wheel</div><div class="slot-rotor" style="color:var(--cyan)">${c.greek.name === 'Beta' ? 'β' : 'γ'}</div><div class="slot-meta">never steps</div>
+      <div class="seg small">${['Beta','Gamma'].map((g) => `<button type="button" data-greek="${g}" class="${g === c.greek.name ? 'on' : ''}">${g}</button>`).join('')}</div>
+      <div class="slot-wheels">${wheelHtml('g:ring', 'Greek wheel Ring', 'greek')}${wheelHtml('g:start', 'Greek wheel Start', 'greek')}</div>
+    </div>` : '';
+  const rotors = c.rotors.map((r, i) => `<div class="slot ${ui.selectedSlot === i ? 'sel' : ''}" data-slot="${i}">
+      <div class="slot-h">${SLOT_NAMES[i]}${i === 2 ? ' · fast' : ''}</div>
+      <div class="slot-rotor" draggable="true" data-rotor="${r.name}">${r.name}</div>
+      <div class="slot-meta">${turnoverText(c, r.name)}</div>
+      <div class="slot-wheels">${wheelHtml(`r:${i}:ring`, `${SLOT_NAMES[i]} rotor Ring`)}${wheelHtml(`r:${i}:start`, `${SLOT_NAMES[i]} rotor Start`)}</div>
+    </div>`).join('');
+  $('#slots').innerHTML = refl + greek + rotors + `<div class="flow-arrow" title="Entry wheel / keyboard side">⟵ ETW ${m.etw === 'abc' ? 'A–Z' : m.etw === 't' ? 'T' : 'QWERTZ'}</div>`;
+  // UKW-D card
+  $('#ukwdCard').hidden = c.ukw.name !== 'D';
+  if (c.ukw.name === 'D') { ukwdBoard.render(c.ukwD); $('#ukwdCount').textContent = `${c.ukwD.length} / 12 cables + JY soldered`; let bp = '—'; try { bp = ukwDWiring(c.ukwD); } catch (e) { bp = e.message; } $('#ukwdBP').textContent = bp; }
+  // plugboard card
+  $('#plugCard').hidden = !m.plugboard; $('#fPlugsWrap').hidden = !m.plugboard;
+  if (m.plugboard) {
+    $('#uhrToggleWrap').hidden = !m.uhr; $('#uhrToggle').checked = c.uhr != null; $('#uhrRow').hidden = c.uhr == null;
+    $('#uhrDial').textContent = String(c.uhr ?? 0).padStart(2, '0');
+    if (c.uhr != null) { if (uhrDecode(c.uhrCode || '') !== c.uhr) c.uhrCode = uhrCode(c.uhr); if (document.activeElement !== $('#uhrCode')) $('#uhrCode').value = c.uhrCode; }
+    plugBoard.o.numbered = c.uhr != null; plugBoard.render(c.plugs);
+    const uhrBad = c.uhr != null && c.plugs.length !== 10;
+    $('#plugCount').innerHTML = `${c.plugs.length} / ${c.uhr != null ? '10' : '13'} cables${uhrBad ? ' <span class="tag err">Uhr needs exactly 10</span>' : ''}${c.uhr != null && c.uhr % 4 === 0 ? ' <span class="tag">reciprocal position</span>' : ''}`;
+  }
+  // form
+  $('#formLegend').textContent = d.editingId ? `Edit “${settingById(d.editingId)?.name}”` : `New ${m.label} setting`;
+  $('#saveBtn').textContent = d.editingId ? 'Save changes' : 'Save setting';
+  $('#cancelBtn').hidden = !d.editingId;
+  if (document.activeElement !== $('#fName')) $('#fName').value = d.name;
+  if (document.activeElement !== $('#fSummary')) $('#fSummary').value = d.summary;
+  $('#saveBtn').disabled = !d.name.trim();
+  if (document.activeElement !== $('#fStart')) $('#fStart').value = startString(c);
+  if (document.activeElement !== $('#fPlugs')) $('#fPlugs').value = c.plugs.join(' ');
+  $('#keysheet').innerHTML = keySheet(c, true);
+  // saved list
+  $('#savedList').innerHTML = settings.length ? settings.map((s) => `<li>
+      <div class="info"><b>${s.name}<span class="tag">rev ${s.revision}</span>${s.id === d.editingId ? '<span class="tag warn">editing</span>' : ''}</b>
+        <span class="ks mono">${keySheet(s.cfg)}</span><small>${s.summary ?? ''} · used ${s.date}</small></div>
+      <div class="btns"><button class="sm primary" data-open="${s.id}">▶ Open channel</button><button class="sm" data-edit="${s.id}">Edit</button><button class="sm danger" data-del="${s.id}">Delete</button></div>
+    </li>`).join('') : '<li class="muted">No saved settings yet.</li>';
+  renderShell();
+}
+</script>
+<script>
+// ===== Encrypt page =====
+function buildBoards() {
+  $('#lampboard').innerHTML = ROWS.map((r) => `<div class="row">${[...r].map((l) => `<div class="lamp" data-lamp="${l}">${l}</div>`).join('')}</div>`).join('');
+  $('#keyboard').innerHTML = ROWS.map((r) => `<div class="row">${[...r].map((l) => `<button type="button" class="key" data-key="${l}" aria-label="Key ${l}">${l}</button>`).join('')}</div>`).join('');
+}
+function updateBoards() {
+  $$('#lampboard .lamp').forEach((x) => x.classList.toggle('lit', x.dataset.lamp === ui.lit && !!ui.down));
+  $$('#keyboard .key').forEach((x) => x.classList.toggle('down', x.dataset.key === ui.down));
+}
+function keyDown(l) { const c = chan(); if (!c || ui.down) return; ui.down = l; ui.lit = null; updateBoards(); pressKey(c, l); }
+function keyUp() { if (!ui.down) return; ui.down = null; ui.lit = null; updateBoards(); }
+function grouped(s, cls, pend = '') {
+  const out = [];
+  [...s].forEach((ch, i) => { if (i && i % 5 === 0) out.push(' '); out.push(i === s.length - 1 ? `<span class="last">${ch}</span>` : ch); });
+  [...pend].forEach((ch, j) => { if ((s.length + j) % 5 === 0) out.push(' '); out.push(`<span class="pend">${ch}</span>`); });
+  return `<span class="${cls}">${out.join('') || '<span style="color:var(--faint)">—</span>'}</span>`;
+}
+function renderTape(c) {
+  const segs = []; let cur = null;
+  for (const e of c.tape) { if (e.t === 'm') { segs.push(e); cur = null; } else { if (!cur) { cur = { t: 'k', i: '', o: '' }; segs.push(cur); } cur.i += e.i; cur.o += e.o; } }
+  if (c.pending && (!cur || cur.t !== 'k')) segs.push((cur = { t: 'k', i: '', o: '' }));
+  const last = segs[segs.length - 1];
+  $('#tape').innerHTML = segs.map((s) => s.t === 'm' ? `<div class="tape-mark">— ${s.text}</div>`
+    : `<div class="tape-row"><i>IN</i>${grouped(s.i, 't-in', s === last ? c.pending : '')}</div><div class="tape-row"><i>OUT</i>${grouped(s.o, 't-out')}</div>`).join('') || '<div class="tape-row"><i>IN</i><span class="t-in"><span style="color:var(--faint)">—</span></span></div>';
+  $('#tape').scrollTop = 1e6;
+  $('#undoBtn').disabled = !c.history.length && !c.pending;
+}
+function renderTabs() {
+  $('#tabs').innerHTML = ws.order.map((id) => { const c = ws.channels[id]; return `<div class="tab ${id === ws.activeId ? 'on' : ''} ${staleOf(c) ? 'stale' : ''}" role="tab" tabindex="0" data-tab="${id}" style="--c:${c.color}" title="${c.title} — double-click to rename">
+      <span class="dot"></span><span class="t">${c.title}</span><button class="x" data-close="${id}" aria-label="Close ${c.title}">×</button></div>`; }).join('')
+    + `<button class="tab add" id="addTab" title="New channel">+ New</button>`;
+}
+function newChannelPop(anchorPop) {
+  const d = ws.draft;
+  anchorPop.innerHTML = `<h5>Open a channel from…</h5>
+    <button class="item" data-newch="preset"><div class="grow">Server preset<small>Enigma I · I-II-III · UKW B · no plugs</small></div></button>
+    ${d ? `<button class="item" data-newch="draft"><div class="grow">Unsaved draft<small>${keySheet(d.cfg)}</small></div></button>` : ''}
+    ${settings.map((s) => `<button class="item" data-newch="${s.id}"><div class="grow">${s.name} <span class="tag">rev ${s.revision}</span><small>${keySheet(s.cfg)}</small></div></button>`).join('')}`;
+  anchorPop.hidden = false;
+}
+function openFrom(what) {
+  if (what === 'preset') return openChannel({ kind: 'preset' }, mk('I', ['I','II','III'], 'AAA', 'AAA', { ukw: 'B' }), 'Preset');
+  if (what === 'draft') return openChannel({ kind: 'draft' }, ws.draft.cfg, ws.draft.name || 'Draft');
+  const s = settingById(what); return openChannel({ kind: 'saved', settingId: s.id, revision: s.revision }, s.cfg, s.name);
+}
+function renderProc(c) {
+  const p = c.proc, n = windowsOf(c.key).length, send = p.mode === 'send';
+  $$('#procMode button').forEach((b) => b.classList.toggle('on', b.dataset.pm === p.mode));
+  const ok = (s) => s.length === n && /^[A-Z]+$/.test(s);
+  const step1 = ok(p.grund), step2 = send ? ok(p.mkey) && !!p.ind : !!p.mkey;
+  const cls = (i) => (i === 1 ? (step1 ? 'done' : 'now') : i === 2 ? (step2 ? 'done' : step1 ? 'now' : '') : step2 ? 'now' : '');
+  $('#procBody').innerHTML = `
+    <div class="step ${cls(1)}"><span class="n">1</span><div><b>Set the Grundstellung (${n} letters)</b>
+      <div class="row"><input class="letters" id="pGrund" maxlength="${n}" value="${p.grund}" placeholder="${'·'.repeat(n)}"><button class="sm" data-proc="randGrund" title="Operator's choice">🎲</button><button class="sm" data-proc="setGrund" ${step1 ? '' : 'disabled'}>Set rotors</button>
+      <span class="muted" style="font-size:11.5px">${send ? 'any letters you choose' : 'from the received header'}</span></div></div></div>
+    <div class="step ${cls(2)}"><span class="n">2</span><div><b>${send ? 'Choose a message key and type it' : 'Type the received indicator'}</b>
+      <div class="row">${send ? `<input class="letters" id="pKey" maxlength="${n}" value="${p.mkey}" placeholder="${'·'.repeat(n)}"><button class="sm" data-proc="randKey">🎲</button><button class="sm primary" data-proc="typeKey" ${step1 && ok(p.mkey) ? '' : 'disabled'}>Type it</button>${p.ind ? `<span class="muted">→ indicator</span><span class="out">${p.ind}</span>` : ''}`
+        : `<input class="letters" id="pInd" maxlength="${n}" value="${p.ind}" placeholder="${'·'.repeat(n)}"><button class="sm primary" data-proc="typeInd" ${step1 && ok(p.ind) ? '' : 'disabled'}>Type it</button>${p.mkey ? `<span class="muted">→ message key</span><span class="out">${p.mkey}</span>` : ''}`}
+      </div></div></div>
+    <div class="step ${cls(3)}"><span class="n">3</span><div><b>Set rotors to the message key, then ${send ? 'type the message' : 'type the ciphertext'}</b>
+      <div class="row"><button class="sm primary" data-proc="setKey" ${step2 ? '' : 'disabled'}>Set rotors to ${p.mkey || '…'}</button></div>
+      ${send && step2 ? `<div class="send-line">Transmit header: <b>${p.grund}</b> <b>${p.ind}</b> — Grundstellung in clear, indicator = message key encrypted once. Then the groups from the tape.</div>` : ''}
+      ${!send && step2 ? `<div class="send-line">Message key recovered: <b>${p.mkey}</b>. Set it, then type the ciphertext groups — the tape OUT row is the plaintext.</div>` : ''}
+    </div></div>`;
+}
+function renderEncrypt() {
+  renderTabs(); renderShell();
+  const c = chan();
+  $('#noChannel').hidden = !!c; $('#channelView').hidden = !c;
+  if (!c) return;
+  const k = c.key, m = MODELS[k.model];
+  if (document.activeElement !== $('#chTitle')) $('#chTitle').value = c.title;
+  const src = c.source.kind === 'saved' ? `from “${settingById(c.source.settingId)?.name ?? 'deleted setting'}” rev ${c.source.revision}` : c.source.kind === 'draft' ? 'from an unsaved draft' : 'server preset';
+  $('#chSrc').textContent = `${m.label} · ${src} · snapshot`;
+  const st = staleOf(c), b = $('#staleBanner');
+  b.hidden = !st; b.className = 'banner' + (st?.kind === 'deleted' ? ' err' : '');
+  if (st) b.innerHTML = st.kind === 'deleted' ? `<span>The saved setting behind this channel was <b>deleted</b>. The channel keeps its own copy of the key.</span><span class="spacer"></span><button class="sm" data-stale="saveas">Save as new setting</button>`
+    : `<span>“${st.setting.name}” was edited (rev ${st.from} → ${st.to}). This channel still runs its snapshot.</span><span class="spacer"></span><button class="sm primary" data-stale="rekey">Re-key this channel</button><button class="sm" data-stale="keep">Keep my copy</button>`;
+  // windows
+  const wins = windowsOf(k), html = [];
+  if (!m.settableUkw) html.push(`<div class="ukw-badge" title="Reflector">UKW ${k.ukw.name}</div>`);
+  wins.forEach((w, i) => {
+    const ring = w.k === 'ukw' ? k.ukw.ring : w.k === 'greek' ? k.greek.ring : k.rotors[w.i].ring;
+    html.push(`<div class="win ${w.cls}"><span class="rname">${w.label}</span>${wheelHtml(`run:${i}`, `${w.label} position`, 'lg ' + w.cls, (x) => A[x])}<span class="ring">ring ${ring2(ring)}</span></div>`);
+  });
+  if (m.counter) html.push(`<div class="counter"><small>ZÄHLWERK</small>${String(c.st.count % 10000).padStart(4, '0')}</div>`);
+  $('#windows').innerHTML = html.join('');
+  (c.bumped || []).forEach((bump, i) => bump && $$('#windows .w-cur')[i]?.classList.add('bump')); c.bumped = null;
+  $('#events').innerHTML = (c.events || []).map((e) => e.startsWith('hot:') ? `<span class="evt hot">${e.slice(4)}</span>` : e.startsWith('err:') ? `<span class="evt err">${e.slice(4)}</span>` : `<span class="evt">${e}</span>`).join('');
+  $('#plugstrip').innerHTML = m.plugboard ? `${k.uhr != null ? `Uhr <span class="mono">${String(k.uhr).padStart(2, '0')}${k.uhrCode ? ' (' + k.uhrCode + ')' : ''}</span> · cables` : 'Steckerbrett'}: <span class="mono">${k.plugs.length ? k.plugs.join(' ') : 'none'}</span>${k.ukw.name === 'D' ? ` · UKW-D <span class="mono">${k.ukwD.join(' ')}</span>` : ''} · <a href="#/settings-config">Settings Config</a>`
+    : `${m.label}: no plugboard · entry wheel ${m.etw === 'abc' ? 'A–Z' : m.etw === 't' ? 'Tirpitz' : 'QWERTZ'} · <a href="#/settings-config">Settings Config</a>`;
+  $('#keysMode').hidden = ui.mode !== 'keys'; $('#pasteMode').hidden = ui.mode !== 'paste';
+  $$('#modeSeg button').forEach((x) => x.classList.toggle('on', x.dataset.mode === ui.mode));
+  updateBoards(); renderTape(c); renderProc(c); drawSignalPath(c);
+}
+function drawSignalPath(c) {
+  const k = c.key, m = MODELS[k.model], bands = [];
+  if (m.plugboard) bands.push({ s: 'plug', l: k.uhr != null ? 'Uhr' : 'Plug' });
+  if (m.etw !== 'abc') bands.push({ s: 'etw', l: 'ETW' });
+  bands.push({ s: 'R', l: 'R ' + k.rotors[2].name }, { s: 'M', l: 'M ' + k.rotors[1].name }, { s: 'L', l: 'L ' + k.rotors[0].name });
+  if (hasGreek(k)) bands.push({ s: 'G', l: k.greek.name === 'Beta' ? 'β' : 'γ' });
+  const nb = bands.length, W = 400, rowH = 12.5, top = 26, H = top + 26 * rowH + 6, left = 62, right = W - 26, gap = (right - left) / nb;
+  const bx = (i) => right - i * gap, y = (i) => top + i * rowH + 4, reflX = 30, idx = Object.fromEntries(bands.map((b, i) => [b.s, i]));
+  let s = `<rect class="band" x="${reflX - 14}" y="${top - 6}" width="28" height="${26 * rowH + 4}" rx="6"/><text class="blabel" x="${reflX}" y="12">UKW ${k.ukw.name.replace(' thin', 'ᵗ').replace('Commercial', 'K').replace(/Railway.*/, 'R').replace('G-312', 'G')}</text>`;
+  bands.forEach((b, i) => { const x0 = bx(i + 1), x1 = bx(i); s += `<rect class="band" x="${x0 + 4}" y="${top - 6}" width="${x1 - x0 - 8}" height="${26 * rowH + 4}" rx="6"/><text class="blabel" x="${(x0 + x1) / 2}" y="12">${b.l}</text>`; });
+  for (let i = 0; i < nb; i++) for (let j = 0; j < 26; j++) s += `<circle class="dot" cx="${bx(i)}" cy="${y(j)}" r="1.6"/>`;
+  const t = c.trace, keyC = t?.[0].c, lampC = t?.[t.length - 1].c;
+  for (let j = 0; j < 26; j++) s += `<text class="rlabel ${t ? (j === keyC ? 'k' : j === lampC ? 'l' : '') : ''}" x="${right + 10}" y="${y(j)}">${A[j]}</text>`;
+  if (t) {
+    const xOf = (e) => (e.s === 'key' || e.s === 'lamp' ? right + 4 : e.s === 'ukw' ? reflX : bx(idx[e.s]));
+    const vis = t.filter((e) => e.s === 'key' || e.s === 'lamp' || e.s === 'ukw' || idx[e.s] != null);
+    const u = vis.findIndex((e) => e.s === 'ukw');
+    const pts = (arr) => arr.map((e) => `${xOf(e)},${y(e.c)}`).join(' ');
+    s += `<polyline class="fwd" points="${pts(vis.slice(0, u + 1))}"/><polyline class="back" points="${pts(vis.slice(u))}"/>`;
+  }
+  $('#pathSvg').setAttribute('viewBox', `0 0 ${W} ${H}`); $('#pathSvg').innerHTML = s;
+  if (!t) { $('#stages').innerHTML = '<span class="muted" style="font-family:inherit;font-size:12.5px">Press a key to trace the current through the machine.</span>'; return; }
+  const name = (e, i) => e.s === 'key' ? 'Key' : e.s === 'lamp' ? 'Lamp' : e.s === 'ukw' ? 'UKW' : e.s === 'G' ? 'Greek' : e.s === 'etw' ? 'ETW' : e.s === 'plug' ? (k.uhr != null ? 'Uhr' : 'Plug') : `${e.s} ${k.rotors['LMR'.indexOf(e.s)].name}`;
+  let back = false;
+  $('#stages').innerHTML = t.filter((e) => e.s === 'key' || e.s === 'lamp' || e.s === 'ukw' || idx[e.s] != null).map((e) => { const h = `<span class="stage ${back ? 'b' : 'f'}"><i>${name(e)}</i><b>${A[e.c]}</b></span>`; if (e.s === 'ukw') back = true; return h; }).join('');
+}
+
+// ===== Shell + routing =====
+function renderShell() {
+  const c = chan();
+  $('#activeName').textContent = c ? c.title : '—';
+  $('#wsId').textContent = `${ws.wsId.slice(0, 4)} · ${ws.order.length} ch`;
+}
+function wsPopover() {
+  const others = readIndex().filter((x) => x.wsId !== ws.wsId).sort((a, b) => b.updatedAt - a.updatedAt);
+  heldLocks().then((held) => {
+    $('#wsPop').innerHTML = `<h5>This browser tab</h5><div class="empty">workspace <span class="mono">${ws.wsId}</span> · ${ws.order.length} channel(s) · saved in localStorage under its own key${wsForked ? ' · <b style="color:var(--amber)">forked from a duplicated tab</b>' : ''}</div>
+      <h5>Other workspaces on this device</h5>` + (others.length ? others.map((o) => `<button class="item" data-wsx="${o.wsId}"><div class="grow">${o.titles.join(', ') || '(empty)'} <small>${held.has(o.wsId) ? '🔒 open in another tab' : 'not open'} · ${o.channelCount} ch · ${new Date(o.updatedAt).toLocaleString()}</small></div>
+        <span class="mini"><button class="sm" data-wsmerge="${o.wsId}" title="Copy its channels into this tab">Merge here</button><button class="sm" data-wsopen="${o.wsId}" title="Open in a new window">↗</button></span></button>`).join('') : '<div class="empty">none — open a second browser tab to see isolation in action</div>');
+    $('#wsPop').hidden = false;
+  });
+}
+function route() {
+  const page = location.hash.includes('settings') ? 'settings' : 'encrypt';
+  $$('[data-page]').forEach((p) => (p.hidden = p.dataset.page !== page));
+  $$('.shell-nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === page));
+  keyUp();
+  page === 'settings' ? renderSettings() : renderEncrypt();
+}
+
+// ===== Events =====
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!t.closest('.pop') && !t.closest('#wsBtn') && !t.closest('#addTab') && !t.closest('#emptyOpen')) $$('.pop').forEach((p) => (p.hidden = true));
+  const wbtn = t.closest('.wheel .w-btn');
+  if (wbtn) { const w = wbtn.closest('.wheel'); w.focus(); return wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + +wbtn.dataset.d); }
+  // ---- settings page
+  const mdl = t.closest('[data-model]'); if (mdl) return setModel(mdl.dataset.model);
+  const f = t.closest('[data-fmt]'); if (f) { ui.fmt = f.dataset.fmt; return renderSettings(); }
+  const rf = t.closest('[data-refl]'); if (rf) { dcfg().ukw.name = rf.dataset.refl; normaliseCfg(dcfg()); saveWs(); return renderSettings(); }
+  const g = t.closest('[data-greek]'); if (g) { dcfg().greek.name = g.dataset.greek; saveWs(); return renderSettings(); }
+  const chip = t.closest('.chip[data-rotor]'); if (chip) return assignRotor(ui.selectedSlot, chip.dataset.rotor);
+  const slot = t.closest('.slot[data-slot]'); if (slot && !t.closest('.wheel')) { ui.selectedSlot = +slot.dataset.slot; return renderSettings(); }
+  if (t.closest('#plugRandom')) { const ls = [...A].sort(() => Math.random() - .5); dcfg().plugs = [...Array(10).keys()].map((i) => ls[2 * i] + ls[2 * i + 1]); plugBoard.pending = null; saveWs(); return renderSettings(); }
+  if (t.closest('#plugClear')) { dcfg().plugs = []; plugBoard.pending = null; saveWs(); return renderSettings(); }
+  if (t.closest('#ukwdPreset')) { dcfg().ukwD = 'AV BO CT DM EZ FN GX HQ IS KR LU PW'.split(' '); saveWs(); return renderSettings(); }
+  const uhr = t.closest('[data-uhr]'); if (uhr) { const c = dcfg(); c.uhr = ((c.uhr ?? 0) + +uhr.dataset.uhr + 40) % 40; saveWs(); return renderSettings(); }
+  const op = t.closest('[data-open]'); if (op) { openFrom(op.dataset.open); location.hash = '#/encrypt-decrypt'; return; }
+  if (t.closest('#openDraftBtn')) { openFrom('draft'); location.hash = '#/encrypt-decrypt'; return; }
+  const ed = t.closest('[data-edit]');
+  if (ed) { const s = settingById(ed.dataset.edit); ws.draft = { cfg: clone(s.cfg), name: s.name, summary: s.summary ?? '', editingId: s.id }; showMsg(); saveWs(); return renderSettings(); }
+  const del = t.closest('[data-del]');
+  if (del) { settings = settings.filter((s) => s.id !== del.dataset.del); if (ws.draft?.editingId === del.dataset.del) ws.draft.editingId = null; saveSettings(); saveWs(); return renderSettings(); }
+  if (t.closest('#cancelBtn')) { const d = draft(); d.editingId = null; d.name = ''; d.summary = ''; showMsg(); saveWs(); return renderSettings(); }
+  // ---- encrypt page
+  const tab = t.closest('.tab[data-tab]');
+  if (t.closest('[data-close]')) { closeChannel(t.closest('[data-close]').dataset.close); return renderEncrypt(); }
+  if (tab) { ws.activeId = tab.dataset.tab; saveWs(); return renderEncrypt(); }
+  if (t.closest('#addTab') || t.closest('#emptyOpen')) return newChannelPop($('#newPop'));
+  const nc = t.closest('[data-newch]'); if (nc) { $('#newPop').hidden = true; openFrom(nc.dataset.newch); return renderEncrypt(); }
+  const mb = t.closest('#modeSeg button'); if (mb) { ui.mode = mb.dataset.mode; keyUp(); return renderEncrypt(); }
+  const c = chan();
+  if (c) {
+    if (t.closest('#resetBtn')) { resetChannel(c); return renderEncrypt(); }
+    if (t.closest('#clearBtn')) { c.tape = []; c.history = []; c.pending = ''; c.trace = null; c.epoch++; saveWs(); return renderEncrypt(); }
+    if (t.closest('#undoBtn')) { undo(c); return renderEncrypt(); }
+    if (t.closest('#dupBtn')) { duplicateChannel(c.id); return renderEncrypt(); }
+    if (t.closest('#popBtn')) { popOut(c.id); return renderEncrypt(); }
+    if (t.closest('#closeBtn')) { closeChannel(c.id); return renderEncrypt(); }
+    if (t.closest('#copyBtn')) { navigator.clipboard?.writeText(tapeOut(c).replace(/(.{5})/g, '$1 ').trim()); toast('Output copied'); return; }
+    const st = t.closest('[data-stale]');
+    if (st) { if (st.dataset.stale === 'rekey') rekey(c); else if (st.dataset.stale === 'keep') c.dismissedRev = settingById(c.source.settingId).revision; else { settings.push({ id: 's-' + uid(), name: c.title, summary: 'Recovered from channel', date: today(), revision: 1, cfg: clone(c.key) }); saveSettings(); c.source = { kind: 'saved', settingId: settings[settings.length - 1].id, revision: 1 }; } saveWs(); return renderEncrypt(); }
+    const pm = t.closest('[data-pm]'); if (pm) { c.proc = { mode: pm.dataset.pm, grund: c.proc.grund, mkey: '', ind: '' }; saveWs(); return renderProc(c); }
+    const pr = t.closest('[data-proc]');
+    if (pr) {
+      const p = c.proc, n = windowsOf(c.key).length, rnd = () => [...Array(n)].map(() => A[Math.floor(Math.random() * 26)]).join('');
+      const act = pr.dataset.proc;
+      if (act === 'randGrund') p.grund = rnd();
+      if (act === 'randKey') p.mkey = rnd();
+      if (act === 'setGrund') setPositions(c, p.grund, `Grundstellung ${p.grund}`);
+      if (act === 'typeKey' || act === 'typeInd') {
+        const src = act === 'typeKey' ? p.mkey : p.ind; let out = '';
+        for (const l of src) { applyKey(c, l); out += c.tape[c.tape.length - 1].o; }
+        if (act === 'typeKey') p.ind = out; else p.mkey = out;
+        mark(c, act === 'typeKey' ? `message key ${p.mkey} → indicator ${p.ind}` : `indicator ${p.ind} → message key ${p.mkey}`);
+      }
+      if (act === 'setKey') setPositions(c, p.mkey, `Message key ${p.mkey}`);
+      saveWs(); return renderEncrypt();
+    }
+    if (t.closest('#encodeBtn')) {
+      try { const r = encodeMessage(c.key, $('#message').value); $('#resultOut').textContent = r.out; $('#resultPos').textContent = 'positions after message: ' + posString(c.key, r.st); $('#result').hidden = false; $('#pasteErr').hidden = true; }
+      catch (err) { $('#pasteErr').textContent = err.message; $('#pasteErr').hidden = false; $('#result').hidden = true; }
+      return;
+    }
+  }
+  // ---- workspace menu
+  if (t.closest('#wsBtn')) return $('#wsPop').hidden ? wsPopover() : ($('#wsPop').hidden = true);
+  const wm = t.closest('[data-wsmerge]');
+  if (wm) { const o = readWs(wm.dataset.wsmerge); if (o) for (const id of o.order) { const ch = clone(o.channels[id]); ch.id = uid(); ch.title = uniqueTitle(ch.title); ws.channels[ch.id] = ch; ws.order.push(ch.id); ws.activeId = ch.id; } saveWs(); $('#wsPop').hidden = true; location.hash = '#/encrypt-decrypt'; return route(); }
+  const wo = t.closest('[data-wsopen]'); if (wo) { window.open(location.pathname + '?ws=' + wo.dataset.wsopen + '#/encrypt-decrypt', '_blank'); $('#wsPop').hidden = true; return; }
+});
+document.addEventListener('dblclick', (e) => { const tab = e.target.closest('.tab[data-tab]'); if (!tab) return; const c = ws.channels[tab.dataset.tab]; const t = prompt('Channel title', c.title); if (t) { c.title = t.trim() || c.title; saveWs(); renderEncrypt(); } });
+$('#chTitle').addEventListener('input', (e) => { const c = chan(); if (c) { c.title = e.target.value; saveWs(); renderTabs(); renderShell(); } });
+$('#procBody').addEventListener('input', (e) => { const c = chan(), v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); e.target.value = v; if (e.target.id === 'pGrund') c.proc.grund = v; if (e.target.id === 'pKey') { c.proc.mkey = v; c.proc.ind = ''; } if (e.target.id === 'pInd') { c.proc.ind = v; c.proc.mkey = ''; } saveWs(); const el = e.target, pos = el.selectionStart; renderProc(c); const again = $('#' + el.id); again?.focus(); again?.setSelectionRange(pos, pos); });
+
+// keys: pointer + physical keyboard
+document.addEventListener('pointerdown', (e) => {
+  const k = e.target.closest('#keyboard .key'); if (k) { e.preventDefault(); keyDown(k.dataset.key); return; }
+  const sock = e.target.closest('.plugboard .sock'); if (sock) { ui.drag = { board: boardOf(sock), from: sock.dataset.l, moved: false, x: e.clientX, y: e.clientY }; return; }
+  const win = e.target.closest('.wheel .w-win'); if (win) { const w = win.closest('.wheel'); w.focus(); ui.wdrag = { k: w.dataset.wheel, y: e.clientY, v: wheelGet(w.dataset.wheel) }; }
+});
+document.addEventListener('pointermove', (e) => {
+  if (ui.drag) { if (Math.hypot(e.clientX - ui.drag.x, e.clientY - ui.drag.y) > 6) ui.drag.moved = true; if (ui.drag.moved) { const host = ui.drag.board.el.getBoundingClientRect(); ui.drag.board.drawCables({ x: e.clientX - host.left, y: e.clientY - host.top }); } }
+  if (ui.wdrag) { const v = ui.wdrag.v + Math.round((ui.wdrag.y - e.clientY) / 16); if (mod(v) !== wheelGet(ui.wdrag.k)) wheelSet(ui.wdrag.k, v); }
+});
+document.addEventListener('pointerup', (e) => {
+  keyUp(); ui.wdrag = null;
+  if (!ui.drag) return;
+  const d = ui.drag; ui.drag = null;
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.plugboard .sock');
+  if (d.moved && target && boardOf(target) === d.board && target.dataset.l !== d.from) d.board.connect(d.from, target.dataset.l);
+  else if (!d.moved && target?.dataset.l === d.from) d.board.click(d.from);
+  else d.board.render(d.board.pairs);
+});
+document.addEventListener('pointerover', (e) => {
+  const s = e.target.closest?.('.plugboard .sock'); const b = s && boardOf(s); const pair = b && b.partner(s.dataset.l);
+  boards.forEach((bd) => { const svg = $('svg', bd.el); svg.classList.toggle('focus', bd === b && !!pair); $$('.cable', svg).forEach((c) => c.classList.toggle('hl', c.dataset.pair === pair)); });
+});
+let wheelAcc = 0;
+document.addEventListener('wheel', (e) => { const w = e.target.closest('.wheel'); if (!w) return; e.preventDefault(); wheelAcc += e.deltaY; if (Math.abs(wheelAcc) < 30) return; const d = wheelAcc < 0 ? 1 : -1; wheelAcc = 0; wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + d); }, { passive: false });
+document.addEventListener('keydown', (e) => {
+  const w = e.target.closest?.('.wheel'), onSettings = !$('#page-settings').hidden;
+  if (w && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); return wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + (e.key === 'ArrowUp' ? 1 : -1)); }
+  if (w && /^[a-z]$/i.test(e.key)) return wheelSet(w.dataset.wheel, A.indexOf(e.key.toUpperCase()));
+  if (e.key === 'Escape') return $$('.pop').forEach((p) => (p.hidden = true));
+  if (onSettings || ui.mode !== 'keys' || e.ctrlKey || e.metaKey || e.altKey || !chan()) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'Backspace') { e.preventDefault(); undo(chan()); return renderEncrypt(); }
+  if (/^[a-z]$/i.test(e.key) && !e.repeat) { e.preventDefault(); keyDown(e.key.toUpperCase()); }
+});
+document.addEventListener('keyup', (e) => { if (ui.down && e.key.toUpperCase() === ui.down) keyUp(); });
+// rotor drag (HTML5 DnD stands in for @angular/cdk/drag-drop)
+document.addEventListener('dragstart', (e) => { const r = e.target.closest?.('[data-rotor]'); if (!r) return; e.dataTransfer.setData('text/rotor', r.dataset.rotor); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragover', (e) => { const s = e.target.closest?.('.slot[data-slot]'); if (!s) return; e.preventDefault(); $$('.slot.drop').forEach((x) => x.classList.remove('drop')); s.classList.add('drop'); });
+document.addEventListener('drop', (e) => { const s = e.target.closest?.('.slot[data-slot]'); if (!s) return; e.preventDefault(); ui.selectedSlot = +s.dataset.slot; assignRotor(ui.selectedSlot, e.dataTransfer.getData('text/rotor')); });
+document.addEventListener('dragend', () => $$('.slot.drop').forEach((x) => x.classList.remove('drop')));
+// form inputs
+$('#fName').addEventListener('input', (e) => { draft().name = e.target.value; $('#saveBtn').disabled = !e.target.value.trim(); saveWs(); });
+$('#fSummary').addEventListener('input', (e) => { draft().summary = e.target.value; saveWs(); });
+$('#fStart').addEventListener('input', (e) => {
+  const c = dcfg(), ls = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''), wins = windowsOf(c);
+  [...ls].slice(0, wins.length).forEach((l, i) => { const w = wins[i]; if (w.k === 'ukw') c.ukw.pos = A.indexOf(l); else if (w.k === 'greek') c.greek.start = A.indexOf(l); else c.rotors[w.i].start = A.indexOf(l); });
+  saveWs(); renderSettings();
+});
+$('#fPlugs').addEventListener('input', (e) => { const r = parsePairs(e.target.value); if (r.error) return showMsg(null, r.error); if (r.pairs.length > 13) return showMsg(null, 'At most 13 cables fit.'); showMsg(); dcfg().plugs = r.pairs; saveWs(); renderSettings(); });
+$('#uhrCode').addEventListener('input', (e) => { const v = e.target.value.toUpperCase(); e.target.value = v; const p = uhrDecode(v); if (p == null) return showMsg(null, v.length === 4 ? 'Not a valid Uhr code: both letters of each pair must be in the same group.' : null); showMsg(); const c = dcfg(); c.uhr = p; c.uhrCode = v; saveWs(); renderSettings(); });
+$('#uhrRecode').addEventListener('click', () => { const c = dcfg(); c.uhrCode = uhrCode(c.uhr); saveWs(); renderSettings(); });
+$('#uhrToggle').addEventListener('change', (e) => { const c = dcfg(); c.uhr = e.target.checked ? 0 : null; saveWs(); renderSettings(); });
+$('#settingForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = draft(), name = d.name.trim(); if (!name) return;
+  if (d.editingId) { const s = settingById(d.editingId); Object.assign(s, { name, summary: d.summary.trim(), cfg: clone(d.cfg), date: today(), revision: s.revision + 1 }); }
+  else settings.push({ id: 's-' + uid(), name, summary: d.summary.trim(), date: today(), revision: 1, cfg: clone(d.cfg) });
+  saveSettings(); d.editingId = null; d.name = ''; d.summary = ''; saveWs(); showMsg(`Saved “${name}”.`); renderSettings();
+});
+$('#annot').addEventListener('change', (e) => document.body.classList.toggle('annotate', e.target.checked));
+window.addEventListener('resize', () => boards.forEach((b) => b.built && b.drawCables()));
+window.addEventListener('hashchange', route);
+window.addEventListener('beforeunload', () => saveWs(true));
+
+// ===== start =====
+(async () => {
+  loadSettings(); buildBoards();
+  await initWorkspace();
+  if (!ws.order.length && !localStorage.getItem('conundrum.mock.seeded')) { openFrom('s-barb'); localStorage.setItem('conundrum.mock.seeded', '1'); }
+  if (!location.hash) location.hash = '#/encrypt-decrypt';
+  route();
+  if (wsForked) toast('This looks like a duplicated tab — its channels were forked so the two tabs stay independent.');
+})();
+</script>
+</body>
+</html>

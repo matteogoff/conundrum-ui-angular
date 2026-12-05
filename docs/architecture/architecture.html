@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conundrum — code architecture</title>
+<!--
+  Conundrum architecture overview. Standalone: no external assets.
+  Everything is scoped under .arch so the page can be embedded in the overview website.
+  Diagrams are plain HTML boxes; the <script> at the bottom draws arrows between
+  boxes from the JSON edge lists, so the diagrams stay editable as text.
+-->
+<style>
+.arch { --bg:#0e1116; --panel:#161a21; --panel-2:#1c212a; --panel-3:#232935; --line:#2a313c; --text:#e7eaf0; --muted:#8a94a6; --faint:#5b6577;
+  --accent:#7c9cff; --amber:#ffb547; --cyan:#4cc9f0; --ok:#3ddc97; --err:#ff5c7a; --note:#b07cff; --pink:#ff8fab;
+  --mono:"JetBrains Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  background:var(--bg); color:var(--text); font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif; margin:0; }
+.arch * { box-sizing:border-box; }
+.arch .wrap { max-width:1280px; margin:0 auto; padding:32px 24px 80px; }
+.arch h1 { font-size:30px; margin:0 0 6px; letter-spacing:-.01em; }
+.arch h2 { font-size:22px; margin:56px 0 6px; padding-top:16px; border-top:1px solid var(--line); }
+.arch h3 { font-size:16px; margin:28px 0 8px; }
+.arch p.lead { color:var(--muted); font-size:16px; margin:0 0 8px; max-width:900px; }
+.arch p { max-width:900px; }
+.arch a { color:var(--accent); }
+.arch code, .arch .mono { font-family:var(--mono); font-size:.92em; }
+.arch code { background:var(--panel-2); border:1px solid var(--line); padding:0 5px; border-radius:5px; }
+.arch pre { background:#101318; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; font-family:var(--mono); font-size:12.5px; line-height:1.55; }
+.arch pre .k { color:var(--accent); } .arch pre .t { color:var(--cyan); } .arch pre .c { color:var(--faint); font-style:italic; } .arch pre .s { color:var(--amber); }
+.arch .toc { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 0; }
+.arch .toc a { text-decoration:none; font-size:12.5px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--panel); }
+.arch .toc a:hover { color:var(--text); border-color:var(--accent); }
+.arch table { border-collapse:collapse; width:100%; font-size:13px; margin:12px 0; }
+.arch th, .arch td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+.arch th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+.arch td b { color:var(--text); }
+.arch .y { color:var(--ok); } .arch .n { color:var(--faint); }
+.arch ul.tight { margin:6px 0; padding-left:20px; } .arch ul.tight li { margin:3px 0; }
+.arch .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+.arch .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.arch .card h4 { margin:0 0 6px; font-size:14px; } .arch .card p { margin:0; color:var(--muted); font-size:13px; }
+.arch .card .why { margin-top:8px; color:var(--text); font-size:13px; }
+.arch .pill { display:inline-block; font-size:10.5px; padding:1px 7px; border-radius:6px; background:#1d2440; color:var(--accent); font-family:var(--mono); margin-left:4px; vertical-align:middle; }
+
+/* ---------- diagrams ---------- */
+.arch .diagram { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:34px 18px 18px; margin:14px 0 6px; overflow:hidden; }
+.arch .diagram svg.edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:2; }
+.arch .diagram .cap { position:absolute; right:14px; top:10px; font-size:11px; color:var(--faint); font-family:var(--mono); }
+.arch .lane { position:relative; border:1px dashed var(--line); border-radius:12px; padding:30px 14px 14px; margin:0 0 34px; }
+.arch .lane:last-child { margin-bottom:0; }
+.arch .lane > .lt { position:absolute; top:-10px; left:14px; background:var(--panel); padding:0 8px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.arch .row { display:grid; gap:18px 14px; align-items:stretch; }
+.arch .arr { align-self:center; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:70px; font:10px var(--mono); color:var(--muted); text-align:center; padding:0 2px; }
+.arch .arr svg { width:100%; height:12px; overflow:visible; }
+.arch .arr svg path { stroke:var(--faint); stroke-width:1.6; fill:none; } .arch .arr svg path.head { fill:var(--faint); stroke:none; }
+.arch .arr[data-type=flow] svg path { stroke:var(--amber); } .arch .arr[data-type=flow] svg path.head { fill:var(--amber); }
+.arch .arr[data-type=map] svg path { stroke:var(--cyan); stroke-dasharray:5 3; } .arch .arr[data-type=map] svg path.head { fill:var(--cyan); }
+.arch .arr[data-type=load] svg path { stroke:var(--note); stroke-dasharray:2 3; } .arch .arr[data-type=load] svg path.head { fill:var(--note); }
+.arch .vgap { height:34px; }
+.arch .node { position:relative; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:52px; }
+.arch .node b { display:block; font-size:13.5px; }
+.arch .node small { display:block; color:var(--muted); font-size:11.5px; line-height:1.4; margin-top:2px; }
+.arch .node .tag { position:absolute; top:-9px; right:10px; font-size:10px; font-family:var(--mono); padding:0 6px; border-radius:5px; background:var(--panel-3); border:1px solid var(--line); color:var(--muted); }
+.arch .node.hi { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.arch .node.amber { border-color:#5c4a1f; } .arch .node.amber .tag { color:var(--amber); }
+.arch .node.cyan { border-color:#1f4a5c; } .arch .node.cyan .tag { color:var(--cyan); }
+.arch .node.pink { border-color:#5c2f3c; } .arch .node.pink .tag { color:var(--pink); }
+.arch .node.ext { background:transparent; border-style:dashed; }
+.arch .node.group { background:transparent; padding:28px 12px 12px; }
+.arch .node.group > b { position:absolute; top:8px; left:12px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+.arch .node.group .row { gap:10px 14px; }
+.arch .node.group .node { background:var(--panel-3); }
+.arch .list { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.arch .list span { font-family:var(--mono); font-size:10.5px; padding:1px 6px; border-radius:5px; background:var(--bg); border:1px solid var(--line); color:var(--muted); }
+.arch .list span.on { color:var(--text); border-color:var(--faint); }
+.arch .legend { display:flex; gap:18px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:8px 2px 0; }
+.arch .legend i { display:inline-block; width:22px; height:0; border-top:2px solid var(--faint); vertical-align:middle; margin-right:6px; }
+.arch .legend i.flow { border-color:var(--amber); } .arch .legend i.map { border-top-style:dashed; border-color:var(--cyan); } .arch .legend i.load { border-top-style:dotted; border-color:var(--note); }
+.arch .edges path { fill:none; stroke:var(--faint); stroke-width:1.6; }
+.arch .edges path.flow { stroke:var(--amber); stroke-width:2; }
+.arch .edges path.map { stroke:var(--cyan); stroke-dasharray:6 4; }
+.arch .edges path.load { stroke:var(--note); stroke-dasharray:2 4; }
+.arch .edges text { font:10px var(--mono); fill:var(--muted); text-anchor:middle; dominant-baseline:middle; }
+.arch .edges rect.lbl { fill:var(--panel); fill-opacity:.95; stroke:var(--line); rx:4; }
+.arch .matrix td:not(:first-child) { font-family:var(--mono); font-size:12px; }
+.arch .seq { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px 26px; counter-reset:step; }
+.arch .seq .node { padding-left:34px; }
+.arch .seq .node::before { counter-increment:step; content:counter(step); position:absolute; left:10px; top:10px; width:18px; height:18px; border-radius:50%; background:var(--amber); color:#2a1800; font:700 11px var(--mono); display:grid; place-items:center; }
+.arch .seq .node.fe { border-color:#2b3a6b; } .arch .seq .node.be { border-color:#5c4a1f; }
+.arch .tree { columns:2; column-gap:40px; font-family:var(--mono); font-size:12px; line-height:1.6; color:var(--muted); }
+.arch .tree b { color:var(--text); font-weight:600; } .arch .tree em { color:var(--ok); font-style:normal; } .arch .tree s { color:var(--faint); }
+@media (max-width:900px) { .arch .row { grid-template-columns:1fr !important; } .arch .tree { columns:1; } .arch .diagram svg.edges { display:none; } .arch .legend { display:none; } }
+@media print { .arch { background:#fff; color:#111; } }
+</style>
+</head>
+<body class="arch">
+<div class="wrap">
+
+<h1>Conundrum — code architecture</h1>
+<p class="lead">How the cipher-machine simulator is put together: the overall system, the ASP.NET Core back end, the Angular front end, and the rules that keep them that way.</p>
+<p class="lead" style="font-size:13px">Draft of 2026-12-04. Boxes marked <span class="pill">planned</span> do not exist yet; everything else reflects the <code>modernize-stack</code> branch.</p>
+<nav class="toc">
+  <a href="#system">System</a><a href="#principles">Principles</a><a href="#models">Three model families</a><a href="#backend">Back end</a>
+  <a href="#engine">Engine composition</a><a href="#frontend">Front end</a><a href="#keypress">A key press, end to end</a><a href="#enforce">Enforcement</a><a href="#layout">Target layout</a>
+</nav>
+
+<!-- ======================================================= SYSTEM -->
+<h2 id="system">1. System overview</h2>
+<p>Three deployables and two Azure services. The dependency direction is one-way: <b>Client → Server → Core</b>. The client only ever sees JSON contracts; the server references Core; Core references nothing above it.</p>
+
+<div class="diagram" id="d-system">
+  <svg class="edges"></svg><span class="cap">fig 1 · system context</span>
+  <div class="lane"><span class="lt">Azure · platform</span>
+    <div class="row" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="node ext" id="s-entra"><span class="tag">Azure</span><b>Microsoft Entra ID</b><small>Issues and validates bearer tokens; every <code>/api</code> call needs one</small></div>
+      <div class="node ext" id="s-kv"><span class="tag">Azure</span><b>Key Vault</b><small>Connection strings, loaded with DefaultAzureCredential when <code>VaultUri</code> is set</small></div>
+      <div class="node ext"><span class="tag">quality gates</span><b>Test harnesses</b><small>xUnit · Testcontainers · Vitest · Reqnroll + Playwright · ArchUnitNET</small></div>
+    </div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr 84px 1fr 84px 1fr">
+    <div class="node hi" id="s-host"><span class="tag">Angular 22 · :50700</span><b>Host shell</b><small>Routing, MSAL sign-in, Native Federation loader, <code>initWorkspace()</code>, design tokens</small></div>
+    <div class="arr" data-type="flow" data-label="HTTPS /api/v{n}&#10;+ bearer"></div>
+    <div class="node amber" id="s-api"><span class="tag">Conundrum.Api · :7020</span><b>API host</b><small>Versioned contracts, endpoints, auth, Swagger, composition root</small></div>
+    <div class="arr" data-label="wires at&#10;startup"></div>
+    <div class="node cyan" id="s-infra"><span class="tag">Conundrum.Infrastructure.Mongo</span><b>Persistence</b><small>Versioned documents, upgraders, one generic repository</small></div>
+
+    <div class="node group" id="s-remotes"><b>remotes · Native Federation</b>
+      <div class="row" style="grid-template-columns:1fr 1fr">
+        <div class="node"><span class="tag">:50710</span><b>encrypt-decrypt</b><small>Channels, machine, tape, signal path</small></div>
+        <div class="node"><span class="tag">:50720</span><b>settings-config</b><small>Model, wheels, plugboard, key sheet</small></div>
+      </div>
+    </div>
+    <div class="arr" data-type="flow" data-label="HTTPS /api/v{n}&#10;+ bearer"></div>
+    <div class="node amber" id="s-app"><span class="tag">Conundrum.Application · Domain</span><b>Application + Domain</b><small>Use cases, factories, validators, catalog, ports (<code>IRepository</code>, <code>IClock</code>, <code>ICurrentUser</code>)</small></div>
+    <div class="arr" data-dir="l" data-label="implements&#10;ports"></div>
+    <div class="node ext" id="s-db"><span class="tag">MongoDB 7 · Cosmos DB</span><b>Document database</b><small>Ciphers, Users — scoped by ownerUserId</small></div>
+
+    <div></div><div></div>
+    <div class="node amber" id="s-core"><span class="tag">Conundrum.Core (nested repo)</span><b>Engines</b><small>Conundrum.Enigma, Conundrum.Caesar — pure, stateful machines behind <code>ICipherMachine</code></small></div>
+    <div></div>
+    <div class="node ext" id="s-docker"><span class="tag">local dev</span><b>docker compose</b><small>mongo on :27018 · Testcontainers in CI</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"s-host","to":"s-entra","type":"flow","label":"MSAL redirect"},
+    {"from":"s-api","to":"s-entra","label":"validate JWT"},
+    {"from":"s-api","to":"s-kv","label":"secrets"},
+    {"from":"s-host","to":"s-remotes","type":"load","label":"loadRemoteModule"},
+    {"from":"s-api","to":"s-app","label":"calls handlers"},
+    {"from":"s-app","to":"s-core","label":"IMachineFactory"},
+    {"from":"s-infra","to":"s-db","type":"flow","label":"MongoDB driver"},
+    {"from":"s-docker","to":"s-db","type":"load","label":"hosts"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>compile-time dependency</span><span><i class="flow"></i>runtime call</span><span><i class="map"></i>mapping</span><span><i class="load"></i>loads / hosts</span></div>
+
+<!-- ======================================================= PRINCIPLES -->
+<h2 id="principles">2. Principles</h2>
+<p>The design goal is that a new machine variant, a new API version or a new storage shape is <b>added</b> by registering new classes, never by editing a switch statement in an existing one. Five rules, each with the concrete mechanism that delivers it:</p>
+<div class="cols">
+  <div class="card"><h4>S — Single responsibility</h4><p>One class, one reason to change.</p><p class="why">One mapper per model pair. One strategy per variation point (<code>IStepper</code>, <code>IPlugboard</code>, <code>IReflector</code>, <code>IEntryWheel</code>). One handler per use case. Controllers only translate HTTP.</p></div>
+  <div class="card"><h4>O — Open / closed</h4><p>Extend by adding, not by modifying.</p><p class="why">A new Enigma model is a new <code>ModelDefinition</code> in the catalog plus DI registrations. No <code>if (model == M4)</code> anywhere — composition is data, selected by DI keys.</p></div>
+  <div class="card"><h4>L — Liskov substitution</h4><p>Every implementation honours its contract.</p><p class="why">Each strategy interface ships a generic contract test (<code>StepperContractTests&lt;T&gt;</code>) that every implementation must pass: reciprocity, no letter maps to itself, 26-permutation, etc.</p></div>
+  <div class="card"><h4>I — Interface segregation</h4><p>Small, role-shaped interfaces.</p><p class="why"><code>ICipherMachine&lt;TState,TStep&gt;</code> only presses keys. Validation, construction and tracing are separate interfaces so a consumer depends on just what it uses.</p></div>
+  <div class="card"><h4>D — Dependency inversion</h4><p>High-level code owns the abstractions.</p><p class="why">Application defines ports (<code>IRepository&lt;T,TId&gt;</code>, <code>IClock</code>, <code>ICurrentUser</code>). Infrastructure and Api implement them. Only <code>Program.cs</code> knows the concrete types.</p></div>
+  <div class="card"><h4>Factories everywhere a machine is built</h4><p>Machines are never <code>new</code>-ed outside a factory.</p><p class="why">Engine constructors are <code>internal</code>; <code>IMachineFactory&lt;TSetting,TMachine&gt;</code> is the only door, and an ArchUnitNET rule plus <code>InternalsVisibleTo</code> keep it that way. Factories resolve parts through keyed DI.</p></div>
+</div>
+
+<!-- ======================================================= MODELS -->
+<h2 id="models">3. Three model families</h2>
+<p>The same concept — a cipher setting — exists as three separate types, each owned by the layer that needs to change it independently. Internal models never leak out: both edges are mapped, and the two edges version independently.</p>
+<table>
+  <thead><tr><th style="width:18%">Family</th><th>Lives in</th><th>Example types</th><th>Changes when…</th><th>Versioning</th></tr></thead>
+  <tbody>
+    <tr><td><b>API contract</b></td><td><code>Conundrum.Api/Contracts/V1</code>, <code>/V2</code> (C# records) · <code>libs/api-contracts</code> (generated TS)</td><td><code>V1.CipherSettingDto</code>, <code>V2.CipherSettingContract</code>, <code>V2.KeysRequest</code>, <code>V2.CatalogResponse</code></td><td>Clients need a different shape</td><td>URL segment <code>/api/v1</code>, <code>/api/v2</code> (Asp.Versioning). A version's contracts are frozen once shipped.</td></tr>
+    <tr><td><b>Domain</b> (internal)</td><td><code>Conundrum.Domain</code> (today <code>Conundrum.Model</code>) + engines</td><td><code>EnigmaMachineSetting</code>, <code>RotorSetting</code>, <code>ModelDefinition</code>, <code>RotorPositions</code>, <code>KeyStep</code>, <code>SignalTrace</code></td><td>The business rules change</td><td>Unversioned. Only ever one current shape; both other families map to it.</td></tr>
+    <tr><td><b>Data document</b></td><td><code>Conundrum.Infrastructure.Mongo/Documents/V1</code>, <code>/V2</code></td><td><code>CipherSettingDocumentV1</code> (today's BSON shape), <code>CipherSettingDocumentV2</code> (+ <code>model</code>, <code>revision</code>, left→right rotors)</td><td>Storage layout changes</td><td><code>schemaVersion</code> field. Read any version through an <code>IDocumentUpgrader</code> chain; always write the latest.</td></tr>
+  </tbody>
+</table>
+<p>Mapping is explicit, one class per direction and pair, all behind a single generic interface so they can be injected and unit-tested in isolation:</p>
+<pre><span class="k">public interface</span> <span class="t">IMapper</span>&lt;<span class="k">in</span> TSource, <span class="k">out</span> TTarget&gt; { TTarget Map(TSource source); }
+
+<span class="c">// Api/Contracts/V2/Mapping — one responsibility: V2 wire shape ⇄ domain</span>
+<span class="k">sealed class</span> <span class="t">SettingToContractV2</span> : <span class="t">IMapper</span>&lt;EnigmaMachineSetting, V2.CipherSettingContract&gt; { … }
+<span class="k">sealed class</span> <span class="t">ContractV2ToSetting</span> : <span class="t">IMapper</span>&lt;V2.CipherSettingContract, Result&lt;EnigmaMachineSetting&gt;&gt; { … }  <span class="c">// validates on the way in</span>
+
+<span class="c">// Infrastructure.Mongo/Documents — domain ⇄ latest document, plus upgraders for old ones</span>
+<span class="k">sealed class</span> <span class="t">SettingDocumentMapper</span> : <span class="t">IDocumentMapper</span>&lt;EnigmaMachineSetting, CipherSettingDocumentV2&gt; { … }
+<span class="k">sealed class</span> <span class="t">UpgradeV1ToV2</span> : <span class="t">IDocumentUpgrader</span>&lt;CipherSettingDocumentV1, CipherSettingDocumentV2&gt; { … }  <span class="c">// reverses rotor order, sets model = EnigmaI, revision = 1</span></pre>
+
+<!-- ======================================================= BACKEND -->
+<h2 id="backend">4. Back end</h2>
+<p>A conventional onion. Arrows point in the direction of compile-time references; notice that nothing points <em>out</em> of Application/Domain except to the engines, and that the two outer columns reach the middle only through mappers and ports.</p>
+
+<div class="diagram" id="d-backend">
+  <svg class="edges"></svg><span class="cap">fig 2 · back-end layers and model families</span>
+  <div class="row" style="grid-template-columns:1fr 96px 1.5fr 96px 1fr">
+    <div class="node amber" id="b-ctl"><span class="tag">Conundrum.Api</span><b>Endpoints V1 · V2</b><small>Bind the versioned contract, map in, call one handler, map out. No business logic, no persistence.</small></div>
+    <div class="arr" data-type="flow" data-label="calls one&#10;handler"></div>
+    <div class="node group hi" id="b-internal" style="grid-row:1/3; grid-column:3"><b>Internal · unversioned</b>
+      <div class="row" style="grid-template-columns:1fr">
+        <div class="node" id="b-app"><span class="tag">Conundrum.Application</span><b>Use cases + ports</b><small>EncodeMessageHandler · PressKeysHandler · SaveSettingHandler · GetCatalogHandler</small>
+          <div class="list"><span>IMachineFactory&lt;TSetting,TMachine&gt;</span><span>ISettingValidator&lt;T&gt;</span><span>ICatalog</span><span class="on">IRepository&lt;T,TId&gt;</span><span class="on">IClock</span><span class="on">ICurrentUser</span></div></div>
+      </div>
+      <div class="vgap"></div>
+      <div class="row" style="grid-template-columns:1fr 70px 1fr">
+        <div class="node" id="b-dom"><span class="tag">Conundrum.Domain</span><b>Domain model</b><small>EnigmaMachineSetting, RotorSetting, ModelDefinition, RotorPositions, KeyStep, Revision. No web or BSON attributes.</small></div>
+        <div class="arr" data-dir="l" data-label="depends on"></div>
+        <div class="node" id="b-eng"><span class="tag">Conundrum.Enigma · Caesar</span><b>Engines</b><small><code>ICipherMachine&lt;TState,TStep&gt;</code> built from strategies (fig 3). Internal constructors.</small></div>
+      </div>
+    </div>
+    <div class="arr" data-dir="l" data-label="implements&#10;IRepository&lt;T,TId&gt;"></div>
+    <div class="node cyan" id="b-repo"><span class="tag">Conundrum.Infrastructure.Mongo</span><b>MongoRepository&lt;TEntity,TDoc,TId&gt;</b><small>One generic class; collection, mapper and upgrader chain are injected. Optimistic concurrency on <code>revision</code>.</small></div>
+
+    <div class="node group amber" id="b-contracts"><b>API contract models · versioned</b>
+      <div class="row" style="grid-template-columns:1fr">
+        <div class="node" id="b-c1"><span class="tag">frozen</span><b>Contracts.V1</b><small>CipherSettingDto, EncodeRequest/Response — today's JSON, unchanged</small></div>
+        <div class="node" id="b-c2"><span class="tag">planned</span><b>Contracts.V2</b><small>CipherSettingContract (+model, revision), KeysRequest/Response, CatalogResponse</small></div>
+      </div>
+    </div>
+    <div class="arr" data-type="map" data-dir="lr" data-label="IMapper&lt;Contract,&#10;Domain&gt; per version"></div>
+    <div class="arr" data-type="map" data-dir="lr" data-label="IDocumentMapper&#10;&lt;Domain,DocV2&gt;"></div>
+    <div class="node group cyan" id="b-docs"><b>Data models · versioned</b>
+      <div class="row" style="grid-template-columns:1fr">
+        <div class="node" id="b-d1"><span class="tag">schemaVersion 1</span><b>CipherSettingDocumentV1</b><small>Today's BSON shape (fast rotor first)</small></div>
+        <div class="node" id="b-d2"><span class="tag">schemaVersion 2 · planned</span><b>CipherSettingDocumentV2</b><small>+ model, revision, left→right rotors</small></div>
+      </div>
+    </div>
+
+    <div class="node" id="b-root"><span class="tag">Program.cs</span><b>Composition root</b><small>The only code that knows concrete types. Keyed registrations for engine parts; one <code>AddMapper&lt;,&gt;()</code> per pair.</small></div>
+    <div></div><div></div><div></div>
+    <div class="node ext" id="b-mongo"><b>MongoDB / Cosmos DB</b><small>BSON class maps live here, never on domain types</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"b-ctl","to":"b-contracts","label":"binds"},
+    {"from":"b-app","to":"b-dom"},{"from":"b-app","to":"b-eng"},
+    {"from":"b-c1","to":"b-c2","type":"load","label":"V2 adds, V1 stays"},
+    {"from":"b-d1","to":"b-d2","type":"map","label":"IDocumentUpgrader on read"},
+    {"from":"b-repo","to":"b-docs","label":"reads any, writes V2"},
+    {"from":"b-docs","to":"b-mongo","type":"flow","label":"BSON"},
+    {"from":"b-root","to":"b-contracts","type":"load","label":"registers"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>compile-time dependency</span><span><i class="flow"></i>runtime call</span><span><i class="map"></i>mapping</span></div>
+
+<h3>Request flow and responsibilities</h3>
+<ul class="tight">
+  <li><b>Controller</b> — binds the versioned contract, calls <code>IMapper&lt;Contract, Result&lt;Domain&gt;&gt;</code>, invokes one handler, maps the result back. No business logic, no persistence calls.</li>
+  <li><b>Handler</b> — orchestrates: loads through a port, asks a factory for a machine, runs it, returns domain results. Testable with in-memory ports; no HTTP or Mongo types in scope.</li>
+  <li><b>Factory</b> — the only code that assembles an engine (fig 3). Chosen through <code>IMachineFactoryResolver</code> by <code>CipherKind</code>, so Caesar and Enigma share the same pipeline.</li>
+  <li><b>Repository</b> — generic over entity/document/id. Reads any <code>schemaVersion</code>, upgrades in memory, writes the newest. Optimistic concurrency on <code>revision</code> (409 on mismatch).</li>
+  <li><b>Cross-cutting</b> — <code>ICurrentUser</code> for owner scoping, <code>IClock</code> for dates, <code>UserProvisioningFilter</code> to seed presets on first call. All injected, all fakeable.</li>
+</ul>
+
+<!-- ======================================================= ENGINE -->
+<h2 id="engine">5. Engine composition — branching by DI, not by <code>if</code></h2>
+<p>Every way the historical machines differ is a <em>variation point</em> with its own small interface. A <code>ModelDefinition</code> in the catalog says which implementation each model uses; the factory resolves those by DI key and composes a machine. Adding Enigma T is a catalog row plus, at most, one new strategy class.</p>
+
+<div class="diagram" id="d-engine">
+  <svg class="edges"></svg><span class="cap">fig 3 · factory and strategies</span>
+  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
+    <div class="node hi" id="e-handler"><span class="tag">Application</span><b>PressKeysHandler</b><small>Needs an <code>ICipherMachine</code> for a setting; knows nothing about models.</small></div>
+    <div class="arr" data-type="flow" data-label="Resolve(setting)"></div>
+    <div class="node hi" id="e-resolver"><b>IMachineFactoryResolver</b><small>Picks the <code>IMachineFactory</code> whose <code>Supports(setting)</code> is true — Enigma, Caesar, …</small></div>
+    <div class="arr" data-dir="l" data-label="ModelDefinition"></div>
+    <div class="node hi" id="e-catalog"><span class="tag">data, not code</span><b>ICatalog</b><small>Per model: rotors allowed · reflectors · etw · stepper · reflectorKind · plugboardKind</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr; margin-top:34px">
+    <div class="node amber" id="e-factory"><span class="tag">Conundrum.Enigma.Factories</span><b>EnigmaMachineFactory : IMachineFactory&lt;EnigmaMachineSetting, IEnigmaMachine&gt;</b>
+      <small>For each variation point: <code>provider.GetRequiredKeyedService&lt;IStepper&gt;(def.Stepper)</code>. Validates with <code>ISettingValidator&lt;EnigmaMachineSetting&gt;</code> first. Returns a composed, sealed <code>EnigmaMachine</code>.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 24px; margin-top:34px">
+    <div class="node" id="e-etw"><span class="tag">IEntryWheel</span><b>Entry wheel</b><div class="list"><span class="on">Alphabetic</span><span class="on">Qwertz</span></div><small>Enigma I/M vs D/K/G/T</small></div>
+    <div class="node" id="e-bank"><span class="tag">IRotorBank</span><b>Rotors</b><div class="list"><span class="on">Rotor</span><span class="on">FixedRotor (β/γ)</span></div><small>Ring + position applied on entry and exit</small></div>
+    <div class="node" id="e-step"><span class="tag">IStepper</span><b>Stepping</b><div class="list"><span class="on">Lever</span><span class="on">CogWheel</span><span class="on">None</span></div><small>Lever = pawls + double step; CogWheel = Abwehr odometer, also turns UKW</small></div>
+    <div class="node" id="e-ukw"><span class="tag">IReflector</span><b>Reflector</b><div class="list"><span class="on">Fixed</span><span class="on">Settable</span><span class="on">Rewirable (UKW-D)</span><span class="on">Stepping</span></div></div>
+    <div class="node" id="e-plug"><span class="tag">IPlugboard</span><b>Plugboard</b><div class="list"><span class="on">Null</span><span class="on">Reciprocal</span><span class="on">Uhr</span></div><small>Uhr is non-reciprocal: Forward ≠ Backward</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr; margin-top:34px">
+    <div class="node" id="e-machine"><span class="tag">sealed · internal ctor</span><b>EnigmaMachine : ICipherMachine&lt;RotorPositions, KeyStep&gt;</b>
+      <small><code>Press(char)</code> = stepper.Advance → plug.Forward → etw.Forward → bank.Forward → ukw.Reflect → bank.Backward → etw.Backward → plug.Backward. Records a <code>SignalTrace</code> per stage. No model-specific code.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"e-resolver","to":"e-factory","type":"flow","label":"Create(setting)"},
+    {"from":"e-catalog","to":"e-factory","label":"keys for each part"},
+    {"from":"e-factory","to":"e-etw","type":"load","label":"keyed DI"},{"from":"e-factory","to":"e-bank","type":"load"},
+    {"from":"e-factory","to":"e-step","type":"load","label":"keyed DI"},{"from":"e-factory","to":"e-ukw","type":"load"},{"from":"e-factory","to":"e-plug","type":"load","label":"keyed DI"},
+    {"from":"e-etw","to":"e-machine"},{"from":"e-bank","to":"e-machine"},{"from":"e-step","to":"e-machine","label":"composed into"},{"from":"e-ukw","to":"e-machine"},{"from":"e-plug","to":"e-machine"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>dependency</span><span><i class="flow"></i>call</span><span><i class="load"></i>resolved by DI key</span></div>
+
+<h3>Variation points × models</h3>
+<table class="matrix">
+  <thead><tr><th>Model</th><th>Rotors</th><th>Entry wheel</th><th>Stepper</th><th>Reflector</th><th>Plugboard</th><th>Extras</th></tr></thead>
+  <tbody>
+    <tr><td><b>Enigma I</b></td><td>3 of I–V</td><td>Alphabetic</td><td>Lever</td><td>Fixed A/B/C · Rewirable UKW-D</td><td>Reciprocal · Uhr</td><td>—</td></tr>
+    <tr><td><b>M3</b></td><td>3 of I–VIII</td><td>Alphabetic</td><td>Lever</td><td>Fixed B/C</td><td>Reciprocal</td><td>—</td></tr>
+    <tr><td><b>M4</b></td><td>3 of I–VIII + β/γ</td><td>Alphabetic</td><td>Lever (β/γ FixedRotor)</td><td>Fixed B-thin/C-thin</td><td>Reciprocal</td><td>—</td></tr>
+    <tr><td><b>D / K / Swiss-K / Railway</b></td><td>3 of I–III (per family)</td><td>Qwertz</td><td>Lever</td><td>Settable</td><td>Null</td><td>—</td></tr>
+    <tr><td><b>Abwehr G</b></td><td>3 of I–III (multi-notch)</td><td>Qwertz</td><td>CogWheel</td><td>Stepping + Settable</td><td>Null</td><td>Counter</td></tr>
+    <tr><td><b>T (Tirpitz)</b></td><td>3 of I–VIII (5-notch)</td><td>Qwertz (T wiring)</td><td>Lever</td><td>Settable</td><td>Null</td><td>—</td></tr>
+  </tbody>
+</table>
+<pre><span class="c">// Generic contracts: the machine, its factory, and one strategy. No enum switches anywhere.</span>
+<span class="k">public interface</span> <span class="t">ICipherMachine</span>&lt;TState, TStep&gt; { TState State { <span class="k">get</span>; } TStep Press(<span class="k">char</span> key); <span class="k">void</span> Reset(TState state); }
+<span class="k">public interface</span> <span class="t">IMachineFactory</span>&lt;<span class="k">in</span> TSetting, <span class="k">out</span> TMachine&gt; { <span class="k">bool</span> Supports(ICipherSetting s); TMachine Create(TSetting s); }
+<span class="k">public interface</span> <span class="t">IStepper</span> { RotorPositions Advance(RotorPositions current, IRotorBank bank, IReflector ukw); }
+
+<span class="c">// Composition root — the catalog's ModelDefinition names the key; the factory asks DI for it.</span>
+services.AddKeyedSingleton&lt;IStepper, LeverStepper&gt;(StepperKind.Lever);
+services.AddKeyedSingleton&lt;IStepper, CogWheelStepper&gt;(StepperKind.CogWheel);
+services.AddKeyedTransient&lt;IPlugboard, UhrPlugboard&gt;(PlugboardKind.Uhr);
+services.AddSingleton&lt;IMachineFactory&lt;EnigmaMachineSetting, IEnigmaMachine&gt;, EnigmaMachineFactory&gt;();
+services.AddSingleton&lt;IMachineFactory&lt;CaesarSetting, ICaesarMachine&gt;, CaesarMachineFactory&gt;();</pre>
+
+<!-- ======================================================= FRONTEND -->
+<h2 id="frontend">6. Front end</h2>
+<p>An Nx workspace: a host shell and two Native Federation remotes, built on a layered set of libraries. The same three-family rule applies — generated API contracts are mapped into client domain models before they reach a store or a template — and Nx module-boundary tags make the layering a lint error rather than a convention.</p>
+
+<div class="diagram" id="d-frontend">
+  <svg class="edges"></svg><span class="cap">fig 4 · Nx projects and boundaries</span>
+  <div class="lane"><span class="lt">apps · type:app</span>
+    <div class="row" style="grid-template-columns:1fr 110px 2fr">
+      <div class="node hi" id="f-host"><span class="tag">host</span><b>conundrum-ui-angular.client</b><small>AppComponent shell · routes + MsalGuard · <code>initWorkspace()</code> · federation manifest · global tokens</small></div>
+      <div class="arr" data-type="load" data-label="loadRemoteModule"></div>
+      <div class="node group" id="f-remotes"><b>remotes — may not import each other</b>
+        <div class="row" style="grid-template-columns:1fr 1fr">
+          <div class="node" id="f-enc"><b>encrypt-decrypt</b><small>ChannelTabs · ChannelComponent (provides ChannelSession) · MessageKeyHelper · PasteMode</small></div>
+          <div class="node" id="f-set"><b>settings-config</b><small>ModelPicker · WheelOrder · SettingForm · SavedSettings</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="lane"><span class="lt">libs</span>
+    <div class="row" style="grid-template-columns:1fr 80px 1fr 1.3fr 90px 1fr">
+      <div class="node" id="f-sui"><span class="tag">type:util · planned</span><b>shared-ui</b><small>Design tokens, theme, a11y helpers, <code>WHEEL_FORMAT</code> token</small></div>
+      <div class="arr" data-dir="l" data-label="tokens"></div>
+      <div class="node pink" id="f-ui"><span class="tag">type:ui · planned</span><b>enigma-ui</b><small>Presentational only: RotorWheel, Plugboard, Keyboard, Lampboard, SignalPath, RotorSlot. Signal inputs/outputs; no HTTP, no stores.</small></div>
+      <div class="node cyan" id="f-dom"><span class="tag">type:data-access</span><b>shared-domain</b><small>Elf stores <code>ciphers</code> · <code>catalog</code> · <code>workspace</code> — CiphersRepository, ChannelsRepository, ChannelSession, <code>CIPHER_GATEWAY</code> token, contract→domain mappers</small></div>
+      <div class="arr" data-type="map" data-label="maps v1/v2&#10;→ domain"></div>
+      <div class="node amber" id="f-api"><span class="tag">type:util · planned</span><b>api-contracts</b><small><code>v1/</code>, <code>v2/</code> TypeScript generated from OpenAPI. Never imported by a component.</small></div>
+    </div>
+  </div>
+  <div class="lane"><span class="lt">outside the browser</span>
+    <div class="row" style="grid-template-columns:1fr 1fr 1fr 1fr">
+      <div class="node ext" id="f-ls"><b>localStorage · sessionStorage</b><small>conundrum.ws.&lt;id&gt; per workspace · catalog cache</small></div>
+      <div class="node ext" id="f-bc"><b>BroadcastChannel · navigator.locks</b><small>setting-changed events · workspace ownership</small></div>
+      <div class="node ext" id="f-srv"><b>/api/v2</b><small>bearer token added by the MSAL interceptor</small></div>
+      <div class="node ext"><b>Vitest · Reqnroll + Playwright</b><small>unit + E2E</small></div>
+    </div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"f-remotes","to":"f-ui","label":"ui"},{"from":"f-remotes","to":"f-dom","label":"data-access"},
+    {"from":"f-dom","to":"f-ls","type":"flow","label":"persistState"},{"from":"f-dom","to":"f-bc","type":"flow","label":"sync"},{"from":"f-dom","to":"f-srv","type":"flow","label":"HttpClient"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>allowed import (Nx tag rule)</span><span><i class="flow"></i>runtime</span><span><i class="map"></i>mapping</span><span><i class="load"></i>federation</span></div>
+
+<div class="cols" style="margin-top:14px">
+  <div class="card"><h4>Boundary rules (eslint <code>@nx/enforce-module-boundaries</code>)</h4><p class="why">
+    <code>type:app</code> → feature, ui, data-access, util<br>
+    <code>type:ui</code> → ui, util <span class="muted">(never data-access)</span><br>
+    <code>type:data-access</code> → data-access, util<br>
+    <code>type:util</code> → util<br>
+    Remotes may not import each other; only the host imports federation.</p></div>
+  <div class="card"><h4>SOLID in Angular terms</h4><p class="why">
+    <b>S</b> container vs presentational split; one Elf store per concern.<br>
+    <b>O</b> strategies behind <code>InjectionToken</code>s: <code>CIPHER_GATEWAY</code> (HTTP vs in-browser demo engine), <code>KEY_TRANSPORT</code>, <code>WHEEL_FORMAT</code>.<br>
+    <b>L</b> every gateway passes the same contract spec.<br>
+    <b>I</b> components take narrow signal inputs, not whole store objects.<br>
+    <b>D</b> features depend on repositories/tokens, never on <code>HttpClient</code> directly.</p></div>
+  <div class="card"><h4>Generic building blocks</h4><p class="why">
+    <code>EntityRepository&lt;T extends {id}&gt;</code> wraps an Elf entities store (select/upsert/remove/status).<br>
+    <code>createPersistedStore&lt;TProps,TEntity&gt;(key)</code> standardises <code>persistState</code> + debounce + caps.<br>
+    <code>Mapper&lt;TIn,TOut&gt;</code> functions, one per contract version, with golden-file tests.</p></div>
+</div>
+
+<!-- ======================================================= KEY PRESS -->
+<h2 id="keypress">7. One key press, end to end</h2>
+<p>The operator holds <b>K</b> on channel “Shark net”. The server is stateless — the request carries the channel's key snapshot (or setting id + revision) and positions — so two channels on the same setting cannot interfere, in the browser or on the server.</p>
+<div class="diagram">
+  <span class="cap">fig 5 · sequence</span>
+  <div class="seq">
+    <div class="node fe"><b>KeyboardComponent</b><small>emits <code>keyDown('K')</code></small></div>
+    <div class="node fe"><b>ChannelSession</b><small>per-tab instance: appends to <code>pending</code>, captures <code>(channelId, epoch)</code>, <code>concatMap</code> → one request in flight</small></div>
+    <div class="node fe"><b>CIPHER_GATEWAY</b><small><code>keys(v2.KeysRequest)</code> — contract built from domain by a mapper</small></div>
+    <div class="node be"><b>POST /api/v2/enigma/keys</b><small>KeysController binds contract, maps to domain command</small></div>
+    <div class="node be"><b>PressKeysHandler</b><small>resolver → factory → <code>machine.Reset(positions)</code>; <code>Press</code> per letter</small></div>
+    <div class="node be"><b>EnigmaMachine</b><small>stepper · plugboard · etw · rotors · reflector · back — records <code>SignalTrace</code></small></div>
+    <div class="node be"><b>KeysResponse</b><small><code>steps[]</code> {input, output, positions, path}, final positions — mapped from <code>KeyStep[]</code></small></div>
+    <div class="node fe"><b>ChannelsRepository.applySteps</b><small>drops the reply if the epoch moved; else updates tape + positions in the <code>workspace</code> store</small></div>
+    <div class="node fe"><b>persistState</b><small>debounced write to <code>conundrum.ws.&lt;wsId&gt;</code></small></div>
+    <div class="node fe"><b>Lampboard · Tape · SignalPath</b><small>OnPush re-render from signals; lamp lit while key held</small></div>
+  </div>
+</div>
+
+<!-- ======================================================= ENFORCEMENT -->
+<h2 id="enforce">8. How the rules are enforced</h2>
+<table>
+  <thead><tr><th style="width:26%">Rule</th><th>Mechanism</th><th>Where it fails</th></tr></thead>
+  <tbody>
+    <tr><td>Layer dependencies (Api → Application → Domain ← Engines; Infrastructure → Application)</td><td><b>ArchUnitNET</b> tests in <code>Tests/Conundrum.Architecture.Tests</code>: “types in Domain must not depend on MongoDB.*, Microsoft.AspNetCore.*”; “Application must not depend on Infrastructure or Api”.</td><td><code>dotnet test</code></td></tr>
+    <tr><td>Machines built only by factories</td><td>Engine constructors <code>internal</code> + <code>InternalsVisibleTo</code> for factories and tests; ArchUnitNET: “only classes implementing IMachineFactory may depend on EnigmaMachine's constructor”.</td><td>compile / <code>dotnet test</code></td></tr>
+    <tr><td>No model branching in engines</td><td>Analyzer-style ArchUnitNET rule: engine assemblies may not reference the <code>EnigmaModel</code> enum. Code review checklist.</td><td><code>dotnet test</code></td></tr>
+    <tr><td>Every strategy honours its contract</td><td>Generic test bases (<code>StepperContractTests&lt;T&gt;</code>, <code>ReflectorContractTests&lt;T&gt;</code>) + historical test vectors per model.</td><td><code>dotnet test</code></td></tr>
+    <tr><td>Contracts never change once shipped</td><td>Snapshot tests of each version's OpenAPI document (<code>v1.json</code>, <code>v2.json</code>) committed next to the tests. Changing V1 fails the build; add V3 instead.</td><td><code>dotnet test</code></td></tr>
+    <tr><td>Old documents stay readable</td><td>Integration test seeds a V1 document into Testcontainers Mongo and reads it back through the V2 repository.</td><td><code>dotnet test</code> (Docker)</td></tr>
+    <tr><td>Front-end layering</td><td>Nx project tags + <code>@nx/enforce-module-boundaries</code> dependency constraints; <code>api-contracts</code> is generated (<code>openapi-typescript</code>) and checked for drift in CI.</td><td><code>nx lint</code></td></tr>
+    <tr><td>Behaviour</td><td>xUnit (Core + server), Vitest (client), Reqnroll + Playwright (API and UI E2E).</td><td>CI</td></tr>
+  </tbody>
+</table>
+
+<!-- ======================================================= LAYOUT -->
+<h2 id="layout">9. Target repository layout</h2>
+<p>Green = new. Struck through = replaced by the item beside it. Names are proposals; the point is the boundaries.</p>
+<div class="card"><div class="tree">
+<b>Conundrum.Core/</b> <s>(nested repo → submodule)</s><br>
+├─ <b>Conundrum.Domain/</b> <s>Conundrum.Model</s> — settings, catalog definitions, value objects, ports<br>
+├─ <b>Conundrum.Enigma/</b> <s>Conundrum.Enyigma</s><br>
+│  ├─ Machine/ EnigmaMachine, RotorBank, SignalTrace<br>
+│  ├─ <em>Strategies/</em> EntryWheels, Steppers, Reflectors, Plugboards<br>
+│  ├─ <em>Factories/</em> EnigmaMachineFactory<br>
+│  └─ <em>Catalog/</em> ModelDefinitions, Wirings<br>
+├─ <b>Conundrum.Caesar/</b><br>
+├─ <b>Conundrum.Crypto/</b> ICipherMachine&lt;,&gt;, IMachineFactory&lt;,&gt;<br>
+├─ <em>Conundrum.Application/</em> UseCases, Validators, IMachineFactoryResolver<br>
+└─ Tests/ …Unit, <em>Conundrum.Engine.Contracts.Tests</em> (generic suites + vectors)<br>
+<br>
+<b>Conundrum.Api/</b> <s>conundrum-ui-angular.Server</s><br>
+├─ Contracts/ <b>V1/</b> (frozen) · <em>V2/</em> · Mapping/<br>
+├─ Endpoints/ V1/ · <em>V2/</em><br>
+├─ Authentication/ · Users/ · Program.cs (composition root)<br>
+<em>Conundrum.Infrastructure.Mongo/</em><br>
+├─ Documents/ V1/ · V2/ · Upgraders/ · Mapping/<br>
+├─ MongoRepository&lt;TEntity,TDoc,TId&gt;, MongoOptions, ClassMaps<br>
+<b>Tests/</b> Server.Tests.Unit · Server.Tests.Integration · <em>Conundrum.Architecture.Tests</em> · E2E/<br>
+<br>
+<b>conundrum-ui-angular.client/</b><br>
+├─ apps/ encrypt-decrypt · settings-config · (host at root)<br>
+├─ libs/<br>
+│  ├─ shared-domain/ <span style="color:var(--faint)">type:data-access</span> — state/, repositories/, gateway/, mappers/<br>
+│  ├─ <em>enigma-ui/</em> <span style="color:var(--faint)">type:ui</span><br>
+│  ├─ <em>api-contracts/</em> <span style="color:var(--faint)">type:util</span> — v1/, v2/ (generated)<br>
+│  └─ <em>shared-ui/</em> <span style="color:var(--faint)">type:util</span> — tokens, theme<br>
+└─ eslint.config.mjs — depConstraints by tag
+</div></div>
+
+<p style="margin-top:40px;color:var(--muted);font-size:12.5px">Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">state management (channels)</a> · <a href="../ui/enigma-ui-mockup.html">interactive mockup</a>.</p>
+</div>
+
+<script>
+// Draws arrows between boxes. Each .diagram has <script class="edge-list"> JSON: [{from,to,type?,label?}].
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function anchor(a, b) {
+    // choose sides: vertical if boxes don't overlap vertically, else horizontal
+    const gapV = Math.max(b.top - a.bottom, a.top - b.bottom);
+    const gapH = Math.max(b.left - a.right, a.left - b.right);
+    if (gapV >= gapH) {
+      const down = b.top >= a.bottom;
+      return { p1: { x: (a.left + a.right) / 2, y: down ? a.bottom : a.top }, p2: { x: (b.left + b.right) / 2, y: down ? b.top : b.bottom }, dir: 'v', k1: down ? 'b' : 't', k2: down ? 't' : 'b' };
+    }
+    const right = b.left >= a.right;
+    return { p1: { x: right ? a.right : a.left, y: (a.top + a.bottom) / 2 }, p2: { x: right ? b.left : b.right, y: (b.top + b.bottom) / 2 }, dir: 'h', k1: right ? 'r' : 'l', k2: right ? 'l' : 'r' };
+  }
+  function draw(diagram) {
+    const svg = diagram.querySelector('svg.edges'); if (!svg) return;
+    const edges = JSON.parse(diagram.querySelector('.edge-list').textContent);
+    const host = diagram.getBoundingClientRect();
+    svg.setAttribute('viewBox', `0 0 ${host.width} ${host.height}`);
+    const rect = (id) => { const r = diagram.querySelector('#' + id).getBoundingClientRect(); return { left: r.left - host.left, right: r.right - host.left, top: r.top - host.top, bottom: r.bottom - host.top }; };
+    const planned = edges.map((e) => ({ e, a: rect(e.from), b: rect(e.to) })).map((x) => ({ ...x, ...anchor(x.a, x.b) }));
+    // spread arrows that share an anchor side so they don't stack
+    const groups = {};
+    planned.forEach((p) => { (groups[p.e.from + p.k1] ??= []).push([p, 'p1']); (groups[p.e.to + p.k2] ??= []).push([p, 'p2']); });
+    Object.values(groups).forEach((g) => g.forEach(([p, key], i) => {
+      const off = (i - (g.length - 1) / 2) * 16;
+      if (p.dir === 'v') p[key].x += off; else p[key].y += off;
+    }));
+    let defs = `<defs>${['', 'flow', 'map', 'load'].map((t) => `<marker id="m-${diagram.id}-${t || 'dep'}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${t === 'flow' ? 'var(--amber)' : t === 'map' ? 'var(--cyan)' : t === 'load' ? 'var(--note)' : 'var(--faint)'}"/></marker>`).join('')}</defs>`;
+    let paths = '', labels = '';
+    planned.forEach(({ e, p1, p2, dir }) => {
+      const d = dir === 'v'
+        ? `M${p1.x},${p1.y} C${p1.x},${(p1.y + p2.y) / 2} ${p2.x},${(p1.y + p2.y) / 2} ${p2.x},${p2.y}`
+        : `M${p1.x},${p1.y} C${(p1.x + p2.x) / 2},${p1.y} ${(p1.x + p2.x) / 2},${p2.y} ${p2.x},${p2.y}`;
+      paths += `<path class="${e.type || ''}" d="${d}" marker-end="url(#m-${diagram.id}-${e.type || 'dep'})"/>`;
+      if (e.label) {
+        const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2 - (dir === "h" ? 13 : 0), w = e.label.length * 6.1 + 10;
+        labels += `<rect class="lbl" x="${mx - w / 2}" y="${my - 8}" width="${w}" height="16"/><text x="${mx}" y="${my + .5}">${e.label}</text>`;
+      }
+    });
+    svg.innerHTML = defs + paths + labels;
+  }
+  function arrows() {
+    document.querySelectorAll('.arr').forEach((a) => {
+      const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const dir = a.dataset.dir || 'r', label = (a.dataset.label || '').split('\n').map(esc);
+      const headR = '<path class="head" d="M92,2 L100,6 L92,10 z"/>', headL = '<path class="head" d="M8,2 L0,6 L8,10 z"/>';
+      const line = `<path d="M${dir === 'l' || dir === 'lr' ? 7 : 0},6 H${dir === 'r' || dir === 'lr' ? 93 : 100}"/>`;
+      a.innerHTML = `<span>${label.join('<br>')}</span><svg viewBox="0 0 100 12" preserveAspectRatio="none">${line}${dir !== 'l' ? headR : ''}${dir !== 'r' ? headL : ''}</svg>`;
+    });
+  }
+  arrows();
+  const all = () => document.querySelectorAll('.diagram').forEach(draw);
+  window.addEventListener('load', all); window.addEventListener('resize', all);
+  if (document.readyState === 'complete') all();
+})();
+</script>
+</body>
+</html>
