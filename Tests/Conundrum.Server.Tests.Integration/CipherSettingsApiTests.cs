@@ -20,7 +20,7 @@ namespace Conundrum.Server.Tests.Integration
     /// </summary>
     public sealed class ConundrumApiFixture : IAsyncLifetime
     {
-        private readonly MongoDbContainer _mongo = new MongoDbBuilder().WithImage("mongo:7").Build();
+        private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:7").Build();
 
         public const string DatabaseName = "conundrum-tests";
 

@@ -76,6 +76,12 @@ npx nx test shared-domain         # one project
   container, so Docker must be running); client = Vitest everywhere.
 - Manual API checks: Swagger or the
   [`.http`](conundrum-ui-angular.Server/conundrum-ui-angular.Server.http) file.
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on PRs to
+  `main`: **Lint** (`dotnet format --verify-no-changes` + build with
+  `-warnaserror` for the server and its tests), then the server unit and
+  integration tests, rolled up into one **CI passed** check. It checks out
+  `Conundrum.Core` at `main` (override with the repo variable `CORE_REF`), so
+  merge Core changes the server needs first.
 
 ## Build
 
