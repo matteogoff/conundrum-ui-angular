@@ -13,6 +13,7 @@ Conundrum is a cipher-machine simulator in three layers:
 | **Core** (engine + models) | [`Conundrum.Core/`](Conundrum.Core/) | .NET 8 libraries | [Conundrum.Core/CLAUDE.md](Conundrum.Core/CLAUDE.md) |
 | **Server** (Web API + host) | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 | [conundrum-ui-angular.Server/CLAUDE.md](conundrum-ui-angular.Server/CLAUDE.md) |
 | **Client** (UI) | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 22 + Nx 23 + Vite (`@angular/build`) + Native Federation + Elf | [conundrum-ui-angular.client/CLAUDE.md](conundrum-ui-angular.client/CLAUDE.md) |
+| **Infra** (Azure environments) | [`infra/`](infra/) | Terraform (azurerm 4, azuread 3) + PowerShell scripts | [infra/README.md](infra/README.md) |
 
 Dependency direction: **Client → Server → Core**. The client never imports
 server/core code (it shares only JSON shapes); the server references Core; Core
@@ -86,9 +87,18 @@ cd conundrum-ui-angular.client && npx nx run-many -t build
 docker build -t conundrum -f conundrum-ui-angular.Server/Dockerfile .
 ```
 
+## Deploy (Azure)
+
+Environments (`prod`, plus optional `uat`/`beta`) are Terraform in [`infra/`](infra/):
+three stacks per environment applied in order (foundation → identity → app) via
+`infra/scripts/tf.ps1`, then `infra/scripts/deploy-app.ps1` builds the image with
+that environment's Entra client ids and deploys it. One App Service serves both
+the SPA and the API. See [infra/README.md](infra/README.md).
+
 ## Solutions
 
-- `conundrum-ui-angular.sln` — server + client (the runnable app).
+- `conundrum-ui-angular.sln` — server + client (the runnable app), plus `docs/` and
+  `infra/` as NoTargets projects (files only, no build output).
 - `Conundrum.Core/Conundrum.Core.sln` — the engine libraries + their tests.
 
 ## Conventions

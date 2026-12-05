@@ -8,8 +8,10 @@ import { MsalGuardConfiguration, MsalInterceptorConfiguration } from '@azure/msa
 import { REDIRECT_PATH } from './redirect-path';
 
 /**
- * Entra ID sign-in settings. None of these are secret, and they are the same in
- * every environment: the SPA registration lists a `/redirect` URI per origin.
+ * Entra ID sign-in settings. None of these are secret. Each deployed environment
+ * has its own registrations (infra/stacks/2-identity): the Docker build swaps the
+ * placeholders for them (SPA_CLIENT_ID / API_CLIENT_ID build args). The SPA
+ * registration lists a `/redirect` URI per origin.
  */
 export const authSettings = {
   /** The Conundrum SPA app registration's Application (client) ID. */

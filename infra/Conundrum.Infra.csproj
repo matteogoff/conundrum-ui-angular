@@ -1,0 +1,21 @@
+<!--
+  Infrastructure project. Uses the NoTargets SDK so the infra folder (Terraform stacks,
+  environment settings and scripts) shows up in the solution as a real on-disk project
+  while producing no build output. Every file under infra/ is included automatically,
+  except Terraform's working directories.
+-->
+<Project Sdk="Microsoft.Build.NoTargets/3.7.56">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="**\*" Exclude="bin\**;obj\**;*.csproj;**\.terraform\**;**\*.tfplan" />
+  </ItemGroup>
+
+</Project>
