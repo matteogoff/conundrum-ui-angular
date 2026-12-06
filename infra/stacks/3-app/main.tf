@@ -115,6 +115,15 @@ resource "azurerm_linux_web_app" "main" {
   }
 }
 
+# 2-identity registered the SPA redirect URI from the name 1-foundation reserved. If Azure gave the
+# site a different default hostname, sign-in fails with a redirect URI mismatch.
+check "spa_redirect_matches_site" {
+  assert {
+    condition     = "https://${azurerm_linux_web_app.main.default_hostname}" == local.foundation.web_app_origin
+    error_message = "The site's hostname (${azurerm_linux_web_app.main.default_hostname}) isn't the origin 2-identity registered (${local.foundation.web_app_origin}). Add the real origin to extra_spa_origins and re-apply 2-identity."
+  }
+}
+
 resource "azurerm_role_assignment" "site_acr_pull" {
   scope                = azurerm_container_registry.main.id
   role_definition_name = "AcrPull"

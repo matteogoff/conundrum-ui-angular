@@ -59,7 +59,7 @@ variable "key_vault_secret_officer_ids" {
 }
 
 variable "delete_locks_enabled" {
-  description = "Put CanNotDelete locks on the Cosmos DB account and the Key Vault. Set false and apply before a deliberate teardown."
+  description = "Put a CanNotDelete lock on the Cosmos DB account. Set false and apply before a deliberate teardown."
   type        = bool
   default     = false
 }

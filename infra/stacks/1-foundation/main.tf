@@ -150,6 +150,9 @@ resource "azurerm_service_plan" "main" {
 }
 
 # --- Delete protection -------------------------------------------------------------------
+# Only the data is locked. The Key Vault isn't: a lock also blocks deleting role assignments
+# scoped to the vault (ScopeLocked), which would break destroying 3-app. Soft delete + purge
+# protection cover the vault instead.
 
 resource "azurerm_management_lock" "cosmos" {
   count = var.delete_locks_enabled ? 1 : 0
@@ -158,13 +161,4 @@ resource "azurerm_management_lock" "cosmos" {
   scope      = azurerm_cosmosdb_account.main.id
   lock_level = "CanNotDelete"
   notes      = "Holds every user's cipher settings."
-}
-
-resource "azurerm_management_lock" "key_vault" {
-  count = var.delete_locks_enabled ? 1 : 0
-
-  name       = "do-not-delete"
-  scope      = azurerm_key_vault.main.id
-  lock_level = "CanNotDelete"
-  notes      = "Holds the environment's secrets."
 }

@@ -32,3 +32,6 @@ README.md
 **/.nx
 **/.angular
 **/.certs
+# Terraform and deploy scripts (stacks hold provider binaries under .terraform/)
+infra
+**/.terraform

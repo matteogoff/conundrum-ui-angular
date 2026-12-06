@@ -74,9 +74,10 @@ Environment names are 2–6 lowercase characters (they're part of the Key Vault 
 
 ### Tear down a non-prod environment
 
-Destroy in reverse: `app`, then `identity`, then `foundation` (`-Command destroy`). Prod has delete
-locks and purge protection. Set `delete_locks_enabled = false` and apply before destroying prod
-foundation. With purge protection on, a destroyed vault stays soft-deleted for 90 days. A
+Destroy in reverse: `app`, then `identity`, then `foundation` (`-Command destroy`). Prod has a
+delete lock on Cosmos DB and purge protection on the Key Vault. Set `delete_locks_enabled = false`
+and apply before destroying prod foundation. The vault itself isn't locked: a lock would also block
+deleting the role assignments on it, which `app` needs to do when it's destroyed. With purge protection on, a destroyed vault stays soft-deleted for 90 days. A
 re-created environment gets a new random name suffix, so that doesn't block it.
 
 ## Configuration the site receives
