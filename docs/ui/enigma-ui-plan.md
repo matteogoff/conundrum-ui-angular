@@ -2,6 +2,7 @@
 
 Status: draft, 2026-12-03. Mockup: [`enigma-ui-mockup.html`](enigma-ui-mockup.html). Open it in a
 browser. Tick **Component map** in the header to see which planned component each region becomes.
+User guide for the planned UI (mock): [user-guide.md](user-guide.md).
 
 ## Decisions so far
 
