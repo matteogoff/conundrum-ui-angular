@@ -1,0 +1,223 @@
+// Builds the Conundrum documentation website into docs/site/dist.
+//
+//   cd docs/site && npm ci && npm run build
+//
+// Markdown notes under docs/ are rendered with the shared template; the standalone HTML pages
+// (architecture overview, UI mockup) are copied with a small "back to docs" bar added. The output
+// keeps the docs/ folder layout, so relative links between pages work unchanged, except that
+// links to .md files are rewritten to .html. Links that leave docs/ point at the file on GitHub.
+//
+// Optional environment variable:
+//   HOME_URL  link to the site that lists all projects; adds "All projects" to the footer.
+
+import { Marked } from 'marked';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const docsRoot = path.resolve(here, '..');
+const outRoot = path.join(here, 'dist');
+const repoBlob = 'https://github.com/matteogoff/conundrum-ui-angular/blob/main/';
+const homeUrl = process.env.HOME_URL?.trim() || '';
+
+/** Every page on the site, in navigation order. `src` is relative to docs/. */
+const pages = [
+  {
+    src: 'ui/user-guide.md', nav: 'User guide', title: 'User guide', group: 'Use it', draft: true,
+    blurb: 'Sign in, set up a cipher setting, then encrypt and decrypt a message, worked through with a real 1941 Army key. Describes the planned UI.',
+  },
+  {
+    src: 'architecture/architecture.html', nav: 'Architecture', title: 'Code architecture', group: 'How it is built', copy: true,
+    blurb: 'The overall system, the ASP.NET Core back end, the Angular front end, and the rules that keep the layers apart.',
+  },
+  {
+    src: 'ui/enigma-models-reference.md', nav: 'Models', title: 'Enigma models reference', group: 'How it is built',
+    blurb: 'Wirings, stepping rules and test vectors for every Enigma model the simulator will support, each checked against several sources.',
+  },
+  {
+    src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Enigma UI plan', group: 'The planned UI', draft: true,
+    blurb: 'Decisions and phases for the new interactive configurator and the machine you type on.',
+  },
+  {
+    src: 'ui/enigma-ui-state.md', nav: 'State', title: 'UI state design', group: 'The planned UI', draft: true,
+    blurb: 'How channels, browser-tab isolation and persistence on the device work, using Elf.',
+  },
+  {
+    src: 'ui/enigma-ui-mockup.html', nav: 'Mockup', title: 'Enigma UI mockup', group: 'The planned UI', copy: true,
+    blurb: 'An interactive mockup of the planned UI that runs in the browser. Tick Component map to see which component each region becomes.',
+  },
+];
+
+const outPath = (src) => src.replace(/\.md$/, '.html');
+const pageBySrc = new Map(pages.map((p) => [p.src, p]));
+const posix = path.posix;
+
+const escapeHtml = (s) => String(s)
+  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+const decodeEntities = (s) => s
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+
+/** GitHub-style heading slug, so anchors written for GitHub (#1-initial-sign-up-and-setup) keep working. */
+const slugify = (text) => text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+
+const warnings = [];
+
+/**
+ * Rewrites a link found in the page `fromSrc` (relative to docs/) for the built site.
+ * Returns the href unchanged for external links and in-page anchors.
+ */
+function rewriteHref(href, fromSrc) {
+  if (!href || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return href;
+  const [target, hash = ''] = href.split(/(?=#)/);
+  const resolved = posix.normalize(posix.join(posix.dirname(fromSrc), target));
+
+  if (resolved.startsWith('../')) {
+    // Leaves docs/: link to the file in the repository on GitHub.
+    return repoBlob + posix.normalize(posix.join('docs', resolved)) + hash;
+  }
+  const page = pageBySrc.get(resolved);
+  if (page) {
+    return posix.relative(posix.dirname(outPath(fromSrc)), outPath(page.src)) + hash;
+  }
+  warnings.push(`${fromSrc}: link to "${href}" is not a page on the site; it points at GitHub instead`);
+  return repoBlob + posix.join('docs', resolved) + hash;
+}
+
+function renderMarkdown(markdown, src) {
+  const headings = [];
+  const used = new Map();
+  const marked = new Marked({
+    gfm: true,
+    walkTokens(token) {
+      if (token.type === 'link' || token.type === 'image') token.href = rewriteHref(token.href, src);
+    },
+    renderer: {
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens);
+        const text = decodeEntities(inner.replace(/<[^>]+>/g, ''));
+        let id = slugify(text);
+        const seen = used.get(id) ?? 0;
+        used.set(id, seen + 1);
+        if (seen > 0) id = `${id}-${seen}`;
+        if (depth === 2) headings.push({ id, text });
+        return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+      },
+    },
+  });
+  const html = marked.parse(markdown)
+    .replaceAll('<table>', '<div class="table-scroll"><table>')
+    .replaceAll('</table>', '</table></div>');
+  return { html, headings };
+}
+
+function navFor(currentOut, root) {
+  return pages.map((p) => {
+    const href = root + outPath(p.src);
+    const current = outPath(p.src) === currentOut ? ' aria-current="page"' : '';
+    return `<a href="${href}"${current}>${escapeHtml(p.nav)}</a>`;
+  }).join('');
+}
+
+function fill(template, values) {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? '');
+}
+
+const homeLink = homeUrl ? `· <a href="${escapeHtml(homeUrl)}">All projects</a>` : '';
+
+async function write(rel, contents) {
+  const file = path.join(outRoot, rel);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, contents);
+}
+
+/** The bar added to the top of the standalone HTML pages. Inline styles, so it can't clash with theirs. */
+function backBar(root) {
+  return `
+<div style="background:#0b0e13;border-bottom:1px solid #2a313c;font:13px/1.4 Inter,'Segoe UI',system-ui,sans-serif;padding:8px 16px;display:flex;gap:16px;align-items:center">
+  <a href="${root}index.html" style="color:#7c9cff;text-decoration:none">&larr; Conundrum docs</a>
+  ${homeUrl ? `<a href="${escapeHtml(homeUrl)}" style="color:#8a94a6;text-decoration:none">All projects</a>` : ''}
+</div>`;
+}
+
+async function build() {
+  await rm(outRoot, { recursive: true, force: true });
+  const template = await readFile(path.join(here, 'template.html'), 'utf8');
+
+  for (const page of pages) {
+    const out = outPath(page.src);
+    const root = '../'.repeat(out.split('/').length - 1);
+    const source = await readFile(path.join(docsRoot, page.src), 'utf8');
+
+    if (page.copy) {
+      const html = source
+        .replace(/(\s(?:href|src)=")([^"]+)(")/g, (_, a, href, b) => a + rewriteHref(href, page.src) + b)
+        .replace(/<body([^>]*)>/i, (m) => m + backBar(root));
+      await write(out, html);
+      continue;
+    }
+
+    const { html, headings } = renderMarkdown(source, page.src);
+    const toc = headings.length >= 3
+      ? `<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>${headings
+        .map((h) => `<li><a href="#${h.id}">${escapeHtml(h.text)}</a></li>`).join('')}</ol></nav>`
+      : '';
+    await write(out, fill(template, {
+      title: `${escapeHtml(page.title)} · Conundrum docs`,
+      description: escapeHtml(page.blurb),
+      root,
+      nav: navFor(out, root),
+      layout: toc ? 'with-toc' : '',
+      toc,
+      content: html,
+      homeLink,
+    }));
+  }
+
+  // Home page.
+  const groups = [...new Set(pages.map((p) => p.group))];
+  const sections = groups.map((group) => `
+  <h2>${escapeHtml(group)}</h2>
+  <div class="cards">${pages.filter((p) => p.group === group).map((p) => `
+    <a class="card" href="${outPath(p.src)}">
+      <span class="kind${p.draft ? ' draft' : ''}">${p.draft ? 'draft' : p.copy ? 'page' : 'reference'}</span>
+      <h3>${escapeHtml(p.title)}</h3>
+      <p>${escapeHtml(p.blurb)}</p>
+    </a>`).join('')}
+  </div>`).join('\n');
+
+  await write('index.html', fill(template, {
+    title: 'Conundrum docs',
+    description: 'Documentation for Conundrum, a cipher-machine simulator: user guide, architecture and Enigma reference.',
+    root: '',
+    nav: navFor('index.html', ''),
+    layout: 'home',
+    content: `
+  <section class="hero">
+    <h1>Conundrum</h1>
+    <p class="lead">A cipher-machine simulator. Configure an Enigma the way a wartime operator did, type on it,
+    and watch the rotors step. The cipher engine is .NET, the API is ASP.NET Core, and the UI is Angular.</p>
+  </section>${sections}`,
+    homeLink,
+  }));
+
+  await write('404.html', fill(template, {
+    title: 'Page not found · Conundrum docs',
+    description: 'Page not found.',
+    root: '/',
+    nav: navFor('', '/'),
+    content: '<h1>Page not found</h1><p>That page isn\'t on this site. <a href="/index.html">Back to the Conundrum docs</a>.</p>',
+    homeLink,
+  }));
+
+  await copyFile(path.join(here, 'site.css'), path.join(outRoot, 'site.css'));
+  await copyFile(path.join(here, 'staticwebapp.config.json'), path.join(outRoot, 'staticwebapp.config.json'));
+
+  for (const w of warnings) console.warn(`warning: ${w}`);
+  console.log(`Built ${pages.length + 2} pages into ${path.relative(process.cwd(), outRoot) || '.'}`);
+}
+
+await build();

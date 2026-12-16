@@ -14,7 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="**\*" Exclude="bin\**;obj\**;*.csproj" />
+    <None Include="**\*" Exclude="bin\**;obj\**;*.csproj;site\node_modules\**;site\dist\**" />
   </ItemGroup>
 
 </Project>
