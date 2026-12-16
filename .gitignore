@@ -369,3 +369,6 @@ FodyWeavers.xsd
 crash.log
 override.tf
 *_override.tf
+
+# Docs website build output (docs/site)
+docs/site/dist/

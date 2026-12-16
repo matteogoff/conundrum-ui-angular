@@ -1,0 +1,15 @@
+{
+  "name": "conundrum-docs-site",
+  "private": true,
+  "description": "Builds the Conundrum documentation website from docs/ into docs/site/dist.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "marked": "18.3.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

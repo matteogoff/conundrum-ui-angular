@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="stylesheet" href="{{root}}site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="{{root}}index.html"><span class="brand-mark" aria-hidden="true">C</span>Conundrum <span class="brand-sub">docs</span></a>
+    <nav class="pages" aria-label="Documentation pages">{{nav}}</nav>
+  </div>
+</header>
+<main class="wrap {{layout}}">
+  {{toc}}
+  <article class="doc">
+{{content}}
+  </article>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    Conundrum is a cipher-machine simulator. Source:
+    <a href="https://github.com/matteogoff/conundrum-ui-angular">conundrum-ui-angular</a> and
+    <a href="https://github.com/matteogoff/Conundrum.Core">Conundrum.Core</a>.
+    {{homeLink}}
+  </div>
+</footer>
+</body>
+</html>

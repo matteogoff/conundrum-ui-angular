@@ -1,0 +1,61 @@
+# Builds the documentation website (docs/site) and deploys it to its Azure Static Web App.
+#
+# Runs on every push to main that touches docs/, and on demand. Pull requests build the site
+# (so a broken page fails the check) but don't deploy it.
+#
+# Needs one repository secret, AZURE_STATIC_WEB_APPS_API_TOKEN_DOCS: the docs Static Web App's
+# deployment token (az staticwebapp secrets list --name <app> --query properties.apiKey -o tsv).
+# Optional repository variable HOME_URL: the site that lists all projects, linked from every page.
+name: Docs site
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/docs.yml']
+  pull_request:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/docs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/site
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/site/package-lock.json
+
+      - name: Build
+        env:
+          HOME_URL: ${{ vars.HOME_URL }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Deploy
+        if: github.event_name != 'pull_request'
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_DOCS }}
+          action: upload
+          app_location: docs/site/dist
+          output_location: ''
+          skip_app_build: true
+          skip_api_build: true
