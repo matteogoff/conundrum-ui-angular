@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conundrum: architecture overview</title>
+<meta name="description" content="How Conundrum is put together: its three parts, how a request moves through them, and the design patterns it uses, explained in plain terms.">
+<link rel="stylesheet" href="arch.css">
+</head>
+<body class="arch">
+<div class="wrap">
+
+<nav class="series" aria-label="Architecture pages">
+  <span aria-current="page">Overview</span><a href="api.html">API design</a><a href="ux.html">UX design</a>
+</nav>
+
+<h1>Architecture overview</h1>
+<p class="lead">How Conundrum is put together, which design patterns it uses, and why. This page stays high level. The
+<a href="api.html">API</a> and <a href="ux.html">UX</a> pages go into each side in detail, with component diagrams.</p>
+<p class="muted" style="font-size:13px">Updated 2026-12-16. Items marked <span class="badge today">today</span> exist in the code now;
+<span class="badge planned">planned</span> items are part of the redesign in the <a href="../ui/enigma-ui-plan.md">UI plan</a>;
+<span class="badge partly">partly</span> means a simple version exists and the plan extends it.</p>
+<nav class="toc" aria-label="On this page">
+  <a href="#what">What it does</a><a href="#parts">The parts</a><a href="#journey">One request</a><a href="#principles">Principles</a>
+  <a href="#patterns">Patterns</a><a href="#solid">SOLID</a><a href="#status">Today and planned</a><a href="#next">Read next</a>
+</nav>
+
+<!-- ======================================================= WHAT -->
+<h2 id="what">What the application does</h2>
+<p>People sign in, save <b>settings</b>, and use a saved setting to turn a message into something else and back again.
+In Conundrum the settings describe historical cipher machines such as the Enigma. But the architecture doesn't depend on
+that. The same shape would suit any app where people store a configuration and then run it, such as a pricing calculator
+or a recipe scaler.</p>
+<div class="plain"><b>Reading these pages</b>
+  <p>The examples use the cipher only where it helps. You don't need to know how an Enigma works. When the pages need a
+  picture, they use a restaurant: a dining room, waiters, a kitchen and a pantry. For the cipher details themselves, see the
+  <a href="../ui/enigma-models-reference.md">models reference</a>.</p>
+</div>
+
+<!-- ======================================================= PARTS -->
+<h2 id="parts">The parts</h2>
+<p>Conundrum has three parts of its own and leans on three cloud services. Calls go one way only:
+<b>UI → API → engine</b>. The UI never touches the engine or the database, and the engine knows nothing about the web.</p>
+
+<div class="diagram" id="d-parts">
+  <svg class="edges"></svg><span class="cap">fig 1 · the parts</span>
+  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
+    <div class="node hi" id="p-ui"><span class="tag">in the browser</span><b>UI</b><small>The screens people use: a shell plus separately built features for configuring settings and for encrypting messages.</small></div>
+    <div class="arr" data-type="flow" data-label="HTTPS&#10;+ token"></div>
+    <div class="node amber" id="p-api"><span class="tag">on the server</span><b>API</b><small>Checks who is calling, applies the rules, stores settings and runs the engine. Answers in JSON.</small></div>
+    <div class="arr" data-label="calls"></div>
+    <div class="node amber" id="p-engine"><span class="tag">a library</span><b>Engine</b><small>The cipher machines themselves. Pure code: no web, no database, easy to test.</small></div>
+  </div>
+  <div class="vgap"></div>
+  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
+    <div class="node ext" id="p-signin"><span class="tag">cloud</span><b>Sign-in service</b><small>Microsoft Entra ID issues the token that proves who you are.</small></div>
+    <div></div>
+    <div class="node ext" id="p-db"><span class="tag">cloud</span><b>Document database</b><small>Each person's saved settings, kept apart by owner.</small></div>
+    <div></div>
+    <div class="node ext" id="p-secrets"><span class="tag">cloud</span><b>Secret store</b><small>Connection strings and keys, never written into the code.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"p-ui","to":"p-signin","type":"flow","label":"sign in"},
+    {"from":"p-api","to":"p-db","type":"flow","label":"read / write"},
+    {"from":"p-api","to":"p-secrets","label":"at start-up"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>calls at run time</span></div>
+
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:14%">Part</th><th>Its one job</th><th style="width:26%">Built with</th><th style="width:24%">Restaurant picture</th></tr></thead>
+  <tbody>
+    <tr><td><b>UI</b></td><td>Show information and collect what people want to do. Holds no business rules.</td><td>Angular, Nx, Native Federation, Elf</td><td>The dining room and menu</td></tr>
+    <tr><td><b>API</b></td><td>Decide whether a request is allowed, run it, and save the result.</td><td>ASP.NET Core 8</td><td>The waiter, who takes orders and checks them</td></tr>
+    <tr><td><b>Engine</b></td><td>Do the actual transformation. Knows nothing about people, the web or storage.</td><td>.NET 8 class libraries</td><td>The kitchen</td></tr>
+    <tr><td><b>Database</b></td><td>Keep each person's settings.</td><td>MongoDB locally, Azure Cosmos DB in the cloud</td><td>The pantry</td></tr>
+  </tbody>
+</table></div>
+<p>In Azure, one App Service hosts both the UI files and the API, so the browser talks to a single address. Each part
+still builds, tests and versions separately.</p>
+
+<!-- ======================================================= JOURNEY -->
+<h2 id="journey">One request, start to finish</h2>
+<p>What happens when someone picks a saved setting, types a message and presses <b>Encrypt</b>:</p>
+<div class="diagram">
+  <span class="cap">fig 2 · a request</span>
+  <div class="seq">
+    <div class="node fe"><b>Screen</b><small>The encrypt feature collects the message and the chosen setting.</small></div>
+    <div class="node fe"><b>Shared data layer</b><small>One service makes every API call, adding the person's sign-in token.</small></div>
+    <div class="node be"><b>Gatekeeping</b><small>The API checks the token. On someone's first visit it sets up their starter settings.</small></div>
+    <div class="node be"><b>Controller</b><small>Translates the HTTP request into a plain call. No rules live here.</small></div>
+    <div class="node db"><b>Repository</b><small>Loads the setting, but only if this person owns it.</small></div>
+    <div class="node be"><b>Engine</b><small>Builds a machine from the setting and runs the message through it.</small></div>
+    <div class="node fe"><b>Screen again</b><small>The result comes back as JSON and appears on screen.</small></div>
+  </div>
+</div>
+<p>Each step only knows about the one next to it. That's what lets the database be swapped for an in-memory fake in tests,
+or the engine be used without a web server at all.</p>
+
+<!-- ======================================================= PRINCIPLES -->
+<h2 id="principles">Principles</h2>
+<div class="cols">
+  <div class="card"><h4>Dependencies point one way</h4><p class="why">UI → API → engine. Inner parts never reach outward, so the engine can be reused anywhere and the UI can change without touching the rules.</p></div>
+  <div class="card"><h4>Add, don't edit</h4><p class="why">A new feature should arrive as new classes that plug in, not as another branch in an existing <code>if</code> or <code>switch</code>. Today's code doesn't always manage this; the plan fixes the main gaps.</p></div>
+  <div class="card"><h4>Rules live in one place</h4><p class="why">The cipher logic exists only in the engine. The API calls it and the UI asks the API. Nothing is reimplemented for convenience.</p></div>
+  <div class="card"><h4>Private by default</h4><p class="why">Every API call needs sign-in, and every query is scoped to the caller. Someone else's setting behaves as if it doesn't exist.</p></div>
+  <div class="card"><h4>Fail early and loudly</h4><p class="why">Missing configuration stops the server at start-up rather than causing an error on every request later.</p></div>
+  <div class="card"><h4>Tested at every layer</h4><p class="why">Unit tests for each piece, integration tests against a real throwaway database, and end-to-end tests that drive the real UI in a browser.</p></div>
+</div>
+
+<!-- ======================================================= PATTERNS -->
+<h2 id="patterns">Design patterns</h2>
+<p>A design pattern is a well-known shape for solving a common problem. Naming the shape helps the next person recognise
+it straight away. These are the ones Conundrum uses, from the most visible to the most internal.</p>
+
+<div class="cols">
+  <div class="card"><h4>Layered architecture <span class="badge today">today</span></h4>
+    <p class="why">Split the system into layers that each do one kind of work, and let each layer talk only to the one below.</p>
+    <p>Like a restaurant: diners never walk into the kitchen, and the chef never takes orders.</p>
+    <p class="eg"><b>In Conundrum:</b> UI, API, engine and database, as in fig 1. <a href="api.html#components">API layers</a></p></div>
+
+  <div class="card"><h4>Dependency injection <span class="badge today">today</span></h4>
+    <p class="why">A class says what it needs (“something that stores settings”) and is handed one, instead of building it itself.</p>
+    <p>A chef is handed an oven. Swap gas for electric and the chef cooks the same way.</p>
+    <p class="eg"><b>In Conundrum:</b> the API's start-up code wires every service in one place; Angular injects services into components. <a href="api.html#solid">API</a> · <a href="ux.html#solid">UX</a></p></div>
+
+  <div class="card"><h4>Factory <span class="badge partly">partly</span></h4>
+    <p class="why">One object knows how to build a complicated thing. Everyone else asks it by description.</p>
+    <p>You order “the special”. The kitchen assembles it from the recipe card; you never assemble it yourself.</p>
+    <p class="eg"><b>In Conundrum:</b> today a small factory builds the preset machines, and the UI builds a setting from a form. The plan routes every machine through a factory. <a href="api.html#factory">API factory</a> · <a href="ux.html#factory">UI factory</a></p></div>
+
+  <div class="card"><h4>Strategy <span class="badge planned">planned</span></h4>
+    <p class="why">Put each interchangeable behaviour behind the same small interface, and choose one at run time.</p>
+    <p>One “cook it” step, done by grill or oven depending on the order. The rest of the kitchen doesn't change.</p>
+    <p class="eg"><b>In Conundrum:</b> each way the historical machines differ becomes a swappable part the factory picks by name. <a href="api.html#factory">Details</a></p></div>
+
+  <div class="card"><h4>Repository <span class="badge today">today</span></h4>
+    <p class="why">Hide storage behind an interface that speaks the app's language: “list my settings”, not “run this query”.</p>
+    <p>The pantry clerk hands over your ingredients. You don't care whether they came from the fridge or the cellar.</p>
+    <p class="eg"><b>In Conundrum:</b> settings and users are stored through repositories, with a MongoDB version for real use and an in-memory one for tests. <a href="api.html#solid">Details</a></p></div>
+
+  <div class="card"><h4>Separate models and mappers <span class="badge today">today</span></h4>
+    <p class="why">Keep a different shape of the same data for the wire, the rules and storage, and translate at each boundary.</p>
+    <p>The diner's order ticket, the chef's recipe and the pantry's stock list each suit their reader. Someone translates at each hand-off.</p>
+    <p class="eg"><b>In Conundrum:</b> a mapper converts between the JSON a client sends and the engine's model, validating on the way in. <a href="api.html#models">Details</a></p></div>
+
+  <div class="card"><h4>Store and facade <span class="badge today">today</span></h4>
+    <p class="why">Keep the UI's shared data in one store and change it only through one service, so every screen sees the same facts.</p>
+    <p>The order board on the wall. Everyone reads it, but only the head waiter writes on it.</p>
+    <p class="eg"><b>In Conundrum:</b> an Elf store of saved settings behind a repository service. <a href="ux.html#state">State management</a></p></div>
+
+  <div class="card"><h4>Micro-frontends <span class="badge today">today</span></h4>
+    <p class="why">Build each big feature of the UI separately, and load it into a shared shell when someone opens it.</p>
+    <p>A food court: separate stalls that share the seating, the entrance and the till.</p>
+    <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation. <a href="ux.html#components">UX components</a></p></div>
+
+  <div class="card"><h4>Container and presentational components <span class="badge planned">planned</span></h4>
+    <p class="why">Split screens into “smart” parts that fetch and decide, and “dumb” parts that only display what they're given.</p>
+    <p>The waiter decides what to bring; the plate just shows the food.</p>
+    <p class="eg"><b>In Conundrum:</b> a library of display-only machine parts reused across features. <a href="ux.html#components-planned">Details</a></p></div>
+</div>
+
+<!-- ======================================================= SOLID -->
+<h2 id="solid">SOLID in plain terms</h2>
+<p>SOLID is five rules of thumb for code that stays easy to change. Here is each one in a sentence, with the restaurant
+picture and where to see it. The <a href="api.html#solid">API</a> and <a href="ux.html#solid">UX</a> pages show real code
+for each, including where today's code falls short.</p>
+<div class="cols">
+  <div class="card"><h4><span class="letter">S</span>Single responsibility</h4>
+    <p class="why">Each class has one job, so it has only one reason to change.</p>
+    <p>The grill cook grills. Pastry is someone else's station.</p>
+    <p class="eg"><b>Example:</b> a controller only translates HTTP; storing data is the repository's job.</p></div>
+  <div class="card"><h4><span class="letter">O</span>Open for extension, closed for modification</h4>
+    <p class="why">Add new behaviour by adding code, not by editing code that already works.</p>
+    <p>A new dish is a new recipe card, not a rebuilt kitchen.</p>
+    <p class="eg"><b>Example:</b> a new machine model should be a new catalog entry, not a new branch in a <code>switch</code>.</p></div>
+  <div class="card"><h4><span class="letter">L</span>Liskov substitution</h4>
+    <p class="why">Anything that claims to fit an interface must behave the way that interface promises.</p>
+    <p>A relief chef follows the same recipes, so diners can't tell.</p>
+    <p class="eg"><b>Example:</b> the in-memory repository used in tests behaves just like the MongoDB one.</p></div>
+  <div class="card"><h4><span class="letter">I</span>Interface segregation</h4>
+    <p class="why">Prefer several small interfaces over one large one, so nobody depends on things they don't use.</p>
+    <p>The waiter's pad has the menu, not the whole kitchen manual.</p>
+    <p class="eg"><b>Example:</b> code that needs the caller's identity gets a three-property <code>ICurrentUser</code>, not the whole web request.</p></div>
+  <div class="card"><h4><span class="letter">D</span>Dependency inversion</h4>
+    <p class="why">Important code defines the interfaces it needs; the details plug into them.</p>
+    <p>The restaurant specifies “an oven that reaches 250 °C”; any supplier who meets that will do.</p>
+    <p class="eg"><b>Example:</b> controllers depend on “a settings repository”, never on MongoDB directly.</p></div>
+</div>
+
+<!-- ======================================================= STATUS -->
+<h2 id="status">Today and planned</h2>
+<p>The redesign is under way. This is where each area stands.</p>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:18%">Area</th><th>Today</th><th>Planned</th></tr></thead>
+  <tbody>
+    <tr><td><b>Engine</b></td><td>One Enigma machine class built from a setting, plus a Caesar cipher.</td><td>Machines assembled by factories from swappable parts, covering every historical Enigma model.</td></tr>
+    <tr><td><b>API</b></td><td>Settings CRUD and an encrypt endpoint. Controllers call repositories and the engine directly.</td><td>Use-case handlers between controllers and the engine; a versioned API (<code>/api/v2</code>) with a parts catalog and key-by-key typing.</td></tr>
+    <tr><td><b>Storage</b></td><td>One document shape per setting, scoped by owner.</td><td>Versioned documents that upgrade older shapes as they're read, with conflict checks on save.</td></tr>
+    <tr><td><b>UI</b></td><td>A shell and two features: a settings form and a message box.</td><td>An interactive configurator and a machine you type on, with several independent channels per browser tab. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
+    <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ======================================================= NEXT -->
+<h2 id="next">Read next</h2>
+<div class="next">
+  <a class="card" href="api.html"><h4>API design →</h4><p>Component diagram of the server, a request step by step, SOLID with real code, the factory and strategy design, data models, security and tests.</p></a>
+  <a class="card" href="ux.html"><h4>UX design →</h4><p>The shell and its features, state management with Elf, component design, SOLID in Angular, and how the UI handles loading, errors and sign-in.</p></a>
+</div>
+
+<footer>Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-models-reference.md">Enigma models reference</a></footer>
+</div>
+<script src="arch.js"></script>
+</body>
+</html>

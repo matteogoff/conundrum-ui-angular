@@ -1,0 +1,129 @@
+/*
+  Shared styles for the architecture pages (overview.html, api.html, ux.html).
+  Everything is scoped under .arch so the pages can be embedded in another site.
+  Diagrams are plain HTML boxes; arch.js draws the arrows between them.
+*/
+.arch { --bg:#0e1116; --panel:#161a21; --panel-2:#1c212a; --panel-3:#232935; --line:#2a313c; --text:#e7eaf0; --muted:#8a94a6; --faint:#5b6577;
+  --accent:#7c9cff; --amber:#ffb547; --cyan:#4cc9f0; --ok:#3ddc97; --err:#ff5c7a; --note:#b07cff; --pink:#ff8fab;
+  --mono:"JetBrains Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  background:var(--bg); color:var(--text); font:15px/1.6 Inter,"Segoe UI",system-ui,sans-serif; margin:0; }
+.arch * { box-sizing:border-box; }
+.arch .wrap { max-width:1180px; margin:0 auto; padding:32px 24px 80px; }
+.arch h1 { font-size:32px; margin:0 0 8px; letter-spacing:-.01em; line-height:1.2; }
+.arch h2 { font-size:23px; margin:56px 0 8px; padding-top:18px; border-top:1px solid var(--line); line-height:1.3; }
+.arch h3 { font-size:17px; margin:30px 0 8px; }
+.arch p.lead { color:var(--muted); font-size:17px; margin:0 0 10px; max-width:860px; }
+.arch p, .arch ul, .arch ol { max-width:860px; }
+.arch li { margin:4px 0; }
+.arch a { color:var(--accent); }
+.arch code, .arch .mono { font-family:var(--mono); font-size:.88em; }
+.arch code { background:var(--panel-2); border:1px solid var(--line); padding:0 5px; border-radius:5px; }
+.arch pre { background:#101318; border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; font-family:var(--mono); font-size:12.5px; line-height:1.6; max-width:none; }
+.arch pre code { background:none; border:0; padding:0; font-size:inherit; }
+.arch pre .k { color:var(--accent); } .arch pre .t { color:var(--cyan); } .arch pre .c { color:var(--faint); font-style:italic; } .arch pre .s { color:var(--amber); }
+.arch .muted { color:var(--muted); }
+
+/* Page header: where this page sits among the three architecture pages. */
+.arch .series { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 22px; font-size:13px; }
+.arch .series a, .arch .series span { text-decoration:none; padding:5px 12px; border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--panel); }
+.arch .series a:hover { color:var(--text); border-color:var(--accent); }
+.arch .series [aria-current] { color:var(--text); border-color:var(--accent); background:#1d2440; }
+.arch .toc { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 0; }
+.arch .toc a { text-decoration:none; font-size:12.5px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--panel); }
+.arch .toc a:hover { color:var(--text); border-color:var(--accent); }
+
+/* Status badges: what exists today vs what is planned. */
+.arch .badge { display:inline-block; font:600 10.5px/1.6 var(--mono); padding:0 7px; border-radius:6px; vertical-align:middle; margin-left:6px; letter-spacing:.02em; text-transform:uppercase; }
+.arch .badge.today { background:#123326; color:var(--ok); }
+.arch .badge.planned { background:#2a2140; color:var(--note); }
+.arch .badge.partly { background:#33280f; color:var(--amber); }
+
+/* "In plain terms" boxes and analogies. */
+.arch .plain { background:linear-gradient(0deg, #141a26, #141a26); border:1px solid #2b3a6b; border-left:4px solid var(--accent); border-radius:10px; padding:12px 16px; margin:16px 0; max-width:860px; }
+.arch .plain > b:first-child { display:block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); margin-bottom:4px; }
+.arch .plain p { margin:6px 0 0; }
+
+/* Tables. */
+.arch .table-scroll { overflow-x:auto; }
+.arch table { border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; }
+.arch th, .arch td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+.arch th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+.arch td b { color:var(--text); }
+
+/* Cards. */
+.arch .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin:14px 0; }
+.arch .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.arch .card h4 { margin:0 0 6px; font-size:15px; }
+.arch .card p { margin:0; color:var(--muted); font-size:14px; }
+.arch .card p + p { margin-top:8px; }
+.arch .card .why { color:var(--text); }
+.arch .card .eg { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); font-size:13px; color:var(--muted); }
+.arch .card .eg b { color:var(--text); font-weight:600; }
+.arch a.card { display:block; text-decoration:none; color:inherit; }
+.arch a.card:hover { border-color:var(--accent); }
+.arch a.card h4 { color:var(--accent); }
+.arch .letter { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:7px; background:#1d2440; color:var(--accent); font:700 14px var(--mono); margin-right:8px; vertical-align:middle; }
+
+/* ---------- diagrams ---------- */
+.arch .diagram { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:34px 18px 18px; margin:14px 0 6px; overflow:hidden; }
+.arch .diagram svg.edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:2; }
+.arch .diagram .cap { position:absolute; right:14px; top:10px; font-size:11px; color:var(--faint); font-family:var(--mono); }
+.arch .lane { position:relative; border:1px dashed var(--line); border-radius:12px; padding:30px 14px 14px; margin:0 0 34px; }
+.arch .lane:last-child { margin-bottom:0; }
+.arch .lane > .lt { position:absolute; top:-10px; left:14px; background:var(--panel); padding:0 8px; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.arch .row { display:grid; gap:18px 14px; align-items:stretch; }
+.arch .arr { align-self:center; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:70px; font:10px var(--mono); color:var(--muted); text-align:center; padding:0 2px; }
+.arch .arr svg { width:100%; height:12px; overflow:visible; }
+.arch .arr svg path { stroke:var(--faint); stroke-width:1.6; fill:none; } .arch .arr svg path.head { fill:var(--faint); stroke:none; }
+.arch .arr[data-type=flow] svg path { stroke:var(--amber); } .arch .arr[data-type=flow] svg path.head { fill:var(--amber); }
+.arch .arr[data-type=map] svg path { stroke:var(--cyan); stroke-dasharray:5 3; } .arch .arr[data-type=map] svg path.head { fill:var(--cyan); }
+.arch .arr[data-type=load] svg path { stroke:var(--note); stroke-dasharray:2 3; } .arch .arr[data-type=load] svg path.head { fill:var(--note); }
+.arch .vgap { height:34px; }
+.arch .node { position:relative; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:52px; }
+.arch .node b { display:block; font-size:14px; }
+.arch .node small { display:block; color:var(--muted); font-size:12px; line-height:1.45; margin-top:2px; }
+.arch .node .tag { position:absolute; top:-9px; right:10px; font-size:10px; font-family:var(--mono); padding:0 6px; border-radius:5px; background:var(--panel-3); border:1px solid var(--line); color:var(--muted); }
+.arch .node.hi { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.arch .node.amber { border-color:#5c4a1f; } .arch .node.amber .tag { color:var(--amber); }
+.arch .node.cyan { border-color:#1f4a5c; } .arch .node.cyan .tag { color:var(--cyan); }
+.arch .node.pink { border-color:#5c2f3c; } .arch .node.pink .tag { color:var(--pink); }
+.arch .node.ext { background:transparent; border-style:dashed; }
+.arch .node.planned { border-style:dashed; border-color:#4a3d6b; } .arch .node.planned .tag { color:var(--note); }
+.arch .node.group { background:transparent; padding:28px 12px 12px; }
+.arch .node.group > b { position:absolute; top:8px; left:12px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+.arch .node.group .row { gap:10px 14px; }
+.arch .node.group .node { background:var(--panel-3); }
+.arch .list { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.arch .list span { font-family:var(--mono); font-size:10.5px; padding:1px 6px; border-radius:5px; background:var(--bg); border:1px solid var(--line); color:var(--muted); }
+.arch .legend { display:flex; gap:18px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:8px 2px 0; }
+.arch .legend i { display:inline-block; width:22px; height:0; border-top:2px solid var(--faint); vertical-align:middle; margin-right:6px; }
+.arch .legend i.flow { border-color:var(--amber); } .arch .legend i.map { border-top-style:dashed; border-color:var(--cyan); } .arch .legend i.load { border-top-style:dotted; border-color:var(--note); }
+.arch .legend i.box { width:14px; height:10px; border:1px dashed #4a3d6b; border-radius:3px; }
+.arch .edges path { fill:none; stroke:var(--faint); stroke-width:1.6; }
+.arch .edges path.flow { stroke:var(--amber); stroke-width:2; }
+.arch .edges path.map { stroke:var(--cyan); stroke-dasharray:6 4; }
+.arch .edges path.load { stroke:var(--note); stroke-dasharray:2 4; }
+.arch .edges text { font:10px var(--mono); fill:var(--muted); text-anchor:middle; dominant-baseline:middle; }
+.arch .edges rect.lbl { fill:var(--panel); fill-opacity:.95; stroke:var(--line); rx:4; }
+
+/* Numbered steps (a request, a key press). */
+.arch .seq { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px 22px; counter-reset:step; }
+.arch .seq .node { padding-left:36px; }
+.arch .seq .node::before { counter-increment:step; content:counter(step); position:absolute; left:10px; top:11px; width:18px; height:18px; border-radius:50%; background:var(--amber); color:#2a1800; font:700 11px var(--mono); display:grid; place-items:center; }
+.arch .seq .node.fe { border-color:#2b3a6b; } .arch .seq .node.be { border-color:#5c4a1f; } .arch .seq .node.db { border-color:#1f4a5c; }
+
+.arch .tree { columns:2; column-gap:40px; font-family:var(--mono); font-size:12px; line-height:1.7; color:var(--muted); }
+.arch .tree b { color:var(--text); font-weight:600; } .arch .tree em { color:var(--note); font-style:normal; }
+.arch .next { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:18px 0; }
+.arch footer { margin-top:48px; color:var(--muted); font-size:13px; }
+
+@media (max-width:900px) {
+  .arch .row { grid-template-columns:1fr !important; }
+  .arch .row > .arr, .arch .row > div:empty { display:none; }
+  .arch .node.group { grid-row:auto !important; grid-column:auto !important; }
+  .arch .tree { columns:1; }
+  .arch .diagram svg.edges { display:none; }
+  .arch .legend { display:none; }
+  .arch h1 { font-size:26px; }
+}
+@media print { .arch { background:#fff; color:#111; } }

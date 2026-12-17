@@ -15,7 +15,7 @@ User guide for the planned UI (mock): [user-guide.md](user-guide.md).
 | State | Elf. Each encrypt tab is a **channel** with its own key snapshot, positions, tape and undo. Each browser tab owns a persisted **workspace**; duplicated tabs fork. Saved-setting edits raise a re-key notice. Design: [enigma-ui-state.md](enigma-ui-state.md) |
 | Message-key procedure | A guided Sending/Receiving helper on the encrypt page (Grundstellung → indicator → set rotors) |
 | Phones | Supported: single column, smaller keys and wheels, scrolling tab strip |
-| Architecture | SOLID, factories, three model families, keyed-DI strategies: [../architecture/architecture.html](../architecture/architecture.html) |
+| Architecture | Overview of the parts and patterns: [../architecture/overview.html](../architecture/overview.html). SOLID, factories, data models and keyed-DI strategies: [../architecture/api.html](../architecture/api.html). State and components: [../architecture/ux.html](../architecture/ux.html) |
 
 The mockup (v2) demonstrates all of these. Its demo engine passes every tier A/B vector in the reference, including the Uhr, UKW-D, G-312 and Tirpitz messages.
 
