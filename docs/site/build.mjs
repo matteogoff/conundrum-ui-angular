@@ -28,8 +28,16 @@ const pages = [
     blurb: 'Sign in, set up a cipher setting, then encrypt and decrypt a message, worked through with a real 1941 Army key. Describes the planned UI.',
   },
   {
-    src: 'architecture/architecture.html', nav: 'Architecture', title: 'Code architecture', group: 'How it is built', copy: true,
-    blurb: 'The overall system, the ASP.NET Core back end, the Angular front end, and the rules that keep the layers apart.',
+    src: 'architecture/overview.html', nav: 'Architecture', title: 'Architecture overview', group: 'How it is built', copy: true,
+    blurb: 'The three parts of the app, how a request moves through them, and the design patterns it uses (SOLID, factory, repository and more) in plain terms.',
+  },
+  {
+    src: 'architecture/api.html', nav: 'API design', title: 'API design', group: 'How it is built', copy: true,
+    blurb: 'Component diagrams of the server, a request step by step, SOLID with real code, the factory and strategy design, data models and tests.',
+  },
+  {
+    src: 'architecture/ux.html', nav: 'UX design', title: 'UX design', group: 'How it is built', copy: true,
+    blurb: 'The shell and its features, state management with Elf, component design, SOLID in Angular, and the UX patterns behind it.',
   },
   {
     src: 'ui/enigma-models-reference.md', nav: 'Models', title: 'Enigma models reference', group: 'How it is built',
@@ -48,6 +56,9 @@ const pages = [
     blurb: 'An interactive mockup of the planned UI that runs in the browser. Tick Component map to see which component each region becomes.',
   },
 ];
+
+/** Files the pages load (styles, scripts), copied unchanged. Relative to docs/. */
+const assets = ['architecture/arch.css', 'architecture/arch.js'];
 
 const outPath = (src) => src.replace(/\.md$/, '.html');
 const pageBySrc = new Map(pages.map((p) => [p.src, p]));
@@ -82,6 +93,9 @@ function rewriteHref(href, fromSrc) {
   const page = pageBySrc.get(resolved);
   if (page) {
     return posix.relative(posix.dirname(outPath(fromSrc)), outPath(page.src)) + hash;
+  }
+  if (assets.includes(resolved)) {
+    return posix.relative(posix.dirname(outPath(fromSrc)), resolved) + hash;
   }
   warnings.push(`${fromSrc}: link to "${href}" is not a page on the site; it points at GitHub instead`);
   return repoBlob + posix.join('docs', resolved) + hash;
@@ -213,6 +227,10 @@ async function build() {
     homeLink,
   }));
 
+  for (const asset of assets) {
+    await mkdir(path.dirname(path.join(outRoot, asset)), { recursive: true });
+    await copyFile(path.join(docsRoot, asset), path.join(outRoot, asset));
+  }
   await copyFile(path.join(here, 'site.css'), path.join(outRoot, 'site.css'));
   await copyFile(path.join(here, 'staticwebapp.config.json'), path.join(outRoot, 'staticwebapp.config.json'));
 

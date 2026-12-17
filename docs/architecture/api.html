@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conundrum: API design</title>
+<meta name="description" content="The Conundrum API in detail: its components, how a request moves through them, SOLID with real code, factories and strategies, data models, security and tests.">
+<link rel="stylesheet" href="arch.css">
+</head>
+<body class="arch">
+<div class="wrap">
+
+<nav class="series" aria-label="Architecture pages">
+  <a href="overview.html">Overview</a><span aria-current="page">API design</span><a href="ux.html">UX design</a>
+</nav>
+
+<h1>API design</h1>
+<p class="lead">The server side of Conundrum: an ASP.NET Core 8 web API in front of a cipher engine and a document
+database. This page shows its components, follows a request through them, and shows how SOLID and the factory pattern
+apply. Each section separates what is built today from what is planned.</p>
+<p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
+<span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
+<nav class="toc" aria-label="On this page">
+  <a href="#components">Components</a><a href="#request">A request</a><a href="#solid">SOLID</a><a href="#factory">Factory and strategy</a>
+  <a href="#models">Data models</a><a href="#cross">Security and cross-cutting</a><a href="#tests">Tests and guardrails</a><a href="#layout">Planned layout</a>
+</nav>
+
+<!-- ======================================================= COMPONENTS -->
+<h2 id="components">Components <span class="badge today">today</span></h2>
+<p>The API is one project plus the engine libraries it references. Requests pass through a short pipeline, reach a
+controller, and the controller uses three kinds of helper: a mapper to translate data, a repository to store it, and the
+engine to do the work.</p>
+
+<div class="diagram" id="d-api">
+  <svg class="edges"></svg><span class="cap">fig 1 · API components today</span>
+  <div class="row" style="grid-template-columns:repeat(4,1fr); gap:48px 56px">
+    <div class="node ext" id="a-client"><span class="tag">caller</span><b>Browser or test</b><small>Sends JSON with a sign-in token. Tests send an <code>X-Test-User</code> header instead.</small></div>
+    <div class="node amber" id="a-pipe"><span class="tag">pipeline</span><b>Sign-in and gatekeeping</b><small>Validates the Entra ID token, requires a user id, then runs the first-visit filter.</small></div>
+    <div class="node hi" id="a-ctl"><span class="tag">Controllers/</span><b>Controllers</b><small><code>CipherSettingsController</code> (list, get, create, update, delete) and <code>EncryptController</code>.</small></div>
+    <div class="node cyan" id="a-map"><span class="tag">Models/</span><b>Mapper</b><small><code>CipherSettingMapper</code>: wire shape ⇄ engine model, and validation on the way in.</small></div>
+
+    <div class="node" id="a-root"><span class="tag">Program.cs</span><b>Composition root</b><small>The only place that picks concrete classes and wires them together.</small></div>
+    <div class="node" id="a-prov"><span class="tag">Users/</span><b>First-visit set-up</b><small><code>UserProvisioner</code> copies the starter settings into a new person's account, once.</small></div>
+    <div class="node cyan" id="a-ports"><span class="tag">interfaces</span><b>Repository interfaces</b><small><code>ICipherSettingsRepository</code>, <code>IUserRepository</code>. Every query takes the owner.</small></div>
+    <div class="node amber" id="a-factory"><span class="tag">Factory/</span><b>Preset factory</b><small><code>EnigmaMachineFactory</code> builds the two built-in machines.</small></div>
+
+    <div class="node ext" id="a-db"><span class="tag">MongoDB · Cosmos DB</span><b>Database</b><small>Collections <code>Ciphers</code> and <code>Users</code>.</small></div>
+    <div class="node cyan" id="a-mongo"><span class="tag">Persistence/</span><b>MongoDB repositories</b><small>Implement the interfaces; storage mapping lives in <code>MongoMappings</code>.</small></div>
+    <div class="node" id="a-cross"><span class="tag">injected wherever needed</span><b>Cross-cutting services</b><small><code>ICurrentUser</code> (who is calling), <code>TimeProvider</code> (today's date), validated options.</small></div>
+    <div class="node amber" id="a-engine"><span class="tag">Conundrum.Core</span><b>Engine</b><small><code>ICipherMachine</code>, <code>EnigmaMachine</code>, the setting validator and the shared model classes.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"a-client","to":"a-pipe","type":"flow","label":"HTTPS"},
+    {"from":"a-pipe","to":"a-ctl","type":"flow","label":"allowed"},
+    {"from":"a-pipe","to":"a-prov","type":"flow","label":"first visit"},
+    {"from":"a-ctl","to":"a-map","type":"map","label":"translate"},
+    {"from":"a-ctl","to":"a-factory","label":"preset"},
+    {"from":"a-ctl","to":"a-ports","label":"load / save"},
+    {"from":"a-prov","to":"a-ports","label":"copy presets"},
+    {"from":"a-factory","to":"a-engine","label":"builds"},
+    {"from":"a-mongo","to":"a-ports","label":"implements"},
+    {"from":"a-mongo","to":"a-db","type":"flow","label":"BSON"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="map"></i>translates data</span></div>
+
+<div class="plain"><b>In plain terms</b>
+  <p>The controller is a waiter: it takes the order, checks it with the mapper, fetches ingredients through the
+  repository and hands the cooking to the engine. It never cooks and never goes into the pantry itself.</p>
+</div>
+
+<h3>Who does what</h3>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:22%">Component</th><th>Responsible for</th><th style="width:30%">Never does</th></tr></thead>
+  <tbody>
+    <tr><td><b>Controller</b></td><td>Reading the request, calling helpers in the right order, choosing the HTTP status.</td><td>Business rules, database queries.</td></tr>
+    <tr><td><b>Mapper</b></td><td>Translating between the JSON shape and the engine's model; reporting what's wrong with bad input.</td><td>Storing or encrypting anything.</td></tr>
+    <tr><td><b>Repository</b></td><td>Storing and finding settings, always for one owner.</td><td>Deciding whether a request is allowed.</td></tr>
+    <tr><td><b>Engine</b></td><td>Building a machine from a setting and running text through it.</td><td>Anything about people, HTTP or storage.</td></tr>
+    <tr><td><b>Composition root</b></td><td>Choosing which concrete class fills each interface.</td><td>Any work at request time.</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ======================================================= REQUEST -->
+<h2 id="request">A request, step by step <span class="badge today">today</span></h2>
+<p>Saving a new setting: <code>POST /api/ciphersettings</code>.</p>
+<div class="diagram">
+  <span class="cap">fig 2 · save a setting</span>
+  <div class="seq">
+    <div class="node fe"><b>Client sends JSON</b><small>The setting, plus <code>Authorization: Bearer …</code>.</small></div>
+    <div class="node be"><b>Token checked</b><small>Microsoft.Identity.Web validates it. No user id → 401.</small></div>
+    <div class="node be"><b>First visit?</b><small>The filter makes sure this person has their starter settings.</small></div>
+    <div class="node be"><b>Map and validate</b><small><code>TryToDomain</code> builds the engine model. Problems → 400 listing each one.</small></div>
+    <div class="node be"><b>Check the limit</b><small>At the per-person cap (50 by default) → 409 with an explanation.</small></div>
+    <div class="node be"><b>Set the owner</b><small>Owner = the caller. The body can't choose someone else.</small></div>
+    <div class="node db"><b>Store</b><small>The repository inserts the document and returns it with its new id.</small></div>
+    <div class="node fe"><b>201 Created</b><small>Mapped back to JSON, with a <code>Location</code> header.</small></div>
+  </div>
+</div>
+<p>Errors use the standard <a href="https://www.rfc-editor.org/rfc/rfc9457">problem details</a> format, so the UI can show
+a useful message without knowing which endpoint failed.</p>
+
+<!-- ======================================================= SOLID -->
+<h2 id="solid">SOLID in the API</h2>
+<p>Each principle with a real example from the code, where the code doesn't yet follow it, and what the plan changes.</p>
+
+<h3><span class="letter">S</span>Single responsibility <span class="badge partly">partly</span></h3>
+<p><b>Today:</b> the jobs are split as in the table above. Controllers translate HTTP, <code>CipherSettingMapper</code>
+translates data, repositories store, and <code>UserProvisioner</code> handles first visits and nothing else.</p>
+<p><b>Gap:</b> <code>EncryptController</code> also decides <em>which</em> machine to build and builds it. That's a second
+job. <b>Planned:</b> a use-case handler (<code>EncodeMessageHandler</code>) owns that decision, and the controller goes
+back to translating HTTP only.</p>
+
+<h3><span class="letter">O</span>Open / closed <span class="badge planned">planned</span></h3>
+<p><b>Gap today:</b> adding a preset or a machine type means editing existing code. Two places branch on the kind of
+machine:</p>
+<pre><code><span class="c">// Factory/EnigmaMachineFactory.cs: every new preset is another case</span>
+<span class="k">return</span> preset <span class="k">switch</span>
+{
+    EnigmaPreset.OneRotor   =&gt; <span class="k">new</span> <span class="t">EnigmaMachineSetting</span> { … },
+    EnigmaPreset.ThreeRotor =&gt; <span class="k">new</span> <span class="t">EnigmaMachineSetting</span> { … },
+    _ =&gt; <span class="k">throw new</span> <span class="t">ArgumentException</span>(<span class="s">$"Unknown preset: {preset}"</span>),
+};
+
+<span class="c">// Controllers/EncryptController.cs: only knows how to build an Enigma</span>
+cipher = <span class="k">string</span>.IsNullOrEmpty(request.CipherSettingId)
+    ? EnigmaMachineFactory.Create(EnigmaPreset.OneRotor)
+    : <span class="k">new</span> <span class="t">EnigmaMachine</span>(setting);</code></pre>
+<p><b>Planned:</b> presets and machine models become <em>data</em> in a catalog, and each machine type has its own
+factory registered at start-up. A new model is a new catalog entry; a new machine type is a new factory class. Neither
+edits existing code. See <a href="#factory">Factory and strategy</a>.</p>
+
+<h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>
+<p><b>Today:</b> the unit tests swap MongoDB for <code>InMemoryCipherSettingsRepository</code>, and the controllers can't
+tell the difference. That only works because both honour the same promises, written as comments on the interface: for
+example, another person's setting “behaves as if it does not exist”. The integration tests then run the real MongoDB
+repository against a throwaway database to prove it keeps those promises too.</p>
+<p><b>Planned:</b> one shared set of contract tests that every implementation of an interface must pass, so a new
+storage back end or engine part can't quietly break a promise.</p>
+
+<h3><span class="letter">I</span>Interface segregation <span class="badge partly">partly</span></h3>
+<p><b>Today:</b> code that needs to know who's calling depends on a three-property interface, not on the whole web
+request:</p>
+<pre><code><span class="k">public interface</span> <span class="t">ICurrentUser</span>
+{
+    <span class="k">string</span> Id { <span class="k">get</span>; }
+    <span class="k">string</span>? DisplayName { <span class="k">get</span>; }
+    <span class="k">string</span>? Email { <span class="k">get</span>; }
+}</code></pre>
+<p><b>Gap:</b> the engine's <code>ICipherMachine</code> mixes encoding with reporting the machine's settings and
+positions. <b>Planned:</b> a machine interface that only presses keys, with building, validating and tracing as separate
+small interfaces.</p>
+
+<h3><span class="letter">D</span>Dependency inversion <span class="badge today">today</span></h3>
+<p><b>Today:</b> controllers ask for interfaces in their constructors. Only <code>Program.cs</code> knows that “settings
+repository” means MongoDB, or that “current user” means the signed-in token:</p>
+<pre><code><span class="k">public class</span> <span class="t">CipherSettingsController</span>(
+    <span class="t">ICipherSettingsRepository</span> repository,   <span class="c">// not MongoDB</span>
+    <span class="t">ICurrentUser</span> currentUser,                <span class="c">// not HttpContext</span>
+    <span class="t">IOptions</span>&lt;<span class="t">CipherSettingsOptions</span>&gt; options) : <span class="t">ControllerBase</span>
+{
+    [<span class="t">HttpGet</span>]
+    <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">IEnumerable</span>&lt;<span class="t">CipherSettingDto</span>&gt;&gt; List(<span class="t">CancellationToken</span> ct)
+    {
+        <span class="k">var</span> settings = <span class="k">await</span> repository.ListAsync(currentUser.Id, ct);
+        <span class="k">return</span> settings.Select(<span class="t">CipherSettingMapper</span>.ToDto);
+    }
+}
+
+<span class="c">// Program.cs: the one place concrete classes are chosen</span>
+builder.Services.AddScoped&lt;<span class="t">ICurrentUser</span>, <span class="t">HttpContextCurrentUser</span>&gt;();
+builder.Services.AddSingleton&lt;<span class="t">ICipherSettingsRepository</span>, <span class="t">MongoCipherSettingsRepository</span>&gt;();
+builder.Services.AddSingleton(<span class="t">TimeProvider</span>.System);</code></pre>
+<p class="muted" style="font-size:13px">The real controller uses a classic constructor; it's shown in short form here.</p>
+<p><b>Planned:</b> an Application layer that owns these interfaces (“ports”), so the rules depend on nothing but
+themselves, and the web and database projects plug in from outside.</p>
+
+<!-- ======================================================= FACTORY -->
+<h2 id="factory">Factory and strategy</h2>
+<div class="plain"><b>In plain terms</b>
+  <p>A <b>factory</b> is the one place that knows how to put something complicated together. Everyone else asks for
+  “a machine like this” and gets a ready-to-use one. A <b>strategy</b> is one interchangeable part behind a standard
+  socket. The factory reads a parts list and plugs the right part into each socket.</p>
+</div>
+
+<h3>Today <span class="badge partly">partly</span></h3>
+<p><code>EnigmaMachineFactory</code> is a small static factory. It builds the two built-in presets for anonymous
+encoding, and the start-up seeder uses it to create the starter settings everyone receives. A machine for a
+<em>saved</em> setting is built directly with <code>new EnigmaMachine(setting)</code>, and the machine builds its own
+parts inside its constructor.</p>
+<p>That works for one machine type with fixed behaviour. It stops working once machines differ in how they behave, which
+the historical models do. You'd end up with <code>if (model == …)</code> checks scattered through the engine.</p>
+
+<h3>Planned <span class="badge planned">planned</span></h3>
+<p>Every way the machines differ becomes a separate part with its own small interface. A catalog lists, for each model,
+which version of each part it uses. The factory reads the list and asks dependency injection for each part by name.</p>
+
+<div class="diagram" id="d-factory">
+  <svg class="edges"></svg><span class="cap">fig 3 · planned factory and strategies</span>
+  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
+    <div class="node hi" id="f-handler"><span class="tag">use case</span><b>Encode a message</b><small>Needs a machine for a setting. Knows nothing about models or parts.</small></div>
+    <div class="arr" data-type="flow" data-label="get me a machine&#10;for this setting"></div>
+    <div class="node hi" id="f-resolver"><span class="tag">IMachineFactoryResolver</span><b>Factory picker</b><small>Finds the factory that supports this kind of setting: Enigma, Caesar or a future one.</small></div>
+    <div class="arr" data-dir="l" data-label="parts list"></div>
+    <div class="node planned" id="f-catalog"><span class="tag">ICatalog · data</span><b>Catalog</b><small>For each model: which part goes in each socket. Adding a model means adding an entry here.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr; margin-top:40px">
+    <div class="node amber" id="f-factory"><span class="tag">IMachineFactory&lt;TSetting, TMachine&gt;</span><b>Machine factory</b><small>Validates the setting, then for each socket asks DI for the part the catalog names. The only code allowed to construct a machine.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 20px; margin-top:40px">
+    <div class="node" id="f-p1"><span class="tag">IEntryWheel</span><b>Input order</b><small>How the keys connect to the wiring.</small></div>
+    <div class="node" id="f-p2"><span class="tag">IRotorBank</span><b>Moving wiring</b><small>The parts that scramble each letter.</small></div>
+    <div class="node" id="f-p3"><span class="tag">IStepper</span><b>Movement rule</b><small>Which parts move after each key press.</small></div>
+    <div class="node" id="f-p4"><span class="tag">IReflector</span><b>Return path</b><small>Sends the signal back through the wiring.</small></div>
+    <div class="node" id="f-p5"><span class="tag">IPlugboard</span><b>Front swaps</b><small>Optional letter swaps before and after.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr; margin-top:40px">
+    <div class="node" id="f-machine"><span class="tag">sealed · internal constructor</span><b>Assembled machine</b><small>Presses a key by passing it through each part in turn. Contains no model-specific code at all.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"f-resolver","to":"f-factory","type":"flow","label":"Create(setting)"},
+    {"from":"f-catalog","to":"f-factory","label":"part names"},
+    {"from":"f-factory","to":"f-p1","type":"load"},{"from":"f-factory","to":"f-p2","type":"load"},
+    {"from":"f-factory","to":"f-p3","type":"load","label":"looked up by name"},
+    {"from":"f-factory","to":"f-p4","type":"load"},{"from":"f-factory","to":"f-p5","type":"load"},
+    {"from":"f-p1","to":"f-machine"},{"from":"f-p2","to":"f-machine"},{"from":"f-p3","to":"f-machine","label":"plugged into"},
+    {"from":"f-p4","to":"f-machine"},{"from":"f-p5","to":"f-machine"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>call</span><span><i class="load"></i>resolved by name from DI</span><span><i class="box"></i>planned</span></div>
+
+<p>In code, each socket is an interface, each part is a class registered under a name, and the factory is the only
+caller:</p>
+<pre><code><span class="c">// The contracts: a machine, a factory, and one of the sockets.</span>
+<span class="k">public interface</span> <span class="t">IMachineFactory</span>&lt;<span class="k">in</span> TSetting, <span class="k">out</span> TMachine&gt;
+{
+    <span class="k">bool</span> Supports(<span class="t">ICipherSetting</span> setting);
+    TMachine Create(TSetting setting);
+}
+<span class="k">public interface</span> <span class="t">IStepper</span> { <span class="t">Positions</span> Advance(<span class="t">Positions</span> current); }
+
+<span class="c">// Program.cs: parts are registered under a name. The catalog says which name each model uses.</span>
+services.AddKeyedSingleton&lt;<span class="t">IStepper</span>, <span class="t">LeverStepper</span>&gt;(<span class="t">StepperKind</span>.Lever);
+services.AddKeyedSingleton&lt;<span class="t">IStepper</span>, <span class="t">CogWheelStepper</span>&gt;(<span class="t">StepperKind</span>.CogWheel);
+services.AddSingleton&lt;<span class="t">IMachineFactory</span>&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">IEnigmaMachine</span>&gt;, <span class="t">EnigmaMachineFactory</span>&gt;();
+
+<span class="c">// Inside the factory: no switch on the model, just a lookup by the name the catalog gives.</span>
+<span class="k">var</span> stepper = provider.GetRequiredKeyedService&lt;<span class="t">IStepper</span>&gt;(definition.Stepper);</code></pre>
+
+<h3>Why it's worth it</h3>
+<div class="cols">
+  <div class="card"><h4>New models are data</h4><p>Supporting another historical model is usually one catalog entry, and at most one new part class.</p></div>
+  <div class="card"><h4>Each part is tested alone</h4><p>Every part passes a shared contract test, plus known-good test messages for each model. A bug is pinned to one small class.</p></div>
+  <div class="card"><h4>Nobody can skip the factory</h4><p>Machine constructors are <code>internal</code>, so code outside the engine can't build a half-configured machine.</p></div>
+</div>
+<p class="muted">The parts themselves, and which models use which, are in the <a href="../ui/enigma-models-reference.md">models reference</a>.</p>
+
+<!-- ======================================================= MODELS -->
+<h2 id="models">Data models</h2>
+<p>The same idea, a saved setting, has a different shape at each boundary. Each shape belongs to the part that needs to
+change it, and a mapper translates between them.</p>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
+  <tbody>
+    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td><code>CipherSettingDto</code> and the encode request and response, in <code>Models/</code>.</td><td>Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
+    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
+    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
+  </tbody>
+</table></div>
+<div class="plain"><b>Why three shapes?</b>
+  <p>The order ticket, the recipe and the stock list change for different reasons. If one shape served all three, changing
+  how settings are stored could break every client. Mapping at each edge keeps those changes local.</p>
+</div>
+
+<!-- ======================================================= CROSS-CUTTING -->
+<h2 id="cross">Security and cross-cutting concerns <span class="badge today">today</span></h2>
+<div class="cols">
+  <div class="card"><h4>Sign-in on every call</h4><p>Every <code>/api</code> route requires an Entra ID token with a user id. Static files and the UI's pages stay public.</p></div>
+  <div class="card"><h4>Owner scoping</h4><p>Every repository call takes the owner's id. Another person's setting returns 404, not 403, so ids leak nothing.</p></div>
+  <div class="card"><h4>First visit, exactly once</h4><p>Creating the user record acts as a lock, so only one request copies the starter settings, even across servers.</p></div>
+  <div class="card"><h4>Configuration fails fast</h4><p>Options are validated at start-up, and the server refuses to start without its sign-in client id or database connection.</p></div>
+  <div class="card"><h4>Secrets outside the code</h4><p>Connection strings come from Azure Key Vault, user secrets or environment variables, never from committed files.</p></div>
+  <div class="card"><h4>Consistent errors</h4><p>Validation, limit and unexpected errors all return problem details; telemetry goes to Application Insights.</p></div>
+</div>
+
+<!-- ======================================================= TESTS -->
+<h2 id="tests">Tests and guardrails</h2>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:22%">Layer</th><th>How it's tested</th><th style="width:16%">Status</th></tr></thead>
+  <tbody>
+    <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Architecture rules</b></td><td>ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Frozen contracts</b></td><td>Snapshot tests of each API version's OpenAPI document, so changing a released version fails the build.</td><td><span class="badge planned">planned</span></td></tr>
+  </tbody>
+</table></div>
+
+<!-- ======================================================= LAYOUT -->
+<h2 id="layout">Planned project layout <span class="badge planned">planned</span></h2>
+<p>Names in purple are new. The names matter less than the boundaries.</p>
+<div class="card"><div class="tree">
+<b>Conundrum.Core/</b><br>
+├─ <b>Conundrum.Domain/</b> settings, catalog definitions, value objects<br>
+├─ <b>Conundrum.Enigma/</b> machine · <em>Strategies/</em> · <em>Factories/</em> · <em>Catalog/</em><br>
+├─ <b>Conundrum.Caesar/</b><br>
+├─ <b>Conundrum.Crypto/</b> machine and factory interfaces<br>
+├─ <em>Conundrum.Application/</em> use cases, validators, ports<br>
+└─ Tests/ unit · <em>contract suites</em><br>
+<br>
+<b>Conundrum.Api/</b> (today: conundrum-ui-angular.Server)<br>
+├─ Contracts/ V1 · <em>V2</em> · Mapping<br>
+├─ Endpoints/ V1 · <em>V2</em><br>
+├─ Authentication/ · Users/ · Program.cs<br>
+<em>Conundrum.Infrastructure.Mongo/</em><br>
+├─ Documents/ V1 · V2 · Upgraders · Mapping<br>
+└─ a generic repository, options, class maps<br>
+<b>Tests/</b> unit · integration · <em>architecture</em> · E2E
+</div></div>
+
+<footer>Next: <a href="ux.html">UX design</a> · Back to the <a href="overview.html">overview</a> · Related: <a href="../ui/enigma-ui-plan.md">UI plan</a></footer>
+</div>
+<script src="arch.js"></script>
+</body>
+</html>

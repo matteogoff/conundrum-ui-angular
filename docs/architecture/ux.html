@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conundrum: UX design</title>
+<meta name="description" content="The Conundrum UI in detail: the shell and its features, state management with Elf, component design, SOLID in Angular, and how the UI handles loading, errors and sign-in.">
+<link rel="stylesheet" href="arch.css">
+</head>
+<body class="arch">
+<div class="wrap">
+
+<nav class="series" aria-label="Architecture pages">
+  <a href="overview.html">Overview</a><a href="api.html">API design</a><span aria-current="page">UX design</span>
+</nav>
+
+<h1>UX design</h1>
+<p class="lead">The browser side of Conundrum: an Angular app made of a shell and separately built features, sharing one
+data layer. This page covers how the pieces fit, how state is managed, how components are designed, and the experience
+those choices are meant to produce.</p>
+<p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
+<span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
+<nav class="toc" aria-label="On this page">
+  <a href="#goals">Experience goals</a><a href="#components">Components</a><a href="#federation">Micro-frontends</a><a href="#state">State management</a>
+  <a href="#components-planned">Component design</a><a href="#solid">SOLID</a><a href="#factory">Factories</a><a href="#ux">UX patterns</a>
+  <a href="#keypress">A key press</a><a href="#tests">Tests</a>
+</nav>
+
+<!-- ======================================================= GOALS -->
+<h2 id="goals">Experience goals</h2>
+<p>The architecture exists to serve these. Each one shapes a decision further down the page.</p>
+<div class="cols">
+  <div class="card"><h4>Feels immediate <span class="badge partly">partly</span></h4><p class="why">Every action shows that something is happening, and results appear without a page reload.</p><p class="eg"><b>Drives:</b> signals for busy and error state; planned one-request-at-a-time typing queue.</p></div>
+  <div class="card"><h4>Nothing is lost <span class="badge partly">partly</span></h4><p class="why">Reloading or reopening the browser brings back where you were.</p><p class="eg"><b>Drives:</b> persisted stores. Today only the selected setting; planned: whole workspaces.</p></div>
+  <div class="card"><h4>One broken feature isn't a broken app <span class="badge today">today</span></h4><p class="why">If one feature fails to load, the rest still works and the user sees a clear message.</p><p class="eg"><b>Drives:</b> micro-frontends with a fallback route.</p></div>
+  <div class="card"><h4>Tabs don't fight <span class="badge planned">planned</span></h4><p class="why">Two browser tabs, or two channels in one tab, never change each other's work.</p><p class="eg"><b>Drives:</b> per-tab workspaces and per-channel state.</p></div>
+  <div class="card"><h4>Usable by everyone <span class="badge planned">planned</span></h4><p class="why">Works with a keyboard and a screen reader, on a phone as well as a desktop.</p><p class="eg"><b>Drives:</b> presentational components with accessible defaults, tested in Phase 6 of the plan.</p></div>
+  <div class="card"><h4>Errors make sense <span class="badge today">today</span></h4><p class="why">Messages say what went wrong in plain words, not a status code.</p><p class="eg"><b>Drives:</b> problem details from the API and one helper that turns them into text.</p></div>
+</div>
+
+<!-- ======================================================= COMPONENTS -->
+<h2 id="components">Components <span class="badge today">today</span></h2>
+<p>An Nx workspace with three applications and one shared library. The shell handles sign-in and navigation and loads
+each feature on demand. Both features read and write shared data through the same library.</p>
+
+<div class="diagram" id="d-ux">
+  <svg class="edges"></svg><span class="cap">fig 1 · UI components today</span>
+  <div class="lane"><span class="lt">host shell · port 50700</span>
+    <div class="row" style="grid-template-columns:repeat(3,1fr); gap:18px 40px">
+      <div class="node hi" id="u-app"><span class="tag">AppComponent</span><b>Shell</b><small>Header, navigation and the outlet that features appear in.</small></div>
+      <div class="node hi" id="u-routes"><span class="tag">app.routes.ts</span><b>Routes and guard</b><small>Each route signs the user in first (<code>MsalGuard</code>), then loads a feature. If a feature can't load, a fallback page appears.</small></div>
+      <div class="node hi" id="u-auth"><span class="tag">auth.config.ts</span><b>Sign-in</b><small>MSAL: a full-page redirect to Microsoft Entra ID, plus an interceptor that adds the token to every <code>/api</code> call.</small></div>
+    </div>
+  </div>
+  <div class="lane"><span class="lt">features · loaded at run time</span>
+    <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px">
+      <div class="node" id="u-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>A form to create and edit settings, and the list of saved ones. Uses a small factory to turn the form into a setting.</small></div>
+      <div class="node" id="u-enc"><span class="tag">encrypt-decrypt · 50710</span><b>Encrypt and decrypt</b><small>Pick a saved setting, type a message, see the result.</small></div>
+    </div>
+  </div>
+  <div class="lane"><span class="lt">shared library · @conundrum/shared-domain</span>
+    <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
+      <div class="node cyan" id="u-store"><span class="tag">Elf store</span><b>ciphers store</b><small>Saved settings, the selected one, and loading status. One copy shared by every feature.</small></div>
+      <div class="node cyan" id="u-repo"><span class="tag">facade</span><b>CiphersRepository</b><small>The only way to read or change saved settings. Exposes signals for templates.</small></div>
+      <div class="node cyan" id="u-api"><span class="tag">service</span><b>CipherApiService</b><small>Every HTTP call to <code>/api</code>, in one place.</small></div>
+      <div class="node cyan" id="u-models"><span class="tag">models · helpers</span><b>Models and errors</b><small>TypeScript shapes of the JSON, and <code>describeApiError</code> for readable messages.</small></div>
+    </div>
+  </div>
+  <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
+    <div class="node ext" id="u-ls"><b>localStorage</b><small>Remembers which setting was selected.</small></div>
+    <div></div>
+    <div class="node ext" id="u-srv"><b>API</b><small><code>/api/ciphersettings</code>, <code>/api/encrypt</code></small></div>
+    <div></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"u-routes","to":"u-set","type":"load","label":"load on demand"},
+    {"from":"u-routes","to":"u-enc","type":"load"},
+    {"from":"u-set","to":"u-repo","label":"create / edit"},
+    {"from":"u-enc","to":"u-repo","label":"settings"},
+    {"from":"u-enc","to":"u-api","label":"encode"},
+    {"from":"u-repo","to":"u-store","label":"updates"},
+    {"from":"u-repo","to":"u-api","label":"calls"},
+    {"from":"u-store","to":"u-ls","type":"flow","label":"persist"},
+    {"from":"u-api","to":"u-srv","type":"flow","label":"HTTPS + token"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>uses</span><span><i class="flow"></i>run-time call</span><span><i class="load"></i>loaded on demand</span></div>
+
+<!-- ======================================================= FEDERATION -->
+<h2 id="federation">Micro-frontends <span class="badge today">today</span></h2>
+<div class="plain"><b>In plain terms</b>
+  <p>A food court. Each stall (feature) is built and run by itself, but they share the entrance, the seating and the till
+  (the shell, Angular itself and the data layer). A stall can close without closing the food court.</p>
+</div>
+<ul>
+  <li><b>Built separately.</b> Each feature is its own Nx application with its own dev server and build. One feature can be developed, tested and served without the others.</li>
+  <li><b>Loaded when needed.</b> A manifest maps feature names to addresses. The shell fetches a feature only when someone opens its route.</li>
+  <li><b>Shared once.</b> Angular, RxJS, Elf and <code>@conundrum/shared-domain</code> are shared as single copies. That's why every feature sees the <em>same</em> store, and the app downloads Angular once.</li>
+  <li><b>Fails safely.</b> If a feature's files can't be fetched, the shell shows “This feature is currently unavailable” in its place and keeps working.</li>
+  <li><b>Kept apart.</b> Features never import each other. Anything they both need goes in the shared library.</li>
+</ul>
+<pre><code><span class="c">// app.routes.ts: a small factory that makes the loader for each feature, fallback included.</span>
+<span class="k">function</span> <span class="t">loadRemoteRoutes</span>(remoteName: <span class="k">string</span>) {
+  <span class="k">return</span> () =&gt; loadRemoteModule(remoteName, <span class="s">'./Routes'</span>)
+    .then((m) =&gt; m.remoteRoutes)
+    .catch(() =&gt; [{ path: <span class="s">'**'</span>, component: <span class="t">RemoteUnavailableComponent</span> }]);
+}
+
+<span class="k">export const</span> appRoutes: <span class="t">Routes</span> = [
+  { path: <span class="s">'encrypt-decrypt'</span>, canActivate: [<span class="t">MsalGuard</span>], loadChildren: loadRemoteRoutes(<span class="s">'encryptDecrypt'</span>) },
+  { path: <span class="s">'settings-config'</span>, canActivate: [<span class="t">MsalGuard</span>], loadChildren: loadRemoteRoutes(<span class="s">'settingsConfig'</span>) },
+];</code></pre>
+
+<!-- ======================================================= STATE -->
+<h2 id="state">State management</h2>
+<div class="plain"><b>In plain terms</b>
+  <p>The order board on the wall. Every screen reads from it, so they all agree. Only the head waiter (the repository)
+  writes on it, and only after the kitchen (the API) confirms the order.</p>
+</div>
+
+<h3>Today <span class="badge today">today</span></h3>
+<p>One <a href="https://ngneat.github.io/elf/">Elf</a> store holds the saved settings. Components never touch it
+directly; they go through <code>CiphersRepository</code>, a facade that keeps the store in step with the API.</p>
+
+<div class="diagram" id="d-flow">
+  <svg class="edges"></svg><span class="cap">fig 2 · one-way data flow</span>
+  <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
+    <div class="node hi" id="s-comp"><span class="tag">component</span><b>Screen</b><small>Calls <code>repo.create(setting)</code>. Shows <code>repo.ciphers()</code>.</small></div>
+    <div class="node cyan" id="s-repo"><span class="tag">facade</span><b>Repository</b><small>Sends the request, then updates the store with the server's answer.</small></div>
+    <div class="node ext" id="s-api"><span class="tag">server</span><b>API</b><small>The source of truth for saved settings.</small></div>
+    <div class="node cyan" id="s-store"><span class="tag">Elf store</span><b>Store</b><small>Entities, the active id, loading status and a cache flag.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"s-comp","to":"s-repo","type":"flow","label":"1 action"},
+    {"from":"s-repo","to":"s-api","type":"flow","label":"2 request"},
+    {"from":"s-api","to":"s-store","type":"flow","label":"3 answer"}
+  ]</script>
+  <p class="muted" style="margin:18px 0 0;font-size:13px">4 · The store emits; signals update; Angular re-renders every screen that reads them.</p>
+</div>
+
+<div class="cols">
+  <div class="card"><h4>The server is the source of truth</h4><p>The store is updated with what the API returns, not with what the user typed, so the screen never shows a save that didn't happen.</p></div>
+  <div class="card"><h4>Load once, reuse</h4><p>The list is fetched once and served from the store afterwards, unless a screen forces a refresh.</p></div>
+  <div class="card"><h4>Status is state too</h4><p>“Loading”, “loaded” and “failed” live in the store, so every screen can show the same spinner or message.</p></div>
+  <div class="card"><h4>Persist only what helps</h4><p>Only the selected setting's id survives a reload. The list always comes fresh from the API.</p></div>
+</div>
+<pre><code><span class="c">// libs/shared-domain/src/lib/state/ciphers.repository.ts (shortened)</span>
+<span class="k">export const</span> ciphersStore = createStore({ name: <span class="s">'ciphers'</span> },
+  withEntities&lt;<span class="t">PersistedCipher</span>&gt;(), withActiveId(), withRequestsStatus(), withRequestsCache());
+
+@<span class="t">Injectable</span>({ providedIn: <span class="s">'root'</span> })
+<span class="k">export class</span> <span class="t">CiphersRepository</span> {
+  <span class="k">private readonly</span> api = inject(<span class="t">CipherApiService</span>);
+  <span class="k">readonly</span> ciphers = toSignal(ciphersStore.pipe(selectAllEntities()), { initialValue: [] });
+  <span class="k">readonly</span> status  = toSignal(ciphersStore.pipe(selectRequestStatus(<span class="s">'ciphers'</span>)), { requireSync: <span class="k">true</span> });
+
+  create(setting: <span class="t">EnigmaMachineSetting</span>) {
+    <span class="k">return this</span>.api.createSetting(setting).pipe(
+      tap((created) =&gt; ciphersStore.update(addEntities(created))));   <span class="c">// store follows the server</span>
+  }
+}</code></pre>
+
+<h3>Planned: channels and workspaces <span class="badge planned">planned</span></h3>
+<p>The new machine screen has <b>channels</b>: tabs, each with its own machine, positions, typed tape and undo history.
+That needs more than one store, and it needs browser tabs kept apart, because today every tab shares one
+<code>localStorage</code> key and the last tab to write wins.</p>
+<div class="diagram" id="d-stores">
+  <svg class="edges"></svg><span class="cap">fig 3 · planned stores</span>
+  <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 96px">
+    <div class="node cyan" id="p-ciphers"><span class="tag">one per tab · not saved</span><b>ciphers</b><small>Saved settings from the API, now with a revision number.</small></div>
+    <div class="node planned" id="p-catalog"><span class="tag">shared · cached</span><b>catalog</b><small>Read-only reference data: which parts each model can use.</small></div>
+    <div class="node planned" id="p-ws"><span class="tag">one per tab · saved</span><b>workspace</b><small>Channels, the active channel, tab order and the unsaved settings draft.</small></div>
+    <div class="node planned" id="p-index"><span class="tag">one per device</span><b>workspace index</b><small>A short summary of every workspace, for restore and clean-up.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 30px; margin-top:40px">
+    <div class="node planned" id="p-session"><span class="tag">ChannelSession · per channel</span><b>Typing queue</b><small>Sends one request at a time and ignores late answers after a reset, so fast typing can't scramble the tape.</small></div>
+    <div class="node ext" id="p-local"><b>Component signals</b><small>Short-lived UI state, such as the key being held or the lit lamp. Never stored, never persisted.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"p-session","to":"p-ws","type":"flow","label":"apply steps"},
+    {"from":"p-ws","to":"p-index","label":"summarised in"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>updates</span><span><i class="box"></i>planned</span></div>
+<ul>
+  <li><b>Independent copies.</b> A channel keeps a frozen copy of its setting. Two channels opened from the same setting never move each other's parts.</li>
+  <li><b>Snapshot plus notice.</b> If the saved setting is edited later, the channel shows a banner and the user chooses whether to update.</li>
+  <li><b>Per-tab workspaces.</b> Each browser tab claims a workspace id, so tabs restore their own channels and never overwrite each other.</li>
+</ul>
+<p>The full design, with the entity shapes and persistence limits, is in <a href="../ui/enigma-ui-state.md">UI state design</a>.</p>
+
+<!-- ======================================================= COMPONENT DESIGN -->
+<h2 id="components-planned">Component design</h2>
+<h3>Today <span class="badge today">today</span></h3>
+<p>Each feature is one standalone component. Its template reads signals from the repository, and its own small signals
+hold <code>busy</code>, <code>error</code> and the latest result. Templates use Angular's built-in control flow
+(<code>@if</code>, <code>@for</code>) so each state (loading, empty, error, done) has an explicit view.</p>
+
+<h3>Planned: container and presentational <span class="badge planned">planned</span></h3>
+<div class="plain"><b>In plain terms</b>
+  <p><b>Containers</b> are smart: they fetch data, hold state and decide what happens. <b>Presentational</b> components are
+  simple: they display what they're given and report what the user did. Because they don't fetch anything, the same
+  piece can be used anywhere and tested in isolation.</p>
+</div>
+<div class="diagram" id="d-cmp">
+  <svg class="edges"></svg><span class="cap">fig 4 · planned machine screen</span>
+  <div class="row" style="grid-template-columns:1fr"><div class="node hi" id="c-container"><span class="tag">container · encrypt-decrypt</span><b>Channel screen</b><small>Owns a <code>ChannelSession</code>, reads the workspace store, and passes plain values down as signal inputs.</small></div></div>
+  <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 18px; margin-top:44px">
+    <div class="node pink" id="c-1"><span class="tag">enigma-ui</span><b>Keyboard</b><small>Emits key down and key up.</small></div>
+    <div class="node pink" id="c-2"><span class="tag">enigma-ui</span><b>Lampboard</b><small>Lights the output letter.</small></div>
+    <div class="node pink" id="c-3"><span class="tag">enigma-ui</span><b>Wheels</b><small>Show and set positions.</small></div>
+    <div class="node pink" id="c-4"><span class="tag">enigma-ui</span><b>Plugboard</b><small>Drag cables between letters.</small></div>
+    <div class="node pink" id="c-5"><span class="tag">enigma-ui</span><b>Tape and signal path</b><small>The typed text and how each letter travelled.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"c-container","to":"c-1","label":"inputs ↓"},{"from":"c-container","to":"c-2"},{"from":"c-container","to":"c-3","label":"inputs ↓  events ↑"},
+    {"from":"c-container","to":"c-4"},{"from":"c-container","to":"c-5"}
+  ]</script>
+</div>
+<ul>
+  <li><b>Display-only library.</b> A new <code>enigma-ui</code> library holds the presentational parts. It may not import the data library, which Nx lint rules will enforce.</li>
+  <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object.</li>
+  <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
+</ul>
+<p>Try the planned screens in the <a href="../ui/enigma-ui-mockup.html">interactive mockup</a>; tick <b>Component map</b> to
+see which component each region becomes.</p>
+
+<!-- ======================================================= SOLID -->
+<h2 id="solid">SOLID in Angular</h2>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:16%">Principle</th><th>Today</th><th>Gap and plan</th></tr></thead>
+  <tbody>
+    <tr><td><span class="letter">S</span><b>Single responsibility</b></td>
+      <td><code>CipherApiService</code> only makes HTTP calls; <code>CiphersRepository</code> only keeps the store in step; <code>describeApiError</code> only writes messages; a factory only converts form ⇄ setting.</td>
+      <td>Feature components hold both form logic and orchestration. <span class="badge planned">planned</span> Split into containers and presentational parts.</td></tr>
+    <tr><td><span class="letter">O</span><b>Open / closed</b></td>
+      <td>A new feature is a new remote plus one route and one manifest entry. Existing features don't change.</td>
+      <td><span class="badge planned">planned</span> Swappable behaviour behind injection tokens: <code>CIPHER_GATEWAY</code> (API, or an in-browser demo engine) and <code>WHEEL_FORMAT</code> (letters or numbers).</td></tr>
+    <tr><td><span class="letter">L</span><b>Liskov substitution</b></td>
+      <td>Tests replace the real network with Angular's testing backend, and the code under test can't tell.</td>
+      <td><span class="badge planned">planned</span> Every <code>CIPHER_GATEWAY</code> implementation passes one shared spec, so the demo engine and the API answer alike.</td></tr>
+    <tr><td><span class="letter">I</span><b>Interface segregation</b></td>
+      <td>Templates read the specific signals they need (<code>ciphers()</code>, <code>status()</code>), not the whole store.</td>
+      <td><span class="badge planned">planned</span> Presentational parts take narrow signal inputs.</td></tr>
+    <tr><td><span class="letter">D</span><b>Dependency inversion</b></td>
+      <td>Settings screens depend on the repository, never on <code>HttpClient</code>.</td>
+      <td>The encrypt feature calls <code>CipherApiService</code> directly. <span class="badge planned">planned</span> Features depend on the <code>CIPHER_GATEWAY</code> token instead of a concrete service.</td></tr>
+  </tbody>
+</table></div>
+<pre><code><span class="c">// Planned: an injection token is a socket. Which implementation fills it is decided once, in the app's config.</span>
+<span class="k">export interface</span> <span class="t">CipherGateway</span> { keys(request: <span class="t">KeysRequest</span>): <span class="t">Observable</span>&lt;<span class="t">KeysResponse</span>&gt;; }
+<span class="k">export const</span> CIPHER_GATEWAY = <span class="k">new</span> <span class="t">InjectionToken</span>&lt;<span class="t">CipherGateway</span>&gt;(<span class="s">'CIPHER_GATEWAY'</span>);
+
+providers: [{ provide: CIPHER_GATEWAY, useClass: <span class="t">HttpCipherGateway</span> }]       <span class="c">// or InBrowserCipherGateway for a demo</span>
+
+<span class="k">private readonly</span> gateway = inject(CIPHER_GATEWAY);                          <span class="c">// the component never knows which</span></code></pre>
+
+<!-- ======================================================= FACTORIES -->
+<h2 id="factory">Factories in the UI <span class="badge today">today</span></h2>
+<p>The same idea as on the server: one function knows how to build something, and everyone else asks it.</p>
+<div class="cols">
+  <div class="card"><h4>Form ⇄ setting</h4><p>The settings feature keeps the form simple (name, summary, start positions, swaps). <code>buildEnigmaSetting</code> turns a form into a complete setting with sensible defaults; <code>toEnigmaSettingForm</code> and <code>applyEnigmaSettingForm</code> go the other way for editing. The component never assembles a setting itself.</p></div>
+  <div class="card"><h4>Feature loaders</h4><p><code>loadRemoteRoutes(name)</code> builds the loader for each feature, error handling included, so adding a feature is one line in the routes.</p></div>
+  <div class="card"><h4>Planned: drafts from the catalog <span class="badge planned">planned</span></h4><p>The configurator will build a draft from the catalog's rules for the chosen model, so the form only ever offers valid choices.</p></div>
+</div>
+
+<!-- ======================================================= UX PATTERNS -->
+<h2 id="ux">UX patterns</h2>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:22%">Pattern</th><th>How it works</th><th style="width:14%">Status</th></tr></thead>
+  <tbody>
+    <tr><td><b>Sign in on demand</b></td><td>Opening a feature redirects to Microsoft sign-in if needed, then returns to where you were. The return page is never cached.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Explicit states</b></td><td>Every screen has a loading, empty, error and success view. Buttons are disabled while a request is running.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Plain-language errors</b></td><td>The API's problem details become one readable sentence, with a fallback for each action (“Saving the setting failed.”).</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Graceful degradation</b></td><td>A feature that can't load is replaced by a message; the rest of the app keeps working.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Remembered selection</b></td><td>The selected setting survives a reload.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Undo and restore</b></td><td>Each channel keeps an undo history, and channels come back after closing the browser.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Accessible by default</b></td><td>Keyboard operation, visible focus, screen-reader labels and reduced-motion support for every machine part.</td><td><span class="badge planned">planned</span></td></tr>
+  </tbody>
+</table></div>
+<p>The planned flows are walked through in the <a href="../ui/user-guide.md">user guide</a>.</p>
+
+<!-- ======================================================= KEYPRESS -->
+<h2 id="keypress">A key press, start to finish <span class="badge planned">planned</span></h2>
+<p>How the planned design handles one key on the machine screen. The server keeps no state between requests: each request
+carries the channel's setting and current positions, so channels can't interfere with each other.</p>
+<div class="diagram">
+  <span class="cap">fig 5 · one key press</span>
+  <div class="seq">
+    <div class="node fe"><b>Keyboard</b><small>Emits “K pressed”.</small></div>
+    <div class="node fe"><b>Typing queue</b><small>Adds K to the queue; sends one request at a time.</small></div>
+    <div class="node fe"><b>Gateway</b><small>Builds the request from the channel's state.</small></div>
+    <div class="node be"><b>API</b><small>Builds the machine, sets positions, presses K.</small></div>
+    <div class="node be"><b>Response</b><small>The output letter, new positions and the signal's path.</small></div>
+    <div class="node fe"><b>Workspace store</b><small>Ignores the answer if the channel was reset meanwhile; otherwise updates tape and positions.</small></div>
+    <div class="node fe"><b>Saved</b><small>A short-delayed write to this tab's workspace.</small></div>
+    <div class="node fe"><b>Screen</b><small>The lamp lights while K is held; the tape grows.</small></div>
+  </div>
+</div>
+
+<!-- ======================================================= TESTS -->
+<h2 id="tests">Tests</h2>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:22%">Kind</th><th>How</th><th style="width:14%">Status</th></tr></thead>
+  <tbody>
+    <tr><td><b>Unit</b></td><td>Vitest in every project: the repository against a fake HTTP backend, the form factory, the feature components and the sign-in config.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Boundaries</b></td><td>Nx tags on each project, with lint rules that stop display-only code importing data code, or one feature importing another.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Accessibility</b></td><td>Automated checks plus keyboard-only scenarios for each machine part.</td><td><span class="badge planned">planned</span></td></tr>
+  </tbody>
+</table></div>
+
+<footer>Back to the <a href="overview.html">overview</a> · <a href="api.html">API design</a> · Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-ui-mockup.html">mockup</a></footer>
+</div>
+<script src="arch.js"></script>
+</body>
+</html>
