@@ -22,7 +22,7 @@
       // The host's serve target depends on both remotes' serve targets, so this
       // also starts encryptDecrypt (:50710) and settingsConfig (:50720) via
       // Native Federation. Uses the SSL cert that the package.json "prestart"
-      // step provisions via dotnet dev-certs (copied to .certs/).
+      // step exports from dotnet dev-certs to .certs/ on every start.
       "label": "serve-web",
       "type": "npm",
       "script": "start",

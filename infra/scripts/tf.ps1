@@ -8,6 +8,7 @@
     with environments/<env>/common.tfvars and environments/<env>/<stack>.tfvars.
 
     Apply the stacks in order: foundation -> identity -> app. Destroy in reverse.
+    The local stack (app registrations for a dev host on this machine) stands alone.
 
 .EXAMPLE
     ./infra/scripts/tf.ps1 -Environment prod -Stack foundation -Command plan
@@ -17,6 +18,9 @@
 
 .EXAMPLE
     ./infra/scripts/tf.ps1 -Environment prod -Stack identity -Command output -ExtraArgs '-json'
+
+.EXAMPLE
+    ./infra/scripts/tf.ps1 -Environment dev -Stack local -Command apply
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +28,7 @@ param(
     [string] $Environment,
 
     [Parameter(Mandatory)]
-    [ValidateSet('foundation', 'identity', 'app')]
+    [ValidateSet('foundation', 'identity', 'app', 'local')]
     [string] $Stack,
 
     [ValidateSet('init', 'plan', 'apply', 'destroy', 'output')]
@@ -39,7 +43,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$stackFolders = @{ foundation = '1-foundation'; identity = '2-identity'; app = '3-app' }
+$stackFolders = @{ foundation = '1-foundation'; identity = '2-identity'; app = '3-app'; local = 'local' }
 $infraDir = Split-Path $PSScriptRoot -Parent
 $stackDir = Join-Path $infraDir "stacks/$($stackFolders[$Stack])"
 $envDir = Join-Path $infraDir "environments/$Environment"
@@ -83,7 +87,8 @@ try {
         $varArgs = @("-var-file=$commonVars")
         if (Test-Path $stackVars) { $varArgs += "-var-file=$stackVars" }
         $varArgs += $stateVars
-        $approve = if ($AutoApprove -and $Command -ne 'plan') { @('-auto-approve') } else { @() }
+        # @(...) keeps it an array: a bare string would be splatted one character at a time.
+        $approve = @(if ($AutoApprove -and $Command -ne 'plan') { '-auto-approve' })
         & terraform "-chdir=$stackDir" $Command -input=false @varArgs @approve @ExtraArgs
     }
     if ($LASTEXITCODE -ne 0) { throw "terraform $Command failed ($LASTEXITCODE)." }

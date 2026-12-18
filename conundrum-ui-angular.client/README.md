@@ -114,8 +114,10 @@ npx nx serve encryptDecrypt   # a single remote standalone (no /api proxy)
 ```
 
 `prestart` runs `aspnetcore-https.js`, which exports the ASP.NET Core dev
-certificate and copies it to `.certs/` (git-ignored) for the host's
-`serve-original:ssl` configuration. Normally the .NET server starts the client
+certificate to `.certs/` (git-ignored) for the host's `serve-original:ssl`
+configuration. It exports on every start, so a renewed dev certificate is
+picked up; if the browser still rejects https://localhost:50700, trust the
+certificate once with `dotnet dev-certs https --trust` and restart `npm start`. Normally the .NET server starts the client
 for you via its SPA proxy (`dotnet run` in `conundrum-ui-angular.Server`).
 
 ### Build

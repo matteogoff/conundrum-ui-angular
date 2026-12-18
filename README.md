@@ -65,6 +65,9 @@ dotnet run                       # or: dotnet run --launch-profile https
 
 - API + Swagger: <https://localhost:7020/swagger>
 - The Angular client is started automatically and proxied.
+- Open the app at <https://localhost:50700> and sign in with a work, school or personal Microsoft
+  account. Local runs use their own Entra registrations; see
+  [infra/README.md](infra/README.md#local-sign-in).
 
 ### From VS Code
 

@@ -42,6 +42,8 @@ web/hosting/persistence layer.
   access tokens (`Microsoft.Identity.Web`, `AzureAd` section, `TenantId: common`
   = work, school and personal Microsoft accounts). **Startup fails if
   `AzureAd:ClientId` is empty** outside the `Testing` environment.
+  `appsettings.Development.json` holds the local dev API registration's id
+  (`infra/stacks/local`); deployed environments set `AzureAd__ClientId`.
 - **Settings are per user.** `CipherSetting.OwnerUserId` = the caller's `oid`
   (via `ICurrentUser`, never from the request body). Every repository method
   except template ones filters on it; another user's id answers 404. Settings

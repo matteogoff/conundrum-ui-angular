@@ -65,8 +65,12 @@ reimplement it here.
 ## Sign-in (Entra ID / MSAL)
 
 - **Host only.** `@azure/msal-angular` is configured in the host's
-  `src/app/app.config.ts` from `src/app/auth.config.ts` (SPA client id, `common`
-  authority, API scope — none secret). Remotes load as lazy routes inside the
+  `src/app/app.config.ts` from `src/app/auth.config.ts`, which reads the ids
+  from `src/app/auth.settings.ts` (SPA client id, `common` authority, API scope
+  — none secret). That file keeps placeholders the Dockerfile fills in per
+  environment; development builds (`npm start`, tests) swap in
+  `auth.settings.development.ts`, which holds the local dev registrations
+  (`infra/stacks/local`, redirect `https://localhost:50700/redirect`). Remotes load as lazy routes inside the
   host, so their `CipherApiService` calls go through the host's `HttpClient` and
   `MsalInterceptor`, which adds a token to every `/api/*` call. Don't import MSAL
   in a remote or in `shared-domain`.

@@ -33,7 +33,11 @@ depends on neither.
 - **The API requires Entra ID sign-in.** Every `/api` call needs a bearer token,
   and settings are scoped to the caller (`ownerUserId`). The server won't start
   without `AzureAd:ClientId`, except in the `Testing` environment, which accepts
-  an `X-Test-User` header instead (integration + API E2E tests).
+  an `X-Test-User` header instead (integration + API E2E tests). A local dev
+  host signs in with the **Conundrum (dev, local)** registrations
+  (`infra/stacks/local`); their ids are committed in
+  `appsettings.Development.json` and the client's `auth.settings.development.ts`
+  (see [infra/README.md](infra/README.md#local-sign-in)).
 - **Secrets never get committed.** DB connection strings and keys come from Key
   Vault / user secrets / env vars, not `appsettings.json` or source.
 - **Two parallel model families exist** — `Conundrum.Model` (domain/persistence)

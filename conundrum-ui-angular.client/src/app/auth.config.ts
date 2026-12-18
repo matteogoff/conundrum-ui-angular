@@ -5,22 +5,8 @@ import {
   PublicClientApplication,
 } from '@azure/msal-browser';
 import { MsalGuardConfiguration, MsalInterceptorConfiguration } from '@azure/msal-angular';
+import { authSettings } from './auth.settings';
 import { REDIRECT_PATH } from './redirect-path';
-
-/**
- * Entra ID sign-in settings. None of these are secret. Each deployed environment
- * has its own registrations (infra/stacks/2-identity): the Docker build swaps the
- * placeholders for them (SPA_CLIENT_ID / API_CLIENT_ID build args). The SPA
- * registration lists a `/redirect` URI per origin.
- */
-export const authSettings = {
-  /** The Conundrum SPA app registration's Application (client) ID. */
-  clientId: 'REPLACE-WITH-SPA-CLIENT-ID',
-  /** `common` = work, school and personal Microsoft accounts. */
-  authority: 'https://login.microsoftonline.com/common',
-  /** The scope the Conundrum API registration exposes (`api://<api-client-id>/Settings.ReadWrite`). */
-  apiScope: 'api://REPLACE-WITH-API-CLIENT-ID/Settings.ReadWrite',
-};
 
 export function msalInstanceFactory(): IPublicClientApplication {
   return new PublicClientApplication({

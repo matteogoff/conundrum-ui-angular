@@ -33,84 +33,17 @@ locals {
   test_user_domain = coalesce(var.test_user_domain, data.azuread_domains.initial.domains[0].domain_name)
 }
 
-# --- API ---------------------------------------------------------------------------------
-# The server validates v2 access tokens for this registration (AzureAd:ClientId, tenant "common").
+# --- API and SPA -------------------------------------------------------------------------
+# The API registration the server validates tokens for, and the SPA registration MSAL signs in
+# with (redirect URI per origin). Shared with stacks/local.
 
-resource "random_uuid" "settings_scope" {}
+module "registrations" {
+  source = "../../modules/app-registrations"
 
-resource "azuread_application" "api" {
-  display_name     = "${local.label} API"
-  owners           = local.owners
-  sign_in_audience = "AzureADandPersonalMicrosoftAccount"
-
-  api {
-    # Personal Microsoft accounts only get v2 tokens.
-    requested_access_token_version = 2
-
-    oauth2_permission_scope {
-      id                         = random_uuid.settings_scope.result
-      value                      = local.api_scope_value
-      type                       = "User"
-      enabled                    = true
-      admin_consent_display_name = "Read and write Conundrum cipher settings"
-      admin_consent_description  = "Lets the app read, create, change and delete the signed-in user's cipher settings and encrypt with them."
-      user_consent_display_name  = "Read and write your Conundrum cipher settings"
-      user_consent_description   = "Lets the app read, create, change and delete your cipher settings and encrypt with them."
-    }
-  }
-
-  # Set by azuread_application_identifier_uri below (it needs the client id).
-  lifecycle {
-    ignore_changes = [identifier_uris]
-  }
-}
-
-resource "azuread_application_identifier_uri" "api" {
-  application_id = azuread_application.api.id
-  identifier_uri = "api://${azuread_application.api.client_id}"
-}
-
-resource "azuread_service_principal" "api" {
-  client_id = azuread_application.api.client_id
-  owners    = local.owners
-}
-
-# --- SPA ---------------------------------------------------------------------------------
-# MSAL in the Angular host (src/app/auth.config.ts); auth-code + PKCE, redirect URI per origin.
-
-resource "azuread_application" "spa" {
-  display_name     = "${local.label} Web"
-  owners           = local.owners
-  sign_in_audience = "AzureADandPersonalMicrosoftAccount"
-
-  api {
-    requested_access_token_version = 2
-  }
-
-  single_page_application {
-    redirect_uris = local.spa_redirect_uris
-  }
-
-  required_resource_access {
-    resource_app_id = azuread_application.api.client_id
-
-    resource_access {
-      id   = random_uuid.settings_scope.result
-      type = "Scope"
-    }
-  }
-}
-
-resource "azuread_service_principal" "spa" {
-  client_id = azuread_application.spa.client_id
-  owners    = local.owners
-}
-
-# Users aren't asked to consent to the API scope when signing in through the SPA.
-resource "azuread_application_pre_authorized" "spa" {
-  application_id       = azuread_application.api.id
-  authorized_client_id = azuread_application.spa.client_id
-  permission_ids       = [random_uuid.settings_scope.result]
+  label             = local.label
+  owners            = local.owners
+  spa_redirect_uris = local.spa_redirect_uris
+  api_scope_value   = local.api_scope_value
 }
 
 # --- Test automation ---------------------------------------------------------------------
@@ -124,10 +57,10 @@ resource "azuread_application" "tests" {
   fallback_public_client_enabled = true
 
   required_resource_access {
-    resource_app_id = azuread_application.api.client_id
+    resource_app_id = module.registrations.api_client_id
 
     resource_access {
-      id   = random_uuid.settings_scope.result
+      id   = module.registrations.api_scope_id
       type = "Scope"
     }
   }
@@ -141,7 +74,7 @@ resource "azuread_service_principal" "tests" {
 # Tenant-wide consent: the username/password flow can't show a consent prompt.
 resource "azuread_service_principal_delegated_permission_grant" "tests" {
   service_principal_object_id          = azuread_service_principal.tests.object_id
-  resource_service_principal_object_id = azuread_service_principal.api.object_id
+  resource_service_principal_object_id = module.registrations.api_service_principal_object_id
   claim_values                         = [local.api_scope_value]
 }
 
@@ -180,7 +113,7 @@ locals {
     {
       "E2E--TenantId" = data.azuread_client_config.current.tenant_id
       "E2E--ClientId" = azuread_application.tests.client_id
-      "E2E--ApiScope" = "api://${azuread_application.api.client_id}/${local.api_scope_value}"
+      "E2E--ApiScope" = module.registrations.api_scope
     },
     { for i, user in azuread_user.test : "E2E--Users--${i}--UserName" => user.user_principal_name },
     { for i, password in random_password.test_user : "E2E--Users--${i}--Password" => password.result },

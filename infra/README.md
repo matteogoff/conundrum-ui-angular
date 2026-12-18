@@ -9,12 +9,15 @@ accounts and state files.
 | 1 | [`stacks/1-foundation`](stacks/1-foundation) | Resource group `rg-conundrum-<env>`, Log Analytics + Application Insights, Key Vault (RBAC), Cosmos DB for MongoDB (serverless, Mongo 7.0) + database, Linux App Service plan. Writes the Mongo connection string to Key Vault. | Persistent: holds the data |
 | 2 | [`stacks/2-identity`](stacks/2-identity) | Entra registrations: **API** (`api://<id>/Settings.ReadWrite`, v2 tokens), **Web** SPA (redirect `https://<site>/redirect`, pre-authorized for the API), **Test Automation** public client; **3 test accounts**. Writes the test settings to Key Vault. | Persistent-ish |
 | 3 | [`stacks/3-app`](stacks/3-app) | Container registry, the **App Service** site (container, system-assigned identity, AcrPull + Key Vault Secrets User), diagnostics to Log Analytics. | Disposable |
+| – | [`stacks/local`](stacks/local) | Stand-alone, `dev` environment only: an **API** + **Web** SPA registration for a dev host at `https://localhost:50700`. No Azure resources. See [Local sign-in](#local-sign-in). | Persistent |
 
 ```
 infra/
   environments/<env>/   backend.hcl, common.tfvars, foundation.tfvars, identity.tfvars, app.tfvars
+  environments/dev/     backend.hcl, common.tfvars (only the local stack)
+  modules/              app-registrations (API + SPA registrations, used by 2-identity and local)
   scripts/              bootstrap-state.ps1, tf.ps1, deploy-app.ps1
-  stacks/               1-foundation, 2-identity, 3-app
+  stacks/               1-foundation, 2-identity, 3-app, local
 ```
 
 Stacks read earlier stacks' outputs through `terraform_remote_state`. Stack 1 reserves the site
@@ -29,10 +32,36 @@ static files with an `index.html` fallback, and maps `/api` behind Entra sign-in
 origin, there's no CORS setup, and MSAL's `/api/*` interceptor works unchanged.
 
 Each environment has its own Entra registrations, but the client keeps its ids as compile-time
-constants (`src/app/auth.config.ts`). So the image is built **per environment**:
+constants (`src/app/auth.settings.ts`). So the image is built **per environment**:
 `deploy-app.ps1` passes `SPA_CLIENT_ID`/`API_CLIENT_ID` build args, and the Dockerfile substitutes
 them for the placeholders. To build once and promote the same image through environments, move
 those ids to a runtime config endpoint instead.
+
+## Local sign-in
+
+A dev host (`npm start`, or `dotnet run` with the SPA proxy) signs in with its own pair of
+registrations, **Conundrum (dev, local) API / Web**, from [`stacks/local`](stacks/local). They're
+already created, and their ids are committed (client ids aren't secret):
+
+| Where | Setting | Value from `tf.ps1 -Environment dev -Stack local -Command output` |
+| --- | --- | --- |
+| `conundrum-ui-angular.client/src/app/auth.settings.development.ts` | `clientId`, `apiScope` | `spa_client_id`, `api_scope` |
+| `conundrum-ui-angular.Server/appsettings.Development.json` | `AzureAd:ClientId` | `api_client_id` |
+
+Development builds swap `auth.settings.development.ts` in for `auth.settings.ts`
+(`fileReplacements` in the host's `project.json`); production builds keep the placeholders for the
+Dockerfile. Anyone with a work, school or personal Microsoft account can sign in locally. The
+registrations only allow `https://localhost:50700/redirect`.
+
+To re-create them (e.g. in another tenant), or to add an origin through `spa_origins`:
+
+```powershell
+./infra/scripts/bootstrap-state.ps1 -Environment dev   # once: state storage + environments/dev/backend.hcl
+./infra/scripts/tf.ps1 -Environment dev -Stack local -Command apply
+./infra/scripts/tf.ps1 -Environment dev -Stack local -Command output
+```
+
+Then copy the new ids into the two files above.
 
 ## Prerequisites
 
