@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Persistence;
+using Conundrum.Enigma;
 using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Users
@@ -65,11 +66,13 @@ namespace conundrum_ui_angular.Server.Users
                 return;
             }
 
-            var copies = await _settings.ListTemplatesAsync();
+            // Copies are stored in the current shape, starting a fresh revision history.
+            var copies = (await _settings.ListTemplatesAsync()).Select(EnigmaSettingUpgrader.Upgrade).ToList();
             foreach (var copy in copies)
             {
                 copy.Id = null;
                 copy.OwnerUserId = user.Id;
+                copy.Revision = 1;
             }
             await _settings.CreateManyAsync(copies);
             _logger.LogInformation("Copied {Count} preset settings for new user {UserId}", copies.Count, user.Id);

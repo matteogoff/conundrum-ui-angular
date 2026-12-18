@@ -117,6 +117,8 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Contains("Enigma", raw["_t"].AsBsonArray.Select(v => v.AsString));
             Assert.Equal("A", raw["rotors"][0]["startingPosition"].AsString);
             Assert.False(raw.Contains("collectionName"));
+            Assert.Equal("EnigmaI", raw["model"].AsString);
+            Assert.Equal(1, raw["revision"].AsInt32);
         }
 
         [Fact]
@@ -244,6 +246,8 @@ namespace Conundrum.Server.Tests.Integration
                 await anonymous.PutAsJsonAsync($"/api/ciphersettings/{id}", dto),
                 await anonymous.DeleteAsync($"/api/ciphersettings/{id}"),
                 await anonymous.PostAsJsonAsync("/api/encrypt", new EncodeRequest { Input = "A" }),
+                await anonymous.GetAsync("/api/v2/enigma/catalog"),
+                await anonymous.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { Setting = dto, Input = "A" }),
             };
             var spa = await anonymous.GetAsync("/");
 
@@ -326,6 +330,109 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Equal(2, await _fixture.Ciphers.CountDocumentsAsync(templates));
             var indexes = await (await _fixture.Ciphers.Indexes.ListAsync()).ToListAsync();
             Assert.Contains(indexes, i => i["key"].AsBsonDocument == new BsonDocument { { "ownerUserId", 1 }, { "name", 1 } });
+        }
+
+        [Fact]
+        public async Task Update_StaleRevision_ReturnsConflictAndKeepsTheFirstSave()
+        {
+            // Arrange: two copies of the same setting, loaded at revision 1.
+            var created = await CreateAsync(_client, Draft());
+            var first = await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", created with { Name = "First" });
+
+            // Act
+            var second = await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", created with { Name = "Second" });
+
+            // Assert
+            Assert.Equal(2, (await first.Content.ReadFromJsonAsync<CipherSettingDto>())!.Revision);
+            Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+            var stored = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+            Assert.Equal(("First", 2), (stored!.Name, stored.Revision));
+        }
+
+        [Fact]
+        public async Task Update_DocumentStoredWithoutRevision_CountsAsRevisionOne()
+        {
+            // Arrange: a document written before revisions existed.
+            var created = await CreateAsync(_client, Draft());
+            await _fixture.Ciphers.UpdateOneAsync(new BsonDocument("_id", ObjectId.Parse(created.Id)), new BsonDocument("$unset", new BsonDocument("revision", "")));
+            var loaded = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+
+            // Act
+            var response = await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", loaded! with { Name = "Saved" });
+
+            // Assert
+            Assert.Equal(1, loaded.Revision);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(2, (await RawAsync(created.Id!))["revision"].AsInt32);
+        }
+
+        [Fact]
+        public async Task Get_LegacyDocument_IsServedInTheCurrentShape()
+        {
+            // Arrange: a document in the legacy shape, with no model and its rotors fast-first.
+            var created = await CreateAsync(_client, Draft());
+            var raw = await RawAsync(created.Id!);
+            raw.Remove("model");
+            raw["rotors"] = new BsonArray(raw["rotors"].AsBsonArray.Reverse());
+            await _fixture.Ciphers.ReplaceOneAsync(new BsonDocument("_id", raw["_id"]), raw);
+
+            // Act
+            var fetched = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+
+            // Assert
+            Assert.Equal("Custom", fetched!.Model);
+            Assert.Equal(new[] { "I", "II", "III" }, fetched.Rotors.Select(r => r.Name));
+        }
+
+        [Fact]
+        public async Task Catalog_ListsTheModels()
+        {
+            // Act
+            var response = await _client.GetAsync("/api/v2/enigma/catalog");
+            var catalog = await response.Content.ReadFromJsonAsync<EnigmaCatalogDto>();
+
+            // Assert
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains(catalog!.Models, m => m.Id == "M4" && m.GreekWheels.Count == 2);
+            Assert.Equal(10, catalog.Uhr.Cables);
+            Assert.True(response.Headers.CacheControl?.Private ?? false);
+        }
+
+        [Fact]
+        public async Task Keys_WithStoredSetting_EncodesAndTheReplyDecodes()
+        {
+            // Arrange
+            var created = await CreateAsync(_client, Draft());
+
+            // Act: type a message in two batches, then type the ciphertext from the start.
+            var first = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "HELLO" }))
+                .Content.ReadFromJsonAsync<KeysResponse>();
+            var second = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Positions = first!.Positions, Input = "WORLD" }))
+                .Content.ReadFromJsonAsync<KeysResponse>();
+            var cipher = new string(first.Steps.Concat(second!.Steps).Select(s => s.Output).ToArray());
+            var plain = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Input = cipher }))
+                .Content.ReadFromJsonAsync<KeysResponse>();
+
+            // Assert
+            Assert.Equal("HELLOWORLD", new string(plain!.Steps.Select(s => s.Output).ToArray()));
+            Assert.Equal("EnigmaI", plain.Model);
+            var encrypted = await (await _client.PostAsJsonAsync("/api/encrypt", new EncodeRequest { Input = "HELLOWORLD", CipherSettingId = created.Id }))
+                .Content.ReadFromJsonAsync<EncodeResponse>();
+            Assert.Equal(encrypted!.Output, cipher);
+        }
+
+        [Fact]
+        public async Task Keys_StaleRevision_ReturnsConflict()
+        {
+            // Arrange
+            var created = await CreateAsync(_client, Draft());
+            await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", created with { Name = "Changed" });
+
+            // Act
+            var response = await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "A" });
+
+            // Assert
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
     }
 }

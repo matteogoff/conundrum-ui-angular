@@ -1,58 +1,68 @@
 using Conundrum.Crypto;
 using Conundrum.Enigma;
+using Conundrum.Enigma.Catalog;
 using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Factories
 {
+    /// <summary>
+    /// The starter settings every user gets a copy of.
+    /// </summary>
     public enum EnigmaPreset
     {
+        /// <summary>A one-rotor <see cref="EnigmaModels.Custom"/> machine: rotor I and reflector B. Also the
+        /// default for <c>POST /api/encrypt</c> without a setting.</summary>
         OneRotor,
+
+        /// <summary>An Enigma I with rotors I-II-III and reflector B.</summary>
         ThreeRotor,
     }
 
+    /// <summary>
+    /// Builds the preset settings, and machines from them. Wirings come from Core's <see cref="EnigmaCatalog"/>.
+    /// </summary>
     public static class EnigmaMachineFactory
     {
-        private const string Reflector = "YRUHQSLDPXNGOKMIEBFZCWVJAT";
-
         /// <summary>
-        /// Creates a pre-configured EnigmaMachine instance.
+        /// Builds a machine from a preset.
         /// </summary>
-        /// <param name="preset">The preset configuration to use.</param>
-        /// <returns>A configured EnigmaMachine instance.</returns>
         public static ICipherMachine Create(EnigmaPreset preset)
         {
             return new EnigmaMachine(CreateSetting(preset));
         }
 
         /// <summary>
-        /// Creates the settings for a preset, e.g. to seed the settings store.
+        /// Builds a new copy of a preset setting, in the current shape (model set, rotors left to right).
         /// </summary>
-        /// <param name="preset">The preset configuration to use.</param>
-        /// <returns>A new, unsaved <see cref="EnigmaMachineSetting"/>.</returns>
         public static EnigmaMachineSetting CreateSetting(EnigmaPreset preset)
         {
+            var enigmaI = EnigmaCatalog.Find(EnigmaModels.EnigmaI)!;
+            var reflectorB = enigmaI.FindReflector("B")!;
+            RotorSetting Rotor(string name)
+            {
+                var wheel = enigmaI.FindRotor(name)!;
+                return new RotorSetting { Name = wheel.Name, Map = wheel.Wiring, Notches = wheel.Turnovers };
+            }
+
             return preset switch
             {
                 EnigmaPreset.OneRotor => new EnigmaMachineSetting
                 {
                     Name = "One rotor preset",
                     Summary = "Rotor I, reflector B, plug A-K",
-                    Rotors = { new RotorSetting { Name = "I", Map = "EKMFLGDQVZNTOWYHXUSPAIBRCJ", Notches = "F" } },
-                    Reflector = new ReflectorSetting { Name = "Reflector", Map = Reflector },
+                    Model = EnigmaModels.Custom,
+                    Rotors = { Rotor("I") },
+                    Reflector = new ReflectorSetting { Name = reflectorB.Name, Map = reflectorB.Wiring },
                     Plugboard = new PlugBoardSetting { Pairs = { "AK" } },
                     BypassCharacters = { ' ', '-' },
                 },
                 EnigmaPreset.ThreeRotor => new EnigmaMachineSetting
                 {
                     Name = "Three rotor preset",
-                    Summary = "Rotors I-II-III, reflector B, plug C-J",
-                    Rotors =
-                    {
-                        new RotorSetting { Name = "I", Map = "EKMFLGDQVZNTOWYHXUSPAIBRCJ", Notches = "Q" },
-                        new RotorSetting { Name = "II", Map = "AJDKSIRUXBLHWTMCQGZNPYFVOE", Notches = "D" },
-                        new RotorSetting { Name = "III", Map = "BDFHJLCPRTXVZNYEIWGAKMUSQO", Notches = "F" },
-                    },
-                    Reflector = new ReflectorSetting { Name = "Reflector", Map = Reflector },
+                    Summary = "Enigma I: rotors I-II-III, reflector B, plug C-J",
+                    Model = EnigmaModels.EnigmaI,
+                    Rotors = { Rotor("I"), Rotor("II"), Rotor("III") },
+                    Reflector = new ReflectorSetting { Name = reflectorB.Name, Map = reflectorB.Wiring },
                     Plugboard = new PlugBoardSetting { Pairs = { "CJ" } },
                     BypassCharacters = { ' ', '-' },
                 },

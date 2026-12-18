@@ -161,6 +161,71 @@ namespace Conundrum.Server.Tests.Unit
         }
 
         [Fact]
+        public async Task Create_IgnoresTheRevisionInTheBody()
+        {
+            // Arrange
+            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with { Revision = 9 };
+
+            // Act
+            var result = await CreateTarget().Create(dto, CancellationToken.None);
+
+            // Assert
+            var body = Assert.IsType<CipherSettingDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
+            Assert.Equal(1, body.Revision);
+            Assert.Equal(1, _repository.All.Single().Revision);
+        }
+
+        [Fact]
+        public async Task Update_WithCurrentRevision_SavesAndBumpsIt()
+        {
+            // Arrange
+            var stored = await SeedAsync(UserA, "Before");
+            var target = CreateTarget(UserA);
+
+            // Act
+            var first = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Once" }, CancellationToken.None);
+            var second = await target.Update(stored.Id!, first.Value! with { Name = "Twice" }, CancellationToken.None);
+
+            // Assert
+            Assert.Equal(2, first.Value.Revision);
+            Assert.Equal(3, second.Value!.Revision);
+            Assert.Equal(("Twice", 3), (_repository.All.Single().Name, _repository.All.Single().Revision));
+        }
+
+        [Fact]
+        public async Task Update_WithStaleRevision_ReturnsConflictAndKeepsStored()
+        {
+            // Arrange: two copies loaded at revision 1; the first one is saved.
+            var stored = await SeedAsync(UserA, "Before");
+            var target = CreateTarget(UserA);
+            await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
+
+            // Act
+            var result = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Second" }, CancellationToken.None);
+
+            // Assert
+            var problem = Assert.IsType<ProblemDetails>(Assert.IsType<ConflictObjectResult>(result.Result).Value);
+            Assert.Equal(409, problem.Status);
+            Assert.Equal(("First", 2), (_repository.All.Single().Name, _repository.All.Single().Revision));
+        }
+
+        [Fact]
+        public async Task Update_WithoutRevision_AlwaysSaves()
+        {
+            // Arrange
+            var stored = await SeedAsync(UserA, "Before");
+            var target = CreateTarget(UserA);
+            await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
+
+            // Act
+            var result = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Second", Revision = null }, CancellationToken.None);
+
+            // Assert
+            Assert.Equal(3, result.Value!.Revision);
+            Assert.Equal("Second", _repository.All.Single().Name);
+        }
+
+        [Fact]
         public async Task Update_InvalidSetting_ReturnsValidationProblemAndKeepsStored()
         {
             // Arrange
@@ -270,9 +335,8 @@ namespace Conundrum.Server.Tests.Unit
             // Assert
             Assert.Equal("ATTACK AT DAWN", decoded.Value!.Output);
             Assert.NotEqual(preset.Value!.Output, encoded.Value.Output);
-            // The preset has no Model, so Core reads its rotors as legacy right-to-left
-            // and reports positions left to right.
-            Assert.Equal(new[] { "0:III", "1:II", "2:I" }, encoded.Value.Positions.Keys);
+            // The preset is an Enigma I with rotors I-II-III, keyed left to right.
+            Assert.Equal(new[] { "0:I", "1:II", "2:III" }, encoded.Value.Positions.Keys);
         }
 
         [Fact]

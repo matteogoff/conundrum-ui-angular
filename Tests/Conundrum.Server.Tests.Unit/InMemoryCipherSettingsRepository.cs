@@ -70,18 +70,23 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public Task<bool> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
+        public Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
-                if (!TryGetOwned(ownerUserId, id, out _))
+                if (!TryGetOwned(ownerUserId, id, out var current))
                 {
-                    return Task.FromResult(false);
+                    return Task.FromResult(ReplaceResult.NotFound);
+                }
+                if (expectedRevision is int expected && expected != current.Revision)
+                {
+                    return Task.FromResult(ReplaceResult.Conflict);
                 }
                 setting.Id = id;
                 setting.OwnerUserId = ownerUserId;
+                setting.Revision = current.Revision + 1;
                 _items[id] = Clone(setting);
-                return Task.FromResult(true);
+                return Task.FromResult(ReplaceResult.Replaced);
             }
         }
 
@@ -113,6 +118,16 @@ namespace Conundrum.Server.Tests.Unit
             {
                 return Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(
                     _items.Values.Where(s => s.OwnerUserId is null).Select(Clone).ToList());
+            }
+        }
+
+        public Task<long> DeleteTemplatesAsync(CancellationToken cancellationToken = default)
+        {
+            lock (_lock)
+            {
+                var templates = _items.Where(p => p.Value.OwnerUserId is null).Select(p => p.Key).ToList();
+                templates.ForEach(id => _items.Remove(id));
+                return Task.FromResult((long)templates.Count);
             }
         }
 

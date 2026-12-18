@@ -6,33 +6,49 @@ namespace conundrum_ui_angular.Server.Models
     /// <summary>
     /// Maps between <see cref="CipherSettingDto"/> and the Core <see cref="EnigmaMachineSetting"/>.
     /// </summary>
+    /// <remarks>
+    /// Both directions produce the current shape (model set, rotors left to right): settings stored in the legacy
+    /// shape are upgraded when they are read, and a request without a model is upgraded before it is stored.
+    /// </remarks>
     public static class CipherSettingMapper
     {
         /// <summary>
-        /// Maps a domain setting to its wire shape.
+        /// Maps a domain setting to its wire shape, upgrading a legacy setting first.
         /// </summary>
         public static CipherSettingDto ToDto(EnigmaMachineSetting setting)
         {
+            var current = EnigmaSettingUpgrader.Upgrade(setting);
+            var reflector = current.Reflector ?? new ReflectorSetting();
             return new CipherSettingDto(
-                setting.Id,
-                setting.Date,
-                setting.Type,
-                setting.Name,
-                setting.Summary,
-                new string(setting.BypassCharacters.ToArray()),
-                setting.Rotors.Select(r => new RotorSettingDto(
+                current.Id,
+                current.Date,
+                current.Type,
+                current.Name,
+                current.Summary,
+                new string(current.BypassCharacters.ToArray()),
+                current.Rotors.Select(r => new RotorSettingDto(
                     r.Name,
                     r.StartingPosition.ToString(),
                     r.Position,
                     r.RingSetting,
                     r.Map,
                     r.Notches)).ToList(),
-                new ReflectorSettingDto(setting.Reflector.Map, setting.Reflector.Name),
-                new List<string>(setting.Plugboard.Pairs));
+                new ReflectorSettingDto(
+                    reflector.Map,
+                    reflector.Name,
+                    reflector.StartingPosition.ToString(),
+                    reflector.Position,
+                    reflector.RingSetting,
+                    new List<string>(reflector.Pairs)),
+                new List<string>(current.Plugboard.Pairs),
+                current.Model,
+                current.Uhr is null ? null : new UhrSettingDto(current.Uhr.Position),
+                current.Revision);
         }
 
         /// <summary>
-        /// Maps a wire shape to a domain setting and validates it with <see cref="EnigmaSettingValidator"/>.
+        /// Maps a wire shape to a domain setting, validates it with <see cref="EnigmaSettingValidator"/> and upgrades a
+        /// legacy (model-less) setting to the current shape.
         /// </summary>
         /// <param name="dto">The incoming setting.</param>
         /// <param name="setting">The mapped setting, or <see langword="null"/> when there are errors.</param>
@@ -56,9 +72,27 @@ namespace conundrum_ui_angular.Server.Models
                     StartingPosition = r.StartingPosition[0],
                     Position = r.Position,
                     RingSetting = r.RingSetting,
-                    Map = r.Map,
-                    Notches = r.Notches,
+                    Map = r.Map ?? string.Empty,
+                    Notches = r.Notches ?? string.Empty,
                 });
+            }
+
+            ReflectorSetting? reflector = null;
+            if (dto.Reflector is { } rf)
+            {
+                if (rf.StartingPosition is not (null or { Length: 1 }))
+                {
+                    shapeErrors.Add("Reflector starting position must be a single letter.");
+                }
+                reflector = new ReflectorSetting
+                {
+                    Map = rf.Map ?? string.Empty,
+                    Name = rf.Name,
+                    StartingPosition = rf.StartingPosition is { Length: 1 } start ? start[0] : 'A',
+                    Position = rf.Position,
+                    RingSetting = rf.RingSetting,
+                    Pairs = rf.Pairs ?? new List<string>(),
+                };
             }
 
             var candidate = new EnigmaMachineSetting
@@ -68,14 +102,17 @@ namespace conundrum_ui_angular.Server.Models
                 Type = string.IsNullOrEmpty(dto.Type) ? EnigmaMachineSetting.MachineType : dto.Type,
                 Name = dto.Name,
                 Summary = dto.Summary,
+                Revision = dto.Revision ?? 1,
+                Model = string.IsNullOrEmpty(dto.Model) ? null : dto.Model,
                 BypassCharacters = (dto.BypassCharacters ?? string.Empty).ToList(),
                 Rotors = rotors,
-                Reflector = dto.Reflector is null ? null! : new ReflectorSetting { Map = dto.Reflector.Map, Name = dto.Reflector.Name },
+                Reflector = reflector!,
                 Plugboard = new PlugBoardSetting { Pairs = dto.Plugboard ?? new List<string>() },
+                Uhr = dto.Uhr is null ? null : new UhrSetting { Position = dto.Uhr.Position },
             };
 
             errors = shapeErrors.Count > 0 ? shapeErrors : EnigmaSettingValidator.Validate(candidate);
-            setting = errors.Count == 0 ? candidate : null;
+            setting = errors.Count == 0 ? EnigmaSettingUpgrader.Upgrade(candidate) : null;
             return setting != null;
         }
     }

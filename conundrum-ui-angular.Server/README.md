@@ -59,13 +59,27 @@ Angular client / Swagger
 | `GET` | `api/ciphersettings` | List stored Enigma settings (ordered by name). |
 | `GET` | `api/ciphersettings/{id}` | Get one setting (404 if unknown/malformed id). |
 | `POST` | `api/ciphersettings` | Create; validated (400 `ValidationProblemDetails`), returns 201 + `Location`. |
-| `PUT` | `api/ciphersettings/{id}` | Replace; 400 on validation/id mismatch, 404 if missing. |
+| `PUT` | `api/ciphersettings/{id}` | Replace and bump `revision`; 400 on validation/id mismatch, 404 if missing, 409 if the body's `revision` is stale. |
 | `DELETE` | `api/ciphersettings/{id}` | Delete; 204 or 404. |
+| `GET` | `api/v2/enigma/catalog` | Every Enigma model with its rotors, Greek wheels and reflectors, plus the Enigma-Uhr code tables and the UKW-D letter mapping. Cacheable (`Cache-Control: private, max-age=3600`). |
+| `POST` | `api/v2/enigma/keys` | Stateless key presses on an inline `setting` or a stored `cipherSettingId` (+ optional `revision`, 409 if stale), from optional `positions` (`"ADU"`, left to right) and `reflectorPosition`. Returns per key: output, positions, what stepped (incl. the double step) and the signal `path`; plus the final positions to send with the next batch. At most 500 keys. |
 
-Encoding is stateless: every request starts from the setting's starting
-positions, so sending the ciphertext back with the same `cipherSettingId`
+Encoding is stateless: every request starts from the positions it is given (or
+the setting's own), so sending the ciphertext back with the same setting
 decodes it. Letters are upper-cased; other characters must be in the setting's
 `bypassCharacters`.
+
+**Setting shape.** `model` is a catalog id (`EnigmaI`, `M4`, …) or `Custom`,
+and `rotors` run left to right. The API always answers in this shape: documents
+stored before models existed (no `model`, rotors right to left) are upgraded
+when read. A request without `model` is read in that legacy order and stored as
+`Custom`. For a catalog model the rotor and reflector `map`/`notches` may be
+left empty; the catalog supplies them.
+
+**Revisions.** Settings carry `revision`, 1 on create and +1 on each PUT
+(using a setting doesn't change it). A PUT with a stale `revision` returns 409
+and saves nothing; a PUT without one always saves. Documents with no stored
+revision count as revision 1.
 
 ### Document model
 
@@ -75,10 +89,13 @@ Settings live in the `Ciphers` collection as polymorphic documents:
 {
   "_id": ObjectId("..."), "_t": ["CipherSetting", "Enigma"],
   "date": "2026-09-27", "type": "Enigma", "name": "...", "summary": "...",
+  "ownerUserId": "...", "revision": 1, "model": "EnigmaI",
   "rotors": [{ "name": "I", "startingPosition": "A", "position": null,
                "ringSetting": 0, "map": "EKMF...", "notches": "Q" }],
-  "reflector": { "map": "YRUH...", "name": "B" },
+  "reflector": { "map": "YRUH...", "name": "B", "startingPosition": "A",
+                 "position": null, "ringSetting": 0, "pairs": [] },
   "plugboard": { "pairs": ["AB", "CD"] },
+  "uhr": null,
   "bypassCharacters": [" ", "-"]
 }
 ```
@@ -95,7 +112,7 @@ stays free of database attributes. Documents written by the old adapter (no
 | `ConnectionStrings:ConundrumDBConnection` | Key Vault (`ConnectionStrings--ConundrumDBConnection`), user secrets, env var, `appsettings.Development.json` | dev: `mongodb://localhost:27018` |
 | `Mongo:DatabaseName` | config, else `ConnectionStrings:ConundrumDBName` | `conundrum` |
 | `Mongo:CiphersCollection` | config | `Ciphers` |
-| `Mongo:SeedPresets` | config | `true` in Development |
+| `Mongo:SeedPresets` | config | `true` in Development. Seeds the preset templates when there are none, and replaces templates stored in the legacy shape. |
 
 For Cosmos DB for MongoDB the connection string must include
 `retryWrites=false`. Never commit credentials.

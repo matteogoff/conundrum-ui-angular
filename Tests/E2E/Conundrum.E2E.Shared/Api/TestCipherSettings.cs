@@ -39,7 +39,8 @@ namespace Conundrum.E2E.Shared.Api
                     new("III", "A", null, 0, "BDFHJLCPRTXVZNYEIWGAKMUSQO", "V"),
                 },
                 Reflector: new ReflectorSetting("YRUHQSLDPXNGOKMIEBFZCWVJAT", "B"),
-                Plugboard: new List<string> { "AB", "CD" });
+                Plugboard: new List<string> { "AB", "CD" },
+                Model: "EnigmaI");
         }
     }
 }

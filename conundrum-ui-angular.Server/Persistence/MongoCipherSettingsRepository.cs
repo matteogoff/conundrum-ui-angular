@@ -71,16 +71,38 @@ namespace conundrum_ui_angular.Server.Persistence
         }
 
         /// <inheritdoc />
-        public async Task<bool> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
+        public async Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
         {
             if (!ObjectId.TryParse(id, out _))
             {
-                return false;
+                return ReplaceResult.NotFound;
             }
+
+            int expected;
+            if (expectedRevision is int given)
+            {
+                expected = given;
+            }
+            else
+            {
+                var current = await GetAsync(ownerUserId, id, cancellationToken);
+                if (current is null)
+                {
+                    return ReplaceResult.NotFound;
+                }
+                expected = current.Revision;
+            }
+
             setting.Id = id;
             setting.OwnerUserId = ownerUserId;
-            var result = await _enigma.ReplaceOneAsync(s => s.Id == id && s.OwnerUserId == ownerUserId, setting, cancellationToken: cancellationToken);
-            return result.MatchedCount == 1;
+            setting.Revision = expected + 1;
+            var owned = Filter.Eq(s => s.Id, id) & Filter.Eq(s => s.OwnerUserId, ownerUserId);
+            var result = await _enigma.ReplaceOneAsync(owned & RevisionIs(expected), setting, cancellationToken: cancellationToken);
+            if (result.MatchedCount == 1)
+            {
+                return ReplaceResult.Replaced;
+            }
+            return await _enigma.Find(owned).AnyAsync(cancellationToken) ? ReplaceResult.Conflict : ReplaceResult.NotFound;
         }
 
         /// <inheritdoc />
@@ -114,6 +136,13 @@ namespace conundrum_ui_angular.Server.Persistence
         }
 
         /// <inheritdoc />
+        public async Task<long> DeleteTemplatesAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await _enigma.DeleteManyAsync(s => s.OwnerUserId == null, cancellationToken);
+            return result.DeletedCount;
+        }
+
+        /// <inheritdoc />
         public async Task EnsureIndexesAsync(CancellationToken cancellationToken = default)
         {
             // Cosmos DB for MongoDB only indexes _id by default, and sorting requires an index on the sort field.
@@ -122,6 +151,13 @@ namespace conundrum_ui_angular.Server.Persistence
                 .Ascending(s => s.OwnerUserId)
                 .Ascending(s => s.Name));
             await _collection.Indexes.CreateOneAsync(byOwnerAndName, cancellationToken: cancellationToken);
+        }
+
+        // Documents written before revisions existed have no revision element; they count as revision 1.
+        private static FilterDefinition<EnigmaMachineSetting> RevisionIs(int revision)
+        {
+            var filter = Filter.Eq(s => s.Revision, revision);
+            return revision == 1 ? filter | Filter.Exists(s => s.Revision, false) : filter;
         }
     }
 }
