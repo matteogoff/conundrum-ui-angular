@@ -70,12 +70,15 @@ namespace conundrum_ui_angular.Server.Controllers
             }
 
             setting!.OwnerUserId = _currentUser.Id;
+            setting.Revision = 1;
             var created = await _repository.CreateAsync(setting, cancellationToken);
             return CreatedAtAction(nameof(Get), new { id = created.Id }, CipherSettingMapper.ToDto(created));
         }
 
         /// <summary>
-        /// Replaces one of the user's settings.
+        /// Replaces one of the user's settings and bumps its revision. When the body carries a
+        /// <see cref="CipherSettingDto.Revision"/> that is no longer the stored one, nothing is saved and the answer
+        /// is 409; without a revision the save always wins.
         /// </summary>
         [HttpPut("{id}")]
         public async Task<ActionResult<CipherSettingDto>> Update(string id, CipherSettingDto dto, CancellationToken cancellationToken)
@@ -89,9 +92,17 @@ namespace conundrum_ui_angular.Server.Controllers
                 return SettingValidationProblem(errors);
             }
 
-            return await _repository.ReplaceAsync(_currentUser.Id, id, setting!, cancellationToken)
-                ? CipherSettingMapper.ToDto(setting!)
-                : NotFound();
+            return await _repository.ReplaceAsync(_currentUser.Id, id, setting!, dto.Revision, cancellationToken) switch
+            {
+                ReplaceResult.Replaced => CipherSettingMapper.ToDto(setting!),
+                ReplaceResult.Conflict => Conflict(new ProblemDetails
+                {
+                    Title = "Setting changed",
+                    Detail = "This setting was saved somewhere else after you loaded it. Reload it, then make your change again.",
+                    Status = StatusCodes.Status409Conflict,
+                }),
+                _ => NotFound(),
+            };
         }
 
         /// <summary>

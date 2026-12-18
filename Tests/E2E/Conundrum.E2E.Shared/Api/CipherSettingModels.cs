@@ -13,7 +13,9 @@ namespace Conundrum.E2E.Shared.Api
         string? BypassCharacters,
         List<RotorSetting> Rotors,
         ReflectorSetting Reflector,
-        List<string>? Plugboard);
+        List<string>? Plugboard,
+        string? Model = null,
+        int? Revision = null);
 
     /// <summary>
     /// A rotor within a <see cref="CipherSetting"/>.

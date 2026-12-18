@@ -14,9 +14,10 @@ web/hosting/persistence layer.
 
 ## Project map
 
-- **`Controllers/`** — `[ApiController]` endpoints under `api/[controller]`:
-  `EncryptController` (`POST api/encrypt`) and `CipherSettingsController` (CRUD on
-  `api/ciphersettings`), plus `CipherSettingsOptions` (per-user cap). Keep them
+- **`Controllers/`** — `[ApiController]` endpoints: `EncryptController`
+  (`POST api/encrypt`), `CipherSettingsController` (CRUD on
+  `api/ciphersettings`, plus `CipherSettingsOptions` for the per-user cap), and
+  `EnigmaController` (`api/v2/enigma`: `GET catalog`, `POST keys`). Keep them
   thin: map/validate, delegate, shape the DTO.
 - **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
   Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
@@ -27,9 +28,11 @@ web/hosting/persistence layer.
   class maps), and `CipherSettingsInitializer` (indexes + optional template
   seeding at startup).
 - **`Factory/`** — `EnigmaMachineFactory`: preset `EnigmaMachineSetting`s
-  (`CreateSetting`) and machines built from them (`Create`).
-- **`Models/`** — web DTOs: `CipherSettingDto` (+ rotor/reflector records),
-  `CipherSettingMapper`, `EncodeRequest`/`EncodeResponse`.
+  (`CreateSetting`, wirings from Core's `EnigmaCatalog`) and machines built from
+  them (`Create`).
+- **`Models/`** — web DTOs: `CipherSettingDto` (+ rotor/reflector/Uhr records),
+  `CipherSettingMapper`, `EncodeRequest`/`EncodeResponse`, `EnigmaCatalogDto`,
+  and `KeysRequest`/`KeysResponse` (`KeysModels.cs`).
 - **`Program.cs`** — bootstrap, DI, middleware pipeline.
 
 ## Key facts (read before editing)
@@ -66,7 +69,8 @@ web/hosting/persistence layer.
   `conundrumdb-dev`. Use `ConnectionStrings__ConundrumDBConnection` env var to
   force local Mongo.
 - **`Mongo:SeedPresets`** (true in Development) inserts the two preset templates
-  when no templates exist — against whatever database the connection string names.
+  when no templates exist, and replaces templates still in the legacy shape —
+  against whatever database the connection string names.
 - **Mongo concerns stay here.** `Conundrum.Model` is storage-agnostic (string
   ids, no attributes); `MongoMappings.Register()` maps `Id` ↔ ObjectId, sets the
   `_t` discriminator (`Enigma`, `Caesar`), camelCases element names, stores
@@ -74,9 +78,21 @@ web/hosting/persistence layer.
 - **Two model families exist** — web DTOs in `conundrum_ui_angular.Server.Models`
   and domain types in `Conundrum.Model`. Never return `Conundrum.Model` types from
   a controller; map through `CipherSettingMapper`.
-- **Machines are stateful**, so `EncryptController` builds a fresh machine per
-  request (from the stored setting or the preset). Encoding therefore always
-  starts at the setting's starting positions; that's what makes decode = encode.
+- **Machines are stateful**, so every request builds a fresh machine (from the
+  stored setting, an inline one or the preset). `api/encrypt` starts at the
+  setting's positions; `api/v2/enigma/keys` starts at the `positions` the client
+  sends and returns where the wheels end up. The server keeps no session.
+- **Setting shape.** `Model` set and rotors **left to right**. Documents without
+  a `Model` are legacy (rotors right to left): `CipherSettingMapper.ToDto`
+  upgrades them on read (via Core's `EnigmaSettingUpgrader`), `TryToDomain`
+  upgrades a model-less request before it's stored, and `UserProvisioner`
+  upgrades template copies. Never store a new setting without `Model`.
+- **Revisions (optimistic concurrency).** `CipherSetting.Revision` is 1 on
+  create and +1 on every PUT; `ReplaceAsync` filters on the expected revision
+  and returns `ReplaceResult.Conflict` → 409. A PUT without `revision` reads the
+  current one and always wins. Documents with no `revision` element count as 1
+  (`RevisionIs` in the Mongo repository). `TouchAsync` (last-used date) never
+  changes the revision.
 - **Validation** uses `EnigmaSettingValidator` (Core) through
   `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
   (400). Invalid characters in encode input also return 400.
@@ -104,7 +120,9 @@ web/hosting/persistence layer.
 
 ### A new Enigma preset
 Add a value to `EnigmaPreset` and a `switch` arm in
-`EnigmaMachineFactory.CreateSetting`. Seeding picks it up automatically.
+`EnigmaMachineFactory.CreateSetting`; set `Model` and take wirings from
+`EnigmaCatalog`. Seeding picks it up only in a database with no templates, so
+existing databases keep their old templates (delete them to reseed).
 
 ### A new persisted entity
 1. Model it in `Conundrum.Model` (string `Id`, plain get/set properties).

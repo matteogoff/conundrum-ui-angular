@@ -11,18 +11,33 @@ export interface RotorSetting {
   startingPosition: string;
   /** Saved 0-based position; omit/null to start at `startingPosition`. */
   position?: number | null;
-  /** 0-25; accepted and stored but not yet applied by the engine. */
+  /** Ring setting (Ringstellung), 0-25: 0 is ring A. */
   ringSetting: number;
-  /** 26-character substitution wiring, e.g. "EKMFLGDQVZNTOWYHXUSPAIBRCJ". */
+  /** 26-character substitution wiring, e.g. "EKMFLGDQVZNTOWYHXUSPAIBRCJ". May be empty for a catalog model. */
   map: string;
-  /** Turnover/notch letters, e.g. "Q". */
+  /** Turnover letters, e.g. "Q". May be empty for a catalog model. */
   notches: string;
 }
 
 export interface ReflectorSetting {
-  /** 26-character wiring that pairs letters (A→Y implies Y→A). */
+  /** 26-character wiring that pairs letters (A→Y implies Y→A). May be empty for a catalog model. */
   map: string;
+  /** e.g. "B", "C-thin", or "D" for the rewirable UKW-D. */
   name: string;
+  /** Settable reflectors only: the start letter. */
+  startingPosition?: string;
+  /** Settable reflectors only: the saved 0-based position. */
+  position?: number | null;
+  /** Settable reflectors only: the ring setting, 0-25. */
+  ringSetting?: number;
+  /** UKW-D only: the twelve plug pairs in German (key sheet) notation; J-Y is implied. */
+  pairs?: string[];
+}
+
+/** The Enigma-Uhr attached to the plugboard. */
+export interface UhrSetting {
+  /** Dial position 0-39; 0 behaves like ordinary cables. */
+  position: number;
 }
 
 /** Plugboard pairs, e.g. `["AB", "CD"]` swaps A↔B and C↔D. */
@@ -42,7 +57,21 @@ export interface CipherSettingBase {
 }
 
 export interface EnigmaMachineSetting extends CipherSettingBase {
+  /**
+   * Model id from `GET /api/v2/enigma/catalog` (e.g. "EnigmaI", "M4") or "Custom".
+   * The API always returns it. When it is omitted on save, the rotors are read
+   * in the legacy right-to-left order and stored as "Custom".
+   */
+  model?: string;
+  /** Left to right (slow to fast); on the M4 the Greek wheel comes first. */
   rotors: RotorSetting[];
   reflector: ReflectorSetting;
+  /** With an Uhr attached, the order of the pairs is the cabling order. */
   plugboard: PlugBoardSetting;
+  uhr?: UhrSetting | null;
+  /**
+   * Edit count, starting at 1. Send back the one you loaded: saving a stale
+   * revision answers 409. Omit to overwrite whatever is stored.
+   */
+  revision?: number;
 }

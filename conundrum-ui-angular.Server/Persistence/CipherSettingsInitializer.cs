@@ -1,4 +1,6 @@
 using conundrum_ui_angular.Server.Factories;
+using Conundrum.Enigma;
+using Conundrum.Model;
 using Microsoft.Extensions.Options;
 
 namespace conundrum_ui_angular.Server.Persistence
@@ -34,13 +36,24 @@ namespace conundrum_ui_angular.Server.Persistence
                 await _repository.EnsureIndexesAsync(cancellationToken);
 
                 // Templates have no owner; each user gets their own copies on first sign-in (see UserProvisioner).
-                if (_options.Value.SeedPresets && (await _repository.ListTemplatesAsync(cancellationToken)).Count == 0)
+                // Templates seeded before machine models existed are replaced, so new users get the current presets.
+                if (_options.Value.SeedPresets)
                 {
-                    foreach (var preset in Enum.GetValues<EnigmaPreset>())
+                    var templates = await _repository.ListTemplatesAsync(cancellationToken);
+                    if (templates.Any(EnigmaSettingUpgrader.IsLegacy))
                     {
-                        await _repository.CreateAsync(EnigmaMachineFactory.CreateSetting(preset), cancellationToken);
+                        var deleted = await _repository.DeleteTemplatesAsync(cancellationToken);
+                        _logger.LogInformation("Deleted {Count} preset templates in the legacy shape", deleted);
+                        templates = Array.Empty<EnigmaMachineSetting>();
                     }
-                    _logger.LogInformation("Seeded {Count} preset templates", Enum.GetValues<EnigmaPreset>().Length);
+                    if (templates.Count == 0)
+                    {
+                        foreach (var preset in Enum.GetValues<EnigmaPreset>())
+                        {
+                            await _repository.CreateAsync(EnigmaMachineFactory.CreateSetting(preset), cancellationToken);
+                        }
+                        _logger.LogInformation("Seeded {Count} preset templates", Enum.GetValues<EnigmaPreset>().Length);
+                    }
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

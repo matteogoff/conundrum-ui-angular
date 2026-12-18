@@ -40,10 +40,17 @@ namespace conundrum_ui_angular.Server.Persistence
         Task CreateManyAsync(IReadOnlyCollection<EnigmaMachineSetting> settings, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Replaces one of the owner's settings, keeping it owned by <paramref name="ownerUserId"/>.
+        /// Replaces one of the owner's settings, keeping it owned by <paramref name="ownerUserId"/>, if it is still at
+        /// <paramref name="expectedRevision"/>. On success <paramref name="setting"/> gets the id, owner and new
+        /// revision (one more than before).
         /// </summary>
-        /// <returns><see langword="true"/> if the owner had a setting with <paramref name="id"/> and it was replaced.</returns>
-        Task<bool> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, CancellationToken cancellationToken = default);
+        /// <param name="ownerUserId">The owner.</param>
+        /// <param name="id">The setting to replace.</param>
+        /// <param name="setting">The new contents.</param>
+        /// <param name="expectedRevision">The revision the caller based its change on, or <see langword="null"/> to
+        /// replace whatever revision is stored (last write wins).</param>
+        /// <param name="cancellationToken">Cancels the operation.</param>
+        Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes one of the owner's settings.
@@ -64,8 +71,29 @@ namespace conundrum_ui_angular.Server.Persistence
         Task<IReadOnlyList<EnigmaMachineSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Deletes every preset template (settings with no owner). Users' copies are not affected.
+        /// </summary>
+        /// <returns>How many templates were deleted.</returns>
+        Task<long> DeleteTemplatesAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Creates the indexes the queries rely on. Idempotent.
         /// </summary>
         Task EnsureIndexesAsync(CancellationToken cancellationToken = default);
+    }
+
+    /// <summary>
+    /// The outcome of <see cref="ICipherSettingsRepository.ReplaceAsync"/>.
+    /// </summary>
+    public enum ReplaceResult
+    {
+        /// <summary>The setting was replaced.</summary>
+        Replaced,
+
+        /// <summary>The owner has no setting with that id.</summary>
+        NotFound,
+
+        /// <summary>The setting exists but has been saved since the expected revision.</summary>
+        Conflict,
     }
 }

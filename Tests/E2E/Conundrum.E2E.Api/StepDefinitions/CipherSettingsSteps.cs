@@ -29,7 +29,9 @@ namespace Conundrum.E2E.Api.StepDefinitions
         [Given(@"^the draft cipher setting has (.+)$")]
         public void GivenTheDraftHasAProblem(string problem)
         {
-            var draft = _context.Draft;
+            // A Custom machine carries its own wirings, so these problems reach the wiring rules rather than the
+            // catalog's (which would reject an unknown reflector or the wrong rotor count first).
+            var draft = _context.Draft with { Model = "Custom" };
             var firstRotor = draft.Rotors[0];
             _context.Draft = problem switch
             {
@@ -188,11 +190,12 @@ namespace Conundrum.E2E.Api.StepDefinitions
         }
 
         // Records holding lists don't compare by value, so compare the wire representation instead.
+        // The server assigns the revision, so it isn't part of the comparison.
         private static void AssertSameSetting(CipherSetting expected, CipherSetting actual)
         {
             Assert.Equal(
-                JsonSerializer.Serialize(expected, CipherSettingsApi.Json),
-                JsonSerializer.Serialize(actual, CipherSettingsApi.Json));
+                JsonSerializer.Serialize(expected with { Revision = null }, CipherSettingsApi.Json),
+                JsonSerializer.Serialize(actual with { Revision = null }, CipherSettingsApi.Json));
         }
 
         private static List<RotorSetting> Replace(List<RotorSetting> rotors, int index, RotorSetting rotor)

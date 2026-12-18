@@ -80,6 +80,8 @@ The mockup (v2) demonstrates all of these. Its demo engine passes every tier A/B
 
 ### Phase 2: Server API
 
+**Status: built.** The endpoints are versioned as `GET /api/v2/enigma/catalog` and `POST /api/v2/enigma/keys` (see the additions below); settings carry `model`, `uhr`, `revision` and the reflector's position, ring and UKW-D pairs. Details: the server [README](../../conundrum-ui-angular.Server/README.md).
+
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/enigma/catalog` | Models, rotors (name, wiring, turnover letters, allowed models), Greek wheels and reflectors. The client builds its rotor box and validation from this, so wirings are never hard-coded in TypeScript. |

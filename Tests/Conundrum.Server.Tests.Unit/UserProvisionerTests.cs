@@ -1,3 +1,5 @@
+using Conundrum.Enigma.Catalog;
+using Conundrum.Model;
 using conundrum_ui_angular.Server.Factories;
 using conundrum_ui_angular.Server.Users;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -106,6 +108,33 @@ namespace Conundrum.Server.Tests.Unit
             Assert.Equal(2, a.Count);
             Assert.Equal(2, b.Count);
             Assert.Empty(a.Select(s => s.Id).Intersect(b.Select(s => s.Id)));
+        }
+
+        [Fact]
+        public async Task EnsureProvisioned_LegacyTemplate_IsCopiedInTheCurrentShapeAtRevisionOne()
+        {
+            // Arrange: a template stored before machine models existed (rotors right to left).
+            var legacy = new EnigmaMachineSetting
+            {
+                Name = "Zz legacy",
+                Revision = 5,
+                Rotors =
+                {
+                    new RotorSetting { Name = "III", Map = "BDFHJLCPRTXVZNYEIWGAKMUSQO", Notches = "V" },
+                    new RotorSetting { Name = "I", Map = "EKMFLGDQVZNTOWYHXUSPAIBRCJ", Notches = "Q" },
+                },
+                Reflector = new ReflectorSetting { Name = "B", Map = "YRUHQSLDPXNGOKMIEBFZCWVJAT" },
+            };
+            await _settings.CreateAsync(legacy);
+
+            // Act
+            await CreateTarget().EnsureProvisionedAsync(new FakeCurrentUser("user-a"));
+
+            // Assert
+            var copy = (await _settings.ListAsync("user-a")).Single(s => s.Name == "Zz legacy");
+            Assert.Equal(EnigmaModels.Custom, copy.Model);
+            Assert.Equal(new[] { "I", "III" }, copy.Rotors.Select(r => r.Name));
+            Assert.Equal(1, copy.Revision);
         }
     }
 }

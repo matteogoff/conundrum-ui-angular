@@ -32,12 +32,13 @@ Content-Type: application/json
   "name": "Enigma I (I-II-III, B)",
   "summary": "Created from the .http file",
   "bypassCharacters": " -",
+  "model": "EnigmaI",
   "rotors": [
-    { "name": "I",   "startingPosition": "A", "ringSetting": 0, "map": "EKMFLGDQVZNTOWYHXUSPAIBRCJ", "notches": "Q" },
-    { "name": "II",  "startingPosition": "A", "ringSetting": 0, "map": "AJDKSIRUXBLHWTMCQGZNPYFVOE", "notches": "E" },
-    { "name": "III", "startingPosition": "A", "ringSetting": 0, "map": "BDFHJLCPRTXVZNYEIWGAKMUSQO", "notches": "V" }
+    { "name": "I",   "startingPosition": "A", "ringSetting": 0 },
+    { "name": "II",  "startingPosition": "A", "ringSetting": 0 },
+    { "name": "III", "startingPosition": "A", "ringSetting": 0 }
   ],
-  "reflector": { "name": "B", "map": "YRUHQSLDPXNGOKMIEBFZCWVJAT" },
+  "reflector": { "name": "B" },
   "plugboard": ["AB", "CD"]
 }
 
@@ -54,6 +55,61 @@ X-Test-User: {{testUser}}
 Content-Type: application/json
 
 { "input": "ATTACK AT DAWN", "cipherSettingId": "{{create.response.body.$.id}}" }
+
+### Rename the created setting (send the revision you loaded; a stale one answers 409)
+PUT {{host}}/api/ciphersettings/{{create.response.body.$.id}}
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "id": "{{create.response.body.$.id}}",
+  "revision": {{create.response.body.$.revision}},
+  "date": "2026-09-27",
+  "name": "Enigma I (renamed)",
+  "model": "EnigmaI",
+  "rotors": [
+    { "name": "I",   "startingPosition": "A", "ringSetting": 0 },
+    { "name": "II",  "startingPosition": "A", "ringSetting": 0 },
+    { "name": "III", "startingPosition": "A", "ringSetting": 0 }
+  ],
+  "reflector": { "name": "B" },
+  "plugboard": ["AB", "CD"]
+}
+
+### The Enigma catalog: models, rotors, reflectors, Uhr and UKW-D tables
+GET {{host}}/api/v2/enigma/catalog
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Accept: application/json
+
+### Press keys on an inline machine (textbook check: AAAAA -> BDZGO)
+# @name keys
+POST {{host}}/api/v2/enigma/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "date": "2026-12-17", "name": "Draft", "model": "EnigmaI",
+    "rotors": [
+      { "name": "I", "startingPosition": "A", "ringSetting": 0 },
+      { "name": "II", "startingPosition": "A", "ringSetting": 0 },
+      { "name": "III", "startingPosition": "A", "ringSetting": 0 }
+    ],
+    "reflector": { "name": "B" }
+  },
+  "input": "AAAAA"
+}
+
+### Press more keys on the stored setting, carrying on from given positions (ADU -> ADV -> AEW -> BFX)
+POST {{host}}/api/v2/enigma/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{ "cipherSettingId": "{{create.response.body.$.id}}", "positions": "ADU", "input": "HEL" }
 
 ### Delete the created setting
 DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}
