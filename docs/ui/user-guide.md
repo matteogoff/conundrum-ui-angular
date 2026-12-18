@@ -1,21 +1,24 @@
 # Conundrum user guide (mock)
 
-Status: **draft, 2026-12-05.** This guide describes the **planned** Enigma UI in
-[`enigma-ui-mockup.html`](enigma-ui-mockup.html) (see [enigma-ui-plan.md](enigma-ui-plan.md)), not
-the UI that ships today. Button and field names match the mockup; open it in a browser to try each
-step. Where today's app behaves differently, a **Today** note says so.
+Status: **draft, 2026-12-05; revised 2026-12-18 for Caesar and the Settings / Messages split.** This
+guide describes the **planned** UI (see [enigma-ui-plan.md](enigma-ui-plan.md)), not the UI that
+ships today. The mockup, [`enigma-ui-mockup.html`](enigma-ui-mockup.html), shows the Enigma screens;
+open it in a browser to see the controls. Where today's app behaves differently, a **Today** note
+says so.
 
-The worked examples use a real wartime key: the Army message of 7 July 1941 ("Barbarossa", reference
-**A2** in [enigma-models-reference.md](enigma-models-reference.md)). Their output is only correct
-once the historically accurate engine (plan phase 1) is in place.
+The Enigma examples use a real wartime key: the Army message of 7 July 1941 ("Barbarossa",
+reference **A2** in [enigma-models-reference.md](enigma-models-reference.md)). Their output is
+only correct once the historically accurate engine (plan phase 1) is in place.
 
 **Contents**
 
 1. [Initial sign-up and setup](#1-initial-sign-up-and-setup)
-2. [Modifying a cipher setting](#2-modifying-a-cipher-setting)
+2. [Changing a cipher setting](#2-changing-a-cipher-setting)
 3. [Encrypting a message](#3-encrypting-a-message)
 4. [Decrypting a message](#4-decrypting-a-message)
-5. [Troubleshooting](#5-troubleshooting)
+5. [Using a Caesar setting](#5-using-a-caesar-setting)
+6. [Managing your messages](#6-managing-your-messages)
+7. [Troubleshooting](#7-troubleshooting)
 
 ## Getting around
 
@@ -23,14 +26,21 @@ Conundrum has two pages, both in the top bar:
 
 | Page | What it is for |
 | --- | --- |
-| **Encrypt / Decrypt** | The machine. You type on it, the lamps light, and the tape records what goes in and out. |
-| **Settings Config** | The key sheet. Choose the machine model, rotors, rings, start positions and plugboard, then save them as a named **cipher setting**. |
+| **Settings** | The key sheet. Create, edit and delete your **cipher settings**, and try one out before you save it. This is the only place a setting can change. |
+| **Messages** | The machine. Each message is a tab, started from a saved setting. You type on it, and the tape records what goes in and out. |
 
-The top bar also shows **Active channel** (the machine tab you are typing on) and **Sign out**.
+The top bar also shows **Active message** (the message tab you are typing on) and **Sign out**.
 
-An Enigma is **reciprocal**: the same setting, started from the same rotor positions, turns
-plaintext into ciphertext and ciphertext back into plaintext. So encrypting and decrypting are
-the same action. The only thing that matters is that both ends start from the same key.
+Conundrum has two cipher types:
+
+- **Enigma** is **reciprocal**: the same setting, started from the same rotor positions, turns
+  plaintext into ciphertext and ciphertext back into plaintext. Encrypting and decrypting are the
+  same action. All that matters is that both ends start from the same key.
+- **Caesar** is **not reciprocal**. To read a Caesar message you switch the machine to
+  **Decrypt**, with the same setting and start position as the sender. See
+  [section 5](#5-using-a-caesar-setting).
+
+Encryption always happens on the Conundrum server, so you need to be online and signed in.
 
 ---
 
@@ -46,7 +56,7 @@ Microsoft account** (Outlook.com, Hotmail, Live, Xbox) or **work or school accou
    account uses it).
 3. On your first visit Microsoft may ask you to let Conundrum sign you in and read your basic
    profile. Choose **Accept**.
-4. You return to Conundrum on the **Encrypt / Decrypt** page.
+4. You return to Conundrum.
 
 You stay signed in in that browser until you choose **Sign out** or the session expires.
 
@@ -54,14 +64,28 @@ You stay signed in in that browser until you choose **Sign out** or the session 
 
 Your account is created automatically on your first request:
 
-- Two **starter settings** are copied into your account: **One rotor preset** and **Three rotor
-  preset**. They are yours to use, edit or delete; changing them never affects anyone else.
+- Two Enigma **starter settings** are copied into your account: **One rotor preset** and **Three
+  rotor preset**. They are yours to use, edit or delete; changing them never affects anyone else.
 - Your settings are **private**. Nobody else can see or use them, and you can't see theirs.
 - You can store up to **50** cipher settings.
 
-### 1.3 Create your first cipher setting
+### 1.3 Find your way around Settings
 
-We'll enter the 1941 key sheet. Go to **Settings Config**.
+Go to **Settings**. The **Saved settings** list shows every setting you own, of every type. Each
+one has a type badge (**Enigma** or **Caesar**) and a one-line summary of its key, plus three
+actions:
+
+- **Edit** loads it into the form.
+- **New message** opens the **Messages** page with a new message on that setting.
+- **Delete** removes it.
+
+A setting of a type this version of the app can't handle is greyed out and marked **Not supported
+in this version**. You can't edit it or start a message from it, but it stays in your account.
+
+### 1.4 Create your first Enigma setting
+
+We'll enter the 1941 key sheet. In **Settings**, choose **New setting**, then pick **Enigma** as the
+cipher type. The form opens with **Name** and **Summary** at the top and the Enigma controls below.
 
 **Model.** Pick **Enigma I** (Army and Air Force). The card lists what the model has: three rotors
 chosen from I–V, reflector A, B or C, and a plugboard.
@@ -74,7 +98,7 @@ chosen from I–V, reflector A, B or C, and a plugboard.
 3. Set each rotor's **Ring** wheel: **02, 21, 12**. The **A–Z / 01–26** toggle switches the
    display, so this is the same as **B, U, L**.
 4. Set each rotor's **Start** wheel: **B, L, A**. These are the letters that show in the machine's
-   windows before the first key press.
+   windows when a new message starts.
 
 To turn a wheel, scroll on it, drag it, use ▲/▼, press ↑/↓, or type a letter to jump straight to it.
 
@@ -86,83 +110,113 @@ To turn a wheel, scroll on it, drag it, use ▲/▼, press ↑/↓, or type a le
 - **Random 10** plugs ten random cables, **Clear** removes them all, and the counter shows how many
   are in use (10 is usual; 13 is the maximum).
 
-**Save it:**
+The panel beside the form shows a live key-sheet summary, so you can check everything at a glance.
+
+### 1.5 Try it before you save
+
+The **Test** panel in the form lets you type a few letters on the setting as it stands, saved or
+not. Type `AUFKLXABTEILUNG` and check that the output starts `EDPUDNRGYS`. Clear the panel to
+start again from the setting's start positions.
+
+The Test panel is only a check. It never creates a message, and nothing you type there is kept.
+
+### 1.6 Save it
 
 1. **Name**: `Barbarossa 1941`.
 2. **Summary**: `Army key, 7 Jul 1941. II-IV-V, UKW B`.
 3. Choose **Save setting**. `Saved “Barbarossa 1941”.` appears, and the setting is added to
    **Saved settings**.
 
-The panel beside the form shows a live key-sheet summary, so you can check everything at a glance
-before saving.
+Choose **Cancel** to throw the form away instead. Your unsaved form is kept if you go to
+**Messages** and come back, or reload the page, in the same browser tab.
 
-> **Today:** Settings Config edits only **Name**, **Summary**, **Starting positions** and
-> **Plugboard pairs**. The rotors are always I-II-III with reflector B.
+> **Today:** the page is called **Settings Config** and only handles Enigma. It edits only
+> **Name**, **Summary**, **Starting positions** and **Plugboard pairs**. The rotors are always
+> I-II-III with reflector B.
 
 ---
 
-## 2. Modifying a cipher setting
+## 2. Changing a cipher setting
 
 ### 2.1 Edit a saved setting
 
-1. Go to **Settings Config**.
-2. In **Saved settings**, choose **Edit** on the setting. Its values load into the configurator.
-3. Change what you need (model, wheels, rings, start, plugboard, name or summary).
-4. Choose **Save changes**, or **Cancel** to throw your edits away.
+1. Go to **Settings**.
+2. In **Saved settings**, choose **Edit** on the setting. Its values load into the form.
+3. Change what you need: name, summary, or any of the cipher's own controls.
+4. Use the **Test** panel to check the result, if you like.
+5. Choose **Save changes**, or **Cancel** to throw your edits away.
 
 **Example.** The next day's key sheet keeps the rotors but rewires the plugboard. Edit
 **Barbarossa 1941**, choose **Clear** on the plugboard, enter the new pairs, then **Save changes**.
 
 > **Changing a setting changes the cipher.** Messages encrypted with the old version won't decrypt
-> with the new one. To keep both, rename the edited copy and save it as a new setting (below)
-> instead of overwriting.
+> with the new one. To keep both, save the edited version as a new setting (below) instead of
+> overwriting.
 
 ### 2.2 Save a copy instead of overwriting
 
-Editing works on a draft. To keep the original, change the **Name** before saving, or open the
-draft straight on the machine with **▶ Open channel from draft** to try it without saving at all.
+To keep the original, change the **Name** before saving. The edited version is saved as a new
+setting, and the original stays as it was.
 
-### 2.3 What happens to channels already using the setting
+### 2.3 What happens to messages already using the setting
 
-Each open machine tab (a **channel**) keeps its own frozen copy of the key it was opened with, so
-an edit never changes a message halfway through. Instead, the channel shows a banner:
+Each open message keeps its own frozen copy of the key it was started with, so an edit never
+changes a message halfway through. Instead, the message shows a banner:
 
-> “Barbarossa 1941” was edited (rev 4 → 5). **Re-key this channel** · **Keep my copy**
+> “Barbarossa 1941” was edited (rev 4 → 5). **Re-key this message** · **Keep my copy**
 
-- **Re-key this channel** loads the new version, resets the rotors to its start positions, and
+- **Re-key this message** loads the new version, resets the machine to its start positions, and
   marks the tape so you can see where the key changed.
 - **Keep my copy** carries on with the old key and hides the banner until the next edit.
 
-This works across browser tabs and windows too: an edit made in one tab flags channels in the others.
+This works across browser tabs and windows too: an edit made in one tab flags messages in the others.
 
 ### 2.4 Delete a setting
 
-Choose **Delete** on the setting in **Saved settings**. Open channels keep their copy and show:
+Choose **Delete** on the setting in **Saved settings**. Open messages keep their copy and show:
 
-> “Barbarossa 1941” was deleted. This channel keeps its copy. **Save as new setting**
+> “Barbarossa 1941” was deleted. This message keeps its copy.
 
 ### 2.5 If someone else changed it first
 
 If the same setting was saved from another tab or device since you started editing, **Save
-changes** is refused rather than silently overwriting the other change. Reload the setting, then
-make your edit again.
+changes** is refused rather than silently overwriting the other change. Conundrum offers to
+reload the latest version. Reload it, then make your edit again.
 
 ---
 
 ## 3. Encrypting a message
 
-### 3.1 Open a channel
+### 3.1 Start a message
 
-A **channel** is one machine on the **Encrypt / Decrypt** page, keyed from one setting. You can have
-several open as tabs. Each has its own rotor positions, tape and undo history.
+A **message** is one machine on the **Messages** page, keyed from one saved setting. You can have
+several open as tabs. Each has its own machine state, tape and undo history, and typing in one
+never moves another, even when both use the same setting.
 
-- From **Settings Config**: choose **▶ Open channel** on a saved setting.
-- From **Encrypt / Decrypt**: choose **+ New** and pick the setting.
+- From **Settings**: choose **New message** on a saved setting. The message opens straight away.
+- From **Messages**: choose **+ New message** and pick a saved setting. The last setting you used
+  is already selected.
 
-Open **Barbarossa 1941**. The rotor windows show the start positions, **B L A**. The strip under the
-lampboard shows the plugboard (`AV BS CG DL FU HZ IN KM OW RX`) with a link back to Settings Config.
+A message always starts from a **saved** setting. To use a new or changed setting, save it first.
 
-### 3.2 Prepare the message
+Start a message on **Barbarossa 1941**. The rotor windows show the start positions, **B L A**. The
+strip under the lampboard shows the plugboard (`AV BS CG DL FU HZ IN KM OW RX`) with a link to
+**Settings**, where you change it.
+
+### 3.2 Choose the start positions
+
+On a real Enigma the key sheet fixes the wheels, rings and plugs, and the operator picks fresh
+start positions for each message. Conundrum works the same way:
+
+- **Before the first letter**, you can change the message's start positions. Turn the rotor
+  wheels, or use the message-key helper ([3.6](#36-optional-the-wartime-message-key-procedure)).
+- **After the first letter**, the start positions are locked.
+- **Clear** empties the message and unlocks them again.
+
+Everything else (model, rotors, rings, plugs) comes from the setting. To change any of it, edit the
+setting in **Settings**.
+
+### 3.3 Prepare the message
 
 The machine has 26 keys and nothing else: no space, digits or punctuation. Operators wrote:
 
@@ -178,9 +232,9 @@ The message for this example (the start of the real 1941 report):
 AUFKLXABTEILUNGX…      ("Aufkl. Abteilung …": reconnaissance battalion …)
 ```
 
-### 3.3 Type it (Keyboard mode)
+### 3.4 Type it (Keyboard mode)
 
-1. Make sure **Keyboard** mode is on, and choose **↺ Reset to start** so the windows read **B L A**.
+1. Make sure **Keyboard** mode is on and the windows read **B L A**.
 2. Type the message, either on your own keyboard or by clicking the keys on screen.
    - The right rotor steps **before** each letter is encoded, and the lit lamp is the ciphertext
      letter.
@@ -198,30 +252,33 @@ Starting from **BLA**, `AUFKL XABTE ILUNG` comes out as:
 EDPUD NRGYS ZRCXN
 ```
 
-> Typing extra letters moves the rotors on. If you lose track, use **↺ Reset to start** and type the
-> whole message again.
+> Typing extra letters moves the rotors on. If you lose track, **Undo** back to the mistake, or
+> **Clear** and type the whole message again.
 
-### 3.4 Paste a whole message instead
+### 3.5 Paste a whole message instead
 
 Switch to **Paste message** mode, paste the text into **Message**, and choose **Encode**. The result
-appears below. Paste mode always starts from the setting's start positions.
+appears below. Paste mode starts from the message's start positions, so set those first if you
+want something other than the setting's.
 
-> **Today:** this is the only mode. Choose the setting, paste the text into **Message**, and press
-> **Encode**. Lower case is fine, but the message must be letters only: a space or any other
-> character is rejected with an error. Remove the spaces from 5-letter groups before pasting.
+> **Today:** this is the only mode, on the **Encrypt / Decrypt** page. Choose the setting, paste
+> the text into **Message**, and press **Encode**. Lower case is fine, but the message must be
+> letters only: a space or any other character is rejected with an error. Remove the spaces from
+> 5-letter groups before pasting.
 
-### 3.5 Optional: the wartime message-key procedure
+### 3.6 Optional: the wartime message-key procedure
 
 Real operators didn't send every message from the key sheet's start position. For each message
 they picked a fresh **message key** and sent it, enciphered, in the header. The **Message key**
-panel guides you through it. Choose **Sending**:
+panel guides you through it. Use it in a new message, before you type the first letter of the
+text. Choose **Sending**:
 
 1. **Set the Grundstellung.** Enter a base position, or use 🎲 for the operator's choice, and choose
    **Set rotors**. Example: `WXC`.
 2. **Choose a message key and type it.** Enter three letters (or 🎲), then **Type it**. The machine
    encrypts it into the **indicator**. Example: message key `BLA` → indicator `KCH`.
 3. **Set rotors to BLA.** The windows now show the message key.
-4. Type the message as in 3.3.
+4. Type the message as in 3.4.
 
 The panel then shows the **transmit header**: the Grundstellung in clear, then the indicator, then
 the ciphertext groups from the tape:
@@ -234,16 +291,16 @@ WXC KCH   EDPUD NRGYS ZRCXN …
 
 ## 4. Decrypting a message
 
-Decrypting is the same as encrypting: same setting, same start positions, then type the
-**ciphertext**. The lamps show the plaintext.
+Decrypting an Enigma message is the same as encrypting: same setting, same start positions, then
+type the **ciphertext**. The lamps show the plaintext. (For Caesar, see
+[5.4](#54-decrypt-a-caesar-message).)
 
 ### 4.1 Decrypt a message sent from the start position
 
-1. Open a channel on the sender's setting (**Barbarossa 1941**).
-2. Choose **↺ Reset to start**. The windows read **B L A**.
-3. Type or paste the ciphertext: `EDPUD NRGYS ZRCXN`. The spaces between groups are skipped, and
+1. Start a new message on the sender's setting (**Barbarossa 1941**). The windows read **B L A**.
+2. Type or paste the ciphertext: `EDPUD NRGYS ZRCXN`. The spaces between groups are skipped, and
    lower case is fine.
-4. The output reads `AUFKL XABTE ILUNG`, which is `AUFKL X ABTEILUNG`: *Aufkl. Abteilung*.
+3. The output reads `AUFKL XABTE ILUNG`, which is `AUFKL X ABTEILUNG`: *Aufkl. Abteilung*.
 
 ### 4.2 Decrypt a message that used a message key
 
@@ -253,7 +310,7 @@ Here is the real intercepted header and the first groups from 7 July 1941:
 WXC KCH   EDPUD NRGYS ZRCXN UYTPO MRMBO …
 ```
 
-In the **Message key** panel, choose **Receiving**:
+Start a new message on **Barbarossa 1941**. In the **Message key** panel, choose **Receiving**:
 
 1. **Set the Grundstellung** from the header: `WXC`, then **Set rotors**.
 2. **Type the received indicator**: `KCH`, then **Type it**. The panel reveals the message key, `BLA`.
@@ -270,25 +327,96 @@ Kurtinowa, north-west of …).
 ### 4.3 Decrypt a pasted message
 
 In **Paste message** mode, paste the ciphertext into **Message** and choose **Encode**. It's the
-same button, because the machine is reciprocal. Paste mode uses the setting's start positions, so
-for a message-key message, first save a copy of the setting with **Start** set to the message key.
+same button, because the Enigma is reciprocal. For a message-key message, first set the start
+positions to the message key (turn the wheels to **B L A**, or use the **Receiving** helper), then
+paste and encode.
 
 ---
 
-## 5. Troubleshooting
+## 5. Using a Caesar setting
+
+### 5.1 How Conundrum's Caesar works
+
+Conundrum's Caesar is a **progressive** Caesar. It substitutes each letter through a 26-letter
+alphabet, and the shift moves on by one **before every letter**. So the same letter encrypts
+differently each time it appears: with a plain A–Z alphabet and start position **A**, `HELLO`
+becomes `IGOPT`.
+
+Because the shift keeps moving, encrypting the ciphertext again doesn't give the plaintext. To read
+a Caesar message, you **Decrypt** it with the same setting and the same start position.
+
+### 5.2 Create a Caesar setting
+
+In **Settings**, choose **New setting**, then pick **Caesar**. Fill in **Name** and **Summary**, then:
+
+- **Alphabet**: the 26-letter map. Each plaintext letter A–Z is paired with the letter below it in
+  the strip. **Identity** sets the plain A–Z alphabet; **Random** shuffles it. Every letter must
+  appear exactly once.
+- **Starting position**: the letter the shift starts from. **A** means no shift before the first
+  letter moves it on.
+- **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
+  don't move the shift on.
+
+Try it in the **Test** panel, then choose **Save setting**.
+
+### 5.3 Encrypt a Caesar message
+
+1. Start a message on the Caesar setting, from **Settings** (**New message**) or **Messages**
+   (**+ New message**).
+2. Before the first letter, check the **Encrypt / Decrypt** switch is on **Encrypt**, and change the
+   start position if you want to.
+3. Type the message. The alphabet strip highlights the current shift as it moves.
+
+As with Enigma, the start position and the **Encrypt / Decrypt** switch lock after the first
+letter. **Clear** unlocks them.
+
+### 5.4 Decrypt a Caesar message
+
+1. Start a new message on the sender's Caesar setting.
+2. Switch to **Decrypt**, and set the same start position the sender used.
+3. Type or paste the ciphertext. With the plain alphabet and start **A**, `IGOPT` decrypts to
+   `HELLO`.
+
+---
+
+## 6. Managing your messages
+
+Each message tab has these controls:
+
+| Control | What it does |
+| --- | --- |
+| **Undo** (Backspace) | Removes the last letter and turns the machine back one step. |
+| **Copy output** | Copies the output groups to the clipboard. |
+| **Clear** | Empties the message: tape and undo history. The start positions unlock. |
+| **↺ Reset to start** | Turns the machine back to the message's start positions and marks the tape. The tape is kept, so the start positions stay locked. |
+| **↗ Pop out** | Moves the message to its own browser window. |
+| **Close** | Closes the tab. An undo prompt appears briefly in case you closed it by mistake. |
+
+**Where your messages are kept.** Messages are stored in this browser only. They are never saved on
+the Conundrum server, and they don't follow you to another browser or device.
+
+- Reloading the page, or closing and reopening the browser, brings them back.
+- Each browser tab has its own set of messages. Duplicating a browser tab copies them, and the
+  copies then change independently.
+- If you had several windows open when the browser closed, **Restore messages…** lists the other
+  sets so you can bring their messages into this tab or open them in a new window.
+
+---
+
+## 7. Troubleshooting
 
 | What you see | Likely cause | Fix |
 | --- | --- | --- |
-| Output is gibberish from the first letter | Wrong setting, wrong start position, or a wrong ring or plug | Check the key-sheet summary against the sender's, then **↺ Reset to start** |
-| First few letters right, then gibberish | An extra or missing letter, so the rotors drifted | **Undo** back to the mistake, or reset and retype |
-| Right for a stretch, then wrong until a point, then right again | A ring setting is off (the turnover happens at the wrong letter) | Check the **Ring** wheels |
-| A banner says the setting was edited | Someone (or you, in another tab) saved changes | **Re-key this channel** to use the new key, or **Keep my copy** |
+| Output is gibberish from the first letter | Wrong setting, wrong start position, or (Enigma) a wrong ring or plug | Check the setting's summary against the sender's, then **Clear** and set the right start positions |
+| First few letters right, then gibberish | An extra or missing letter, so the machine drifted | **Undo** back to the mistake, or **Clear** and retype |
+| Right for a stretch, then wrong until a point, then right again | An Enigma ring setting is off (the turnover happens at the wrong letter) | Fix the **Ring** wheels in **Settings**, then start a new message |
+| A Caesar message doesn't come back when you type the ciphertext | Caesar isn't reciprocal | Start a new message, switch to **Decrypt**, and type it again |
+| The wheels or the **Encrypt / Decrypt** switch won't move | The message already has letters, so its start positions are locked | **Clear** the message, then set them |
+| You can't change the rotors, rings or plugs on the Messages page | Those come from the setting | Edit the setting in **Settings**, then **Re-key this message** or start a new one |
+| A banner says the setting was edited | Someone (or you, in another tab) saved changes | **Re-key this message** to use the new key, or **Keep my copy** |
+| **Save changes** is refused | The setting was saved elsewhere since you opened it | Reload the latest version, then make your edit again |
+| A setting is greyed out, "Not supported in this version" | Its cipher type isn't available in this version of the app | Nothing to fix; it stays in your account |
 | "You can store at most 50 cipher settings" | The per-account limit | Delete a setting you no longer use |
-| **Encode** reports an invalid input | The message contains something other than A–Z (today, even spaces) | Remove spaces, digits and punctuation; see 3.2 |
-| A letter never comes out as itself | That's correct: an Enigma never encrypts a letter to itself | Nothing to fix |
-| Asked to sign in again | Your session expired | Sign in. Open channels are kept in the browser and come back afterwards |
-
-**Your channels are stored in this browser.** Reloading the page, or closing and reopening the
-browser, brings them back. Each browser tab has its own set of channels; duplicating a tab copies
-them, and the copies then change independently. **⧉ Duplicate** copies a channel within the page
-(a second operator on the same net), and **↗ Pop out** moves it to its own window.
+| **Encode** reports an invalid input | The message contains something other than A–Z (today, even spaces), or for Caesar a character that isn't in the bypass list | Remove spaces, digits and punctuation (see 3.3), or add them to the Caesar setting's bypass characters |
+| An Enigma letter never comes out as itself | That's correct: an Enigma never encrypts a letter to itself | Nothing to fix |
+| Asked to sign in again | Your session expired | Sign in. Open messages are kept in the browser and come back afterwards |

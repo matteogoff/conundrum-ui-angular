@@ -1,25 +1,44 @@
-# Enigma UI: plan
+# Cipher UI: plan (Enigma and Caesar)
 
-Status: draft, 2026-12-03. Mockup: [`enigma-ui-mockup.html`](enigma-ui-mockup.html). Open it in a
-browser. Tick **Component map** in the header to see which planned component each region becomes.
-User guide for the planned UI (mock): [user-guide.md](user-guide.md).
+Status: draft, 2026-12-03; revised 2026-12-18 for several cipher types (see [Multi-cipher revision](#multi-cipher-revision-2026-12-18)).
+Mockup: [`enigma-ui-mockup.html`](enigma-ui-mockup.html). Open it in a browser. Tick **Component map** in the header to see
+which planned component each region becomes. User guide for the planned UI (mock): [user-guide.md](user-guide.md).
 
 ## Decisions so far
 
 | Topic | Decision |
 | --- | --- |
 | Visual style | Modern and flat, dark theme, driven by CSS custom properties (no UI library) |
+| Cipher types | **Enigma** and **Caesar** (Core's progressive variant). New types are added as a server handler plus a client remote, with no change to the shell. |
 | Machine models | Enigma I (with UKW-D and Uhr), M3, M4, Enigma D, K, Swiss-K, Railway (physical and Bletchley wirings), Zählwerk G31/A28, G-312, G-260, Enigma T. Wirings, stepping rules and test vectors: [enigma-models-reference.md](enigma-models-reference.md) |
 | Engine accuracy | Make `Conundrum.Core` historically accurate. Existing stored settings may change ciphertext; rotor storage order switches to left→right with a document migration |
-| Page structure | Keep the two remotes. **settings-config** becomes the interactive configurator; **encrypt-decrypt** becomes the machine you type on |
-| State | Elf. Each encrypt tab is a **channel** with its own key snapshot, positions, tape and undo. Each browser tab owns a persisted **workspace**; duplicated tabs fork. Saved-setting edits raise a re-key notice. Design: [enigma-ui-state.md](enigma-ui-state.md) |
-| Message-key procedure | A guided Sending/Receiving helper on the encrypt page (Grundstellung → indicator → set rotors) |
+| Where encryption runs | On the server only, through Core. A browser engine is on hold (R2). |
+| Page structure | **Settings** is the only page that creates or changes a cipher setting. **Messages** starts each message from a saved setting and never edits a key. |
+| Cipher plug-ins | One **federated remote per cipher type** (`cipherEnigma`, `cipherCaesar`). Each exposes a plug-in: its configurator, machine view, summary and defaults. The shell and the Settings and Messages pages resolve the plug-in by the `type` the server returns, and know nothing else about the cipher. |
+| State | Elf. Each open message is a tab with its own key snapshot, opaque cipher state, tape and undo, kept on this device only. Each browser tab owns a persisted **workspace**; duplicated tabs fork. Saved-setting edits raise a re-key notice. Design: [enigma-ui-state.md](enigma-ui-state.md) |
+| Message-key procedure | A guided Sending/Receiving helper inside the Enigma machine view (Grundstellung → indicator → set rotors) |
 | Phones | Supported: single column, smaller keys and wheels, scrolling tab strip |
 | Architecture | Overview of the parts and patterns: [../architecture/overview.html](../architecture/overview.html). SOLID, factories, data models and keyed-DI strategies: [../architecture/api.html](../architecture/api.html). State and components: [../architecture/ux.html](../architecture/ux.html) |
 
-The mockup (v2) demonstrates all of these. Its demo engine passes every tier A/B vector in the reference, including the Uhr, UKW-D, G-312 and Tirpitz messages.
+The mockup (v3) shows the Settings and Messages pages with Enigma and Caesar plug-ins, the Test panel and the start
+lock. Its Enigma demo engine passes every tier A/B vector in the reference, including the Uhr, UKW-D, G-312 and Tirpitz
+messages; its Caesar demo engine matches Core and round-trips from every start.
 
-## What the real machine does (UI requirements)
+## Multi-cipher revision (2026-12-18)
+
+Four requirements widened the plan from an Enigma UI to a UI for several cipher types. The questions they raised, and
+the answers, are in the review doc
+[Conundrum plan revision: questions and concerns](https://claude.ai/artifact/Ra7aRMxPNfH5sDYLVQXzaY); the answers are
+also listed under [Resolved questions](#resolved-questions).
+
+| # | Requirement | How the plan meets it |
+| --- | --- | --- |
+| R1 | Configuring cipher settings is separate from the encrypt page. Users set up settings in advance, then start each new message from one. | The Settings page owns every key change and has a **Test** panel. Messages opens tabs from saved settings only; start positions can change only before the first letter. Phases 4 and 5. |
+| R2 | Keep the API encrypt; plan a TypeScript engine that runs in the browser. | **On hold.** `/api/encrypt` stays. The client talks to the server through a `CipherGateway` interface with one HTTP implementation, so a browser engine can be added later behind it. |
+| R3 | Add Caesar ciphers. | Caesar becomes a second type end to end: Core (`Decode`, validator, vectors), API (DTO, presets, keys handler) and a `cipherCaesar` remote. Phases 2c and 3. |
+| R4 | The client resolves UI components through DI by the cipher type from the server, and knows as little as possible about each type. | `GET /api/v2/ciphers` lists the types and names each one's remote. A shared `CipherRegistry` loads the remote's plug-in and the pages render its components. Phases 2b and 3. |
+
+## What the real machine does (Enigma UI requirements)
 
 - **Models**
   - **Enigma I** (Army and Air Force): 3 of rotors I–V, reflector A, B or C.
@@ -49,130 +68,297 @@ The mockup (v2) demonstrates all of these. Its demo engine passes every tier A/B
 | 1930 manual: Enigma I, UKW A, II-I-III, rings 24 13 22, plugs `AM FI NV PS TU WZ`, start `ABL` | `GCDSE AHUGW…` | `FEIND LIQEI NFANT…` |
 | 1941 "Barbarossa": UKW B, II-IV-V, rings 02 21 12, plugs `AV BS CG DL FU HZ IN KM OW RX`, start `BLA` | `EDPUD NRGYS…` | `AUFKL XABTE ILUNG…` |
 
+## The Caesar cipher (as Core implements it)
+
+- A setting is a 26-letter substitution `map` and a `startingPosition` (a letter A–Z; A is offset 0).
+- The offset **advances by one before every letter**, so the same plaintext letter encrypts differently each time. This
+  is a progressive Caesar, not the classic fixed shift.
+- It is **not reciprocal**: encrypting the ciphertext again doesn't give the plaintext. Decrypting needs its own
+  direction, so the Caesar machine view has an **Encrypt / Decrypt** switch, and Core gains a `Decode`.
+- Classic shift, keyword alphabets, ROT13 and Atbash are not planned yet. The settings shape leaves room for a `variant`
+  field when the second variant arrives.
+
 ## Where we are today (gaps)
 
-- **Core** (`Conundrum.Enyigma`):
-  - There is no double-step, and rotors carry when they *land on* a notch instead of when they leave it.
-  - Ring setting is validated but ignored.
-  - The rotor offset is applied only on entry.
-  - There is no model concept, rotor catalog, Greek wheel or thin reflector.
-  - `rotors[0]` is the *fast* (rightmost) rotor.
+- **Core**:
+  - Enigma: Phase 1 is built (accurate stepping, rings, catalog, strategies, traced encoding).
+  - Caesar: `CeasarMachine` encodes only (no `Decode`), has no validator or test vectors, and is spelt `Ceasar` in
+    every identifier. The persisted type is already `"Caesar"`.
 - **Server**:
-  - `/api/encrypt` builds a fresh machine for each request and returns the final positions only. There is no per-keystroke result, no signal trace, and no way to send an unsaved setting inline.
-  - The `ThreeRotor` preset uses notches that are not historical (Q/D/F).
+  - Phase 2 is built, but its routes are Enigma-only (`/api/v2/enigma/catalog`, `/api/v2/enigma/keys`). No client uses them yet.
+  - `CipherSettingDto` is the Enigma shape. MongoDB already maps both `Enigma` and `Caesar` documents, but the API
+    refuses any type other than `"Enigma"`.
+  - There is no list of supported cipher types.
 - **Client**:
   - settings-config only edits name, summary, start positions and plugboard text. Rotors are always I-II-III with reflector B.
+  - encrypt-decrypt is a single Paste-mode form bound to the Enigma DTO.
+  - `shared-domain` holds the Enigma models; nothing is generic over cipher types.
   - There are no design tokens; styles are inline with hard-coded colours.
 
 ## Plan by layer
 
+Order: 2a → 2b → 2c (server and Core contracts), then 3 → 4 → 5 (client), with 6 running alongside each phase.
+
 ### Phase 1: Core accuracy (separate `Conundrum.Core` repo)
 
-1. Add an `EnigmaCatalog` holding rotors I–VIII with wiring and turnover letters, Greek wheels β/γ, and reflectors A/B/C/B-thin/C-thin. Add models `EnigmaI | M3 | M4` with the rotors and reflectors each model allows.
-2. Rewrite stepping:
-   - pawl semantics with turnover on *leaving* the notch
-   - double-step
-   - only the three right-most rotors step
-3. Apply the ring setting and position on both entry *and* exit of each rotor.
-4. Add `EncodeStep EncodeTraced(char)`, which returns `Input`, `Output`, the positions after the key, and the contact letter at each stage. This feeds the signal-path panel.
-5. Validator: rotor count must fit the model (3, or 3+Greek for M4). Rotors must be unique and allowed for the model, and the reflector must fit the model. At most 13 pairs.
-6. Tests: the vectors above. **This is a breaking change**: stored settings will produce different ciphertext. Fix the server presets, and update `EnigmaMachineTests` and the server `ControllerTests` expectations.
+**Status: built** (Core PRs up to #12). Strategies for the variation points (`IEntryWheel`, `IStepper`, `IReflector`,
+`IPlugboard`), the `EnigmaCatalog`, traced encoding, and the tier A/B vectors as the test suite.
 
-### Phase 2: Server API
+### Phase 2: Server API (Enigma)
 
-**Status: built.** The endpoints are versioned as `GET /api/v2/enigma/catalog` and `POST /api/v2/enigma/keys` (see the additions below); settings carry `model`, `uhr`, `revision` and the reflector's position, ring and UKW-D pairs. Details: the server [README](../../conundrum-ui-angular.Server/README.md).
+**Status: built** (app PR #7). Settings carry `model`, `uhr`, `revision` and the reflector's position, ring and UKW-D
+pairs; a stale PUT answers 409. `POST …/keys` is stateless: the request carries the setting (inline or by id) and the
+wheel positions, and the response returns each step with its trace. Details: the server
+[README](../../conundrum-ui-angular.Server/README.md).
 
-| Endpoint | Purpose |
+### Phase 2a: Generic routes
+
+Rename while no client uses the routes (Q22):
+
+| Today | Becomes |
 | --- | --- |
-| `GET /api/enigma/catalog` | Models, rotors (name, wiring, turnover letters, allowed models), Greek wheels and reflectors. The client builds its rotor box and validation from this, so wirings are never hard-coded in TypeScript. |
-| `POST /api/enigma/keys` | **Stateless** key press. Request: `{ cipherSettingId? \| setting?, positions: "ADU" (left→right, plus Greek), input: "HEL" }`. Response: `{ steps: [{ input, output, positions, path: "…" }], positions }`. The client holds the positions; the server holds no session. |
-| `POST /api/encrypt` | Unchanged for Paste mode. Optionally accept an inline `setting` too. |
+| `GET /api/v2/enigma/catalog` | `GET /api/v2/ciphers/{type}/catalog` |
+| `POST /api/v2/enigma/keys` | `POST /api/v2/ciphers/{type}/keys` |
 
-- **DTO additions**: `model` (`"EnigmaI" | "M3" | "M4"`) and `greekWheel?: RotorSettingDto`, or treat the Greek wheel as a 4th rotor whose stepping the model disables. Existing documents with no `model` default to `EnigmaI`.
-- **Latency**: the client queues key presses and sends whatever is pending in one batch, one request in flight at a time. On localhost a key press takes a few ms; on Azure expect ~50–150 ms, which is fine for a lamp. Cipher logic never leaves Core (golden rule).
+- `{type}` is the setting discriminator (`Enigma`, `Caesar`), matched case-insensitively. An unknown type answers 404
+  with a ProblemDetails body.
+- `POST /api/encrypt` and `/api/ciphersettings` keep their routes.
+
+### Phase 2b: Cipher registry (server)
+
+- **`GET /api/v2/ciphers`** lists the supported types:
+
+  ```json
+  [
+    { "type": "Enigma", "displayName": "Enigma", "remote": "cipherEnigma", "reciprocal": true },
+    { "type": "Caesar", "displayName": "Caesar", "remote": "cipherCaesar", "reciprocal": false }
+  ]
+  ```
+
+  `remote` is the federation remote name. The host's federation manifest maps it to a URL per environment, so the server
+  never knows where the client is deployed.
+- **Keyed handlers** (Q23), registered once per type and resolved by the route's `{type}`:
+  - `ICipherCatalogProvider`: the type's reference data (Enigma: models, rotors, reflectors, Uhr table; Caesar: presets).
+  - `ICipherKeysHandler`: runs a batch of key presses through Core and returns the steps.
+  - `ICipherSettingValidator`: validates a setting of that type before save or use, by calling Core's validator for
+    that type and turning its errors into ProblemDetails.
+  - `services.AddKeyedScoped<ICipherKeysHandler, EnigmaKeysHandler>("Enigma")`, and so on. A `CipherTypeRegistry`
+    builds the `GET /api/v2/ciphers` list from the registered descriptors. It also turns the route's `{type}`, matched
+    case-insensitively, into the canonical key (`enigma` → `Enigma`) before resolving a keyed handler, because keyed DI
+    keys are exact strings.
+- **Polymorphic setting DTOs**: `CipherSettingDto` becomes an abstract base (`id`, `type`, `name`, `summary`, `date`,
+  `revision`, `bypassCharacters`) with `EnigmaSettingDto` (today's fields, unchanged on the wire) and `CaesarSettingDto`.
+  `type` is the JSON discriminator. Today's Enigma JSON already carries `"type": "Enigma"`, so existing clients keep
+  working.
+  - **Watch out:** in .NET 8, System.Text.Json's `[JsonPolymorphic]` requires the discriminator to be the *first*
+    property in the request. Either use a small custom converter that reads `type` first, or require clients to send it
+    first. The custom converter is safer.
+  - A missing `type` reads as `Enigma`, as today.
+- **Keys request/response** stay per type: the route picks the handler, and the handler owns its body shape. The
+  client's gateway passes the body through untyped; the plug-in builds and reads it.
+
+### Phase 2c: Caesar in Core and the API
+
+- **Core** (Core PR):
+  1. Rename `Ceasar` to `Caesar` in every identifier (project, namespace, classes) before more code depends on it (Q15).
+     Stored data doesn't change. Update Core's CLAUDE.md, which currently says not to fix the spelling.
+  2. Add `Decode`, which steps the offset the same way and inverts the map.
+  3. Add a validator: `map` is a permutation of A–Z; `startingPosition` is a letter A–Z.
+  4. Add test vectors, including encode → decode round trips and bypass characters.
+- **Server**:
+  - `CaesarSettingDto` (`map`, `startingPosition`), its Mongo mapping (already present) and conversions.
+  - `CaesarCatalogProvider`: presets such as the identity alphabet.
+  - `CaesarKeysHandler`: request `{ cipherSettingId? | setting?, revision?, position?, direction: "encrypt" | "decrypt", input }`;
+    response `{ steps: [{ input, output, position }], position }`, where `position` is the current offset letter.
+  - `/api/ciphersettings` accepts and returns Caesar settings. `/api/encrypt` stays Enigma-only (R2).
+  - Unit and integration tests for both types on every v2 route, plus a 404 for an unknown type.
 
 ### Phase 3: Client foundations
 
-- **Design tokens**: `:root` custom properties (colours, radius, fonts) in the host `styles.css`. Remotes use `var(--token, fallback)` so they still look right when served on their own. The palette is the one in the mockup.
-- **New Nx library `libs/enigma-ui`**: presentational, standalone, OnPush components using signal inputs and outputs.
-  - `RotorWheelComponent`: a thumbwheel with `role="spinbutton"`; responds to scroll, drag, ↑/↓, letter jump, and the ▲/▼ buttons.
-  - `PlugboardComponent`: QWERTZ sockets with SVG cables. Drag or click two sockets to connect, click a plugged socket to unplug, hover to highlight a cable. Emits `string[]` pairs.
-  - `LampboardComponent` and `KeyboardComponent`: QWERTZ, pointer and physical-keyboard input, lamp lit while the key is held.
-  - `SignalPathComponent`: draws the stage trace returned by the API.
-  - `RotorSlotComponent` and `KeySheetPipe`.
-- **shared-domain**:
-  - `EnigmaModel` type, catalog types, and `KeysRequest`/`KeysResponse`.
-  - `CipherApiService.catalog()` and `.keys()`.
-  - A cached `EnigmaCatalogRepository` (Elf).
-- **Rotor order**: decide where left→right display order is converted (see the open questions). Whatever we choose, the conversion lives in one shared-domain helper.
+**Federation layout.** Two new remotes, one per cipher type, next to the two page remotes:
 
-### Phase 4: settings-config remote (the configurator)
+| Remote (project) | Name | Port | Exposes | Holds |
+| --- | --- | --- | --- | --- |
+| host | `conundrum-ui-angular.client` | 50700 | | Shell, nav, sign-in, `initFederation` |
+| `apps/settings-config` | `settingsConfig` | 50720 | `./Routes` | The generic **Settings** page |
+| `apps/encrypt-decrypt` | `encryptDecrypt` | 50710 | `./Routes` | The generic **Messages** page |
+| `apps/cipher-enigma` (new) | `cipherEnigma` | 50730 | `./Plugin` | Everything Enigma: configurator, machine view, models and catalog types, message-key helper |
+| `apps/cipher-caesar` (new) | `cipherCaesar` | 50740 | `./Plugin` | Everything Caesar: configurator, machine view, models |
 
-**Sections** (see the mockup):
-- **Model** cards.
-- **Wheels**:
-  - a rotor box and slots (`@angular/cdk/drag-drop`, or click a slot then click a rotor)
-  - reflector and Greek-wheel pickers
-  - per-slot Ring and Start wheels
-  - an A–Z / 01–26 display toggle
-- **Plugboard**: Random 10 and Clear buttons, plus a counter.
-- **Side panel**:
-  - setting form with a live key-sheet summary
-  - Saved settings list with Use / Edit / Delete
+The page remotes keep their project names, so the E2E suites and the wiring listed in the client CLAUDE.md don't move.
+Only their nav labels change (Settings, Messages). Adding a remote touches the same places as today: both federation
+manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
 
-**Keep the E2E and spec contract**: the heading "Cipher Settings Config"; the labels "Name", "Summary", "Starting positions" and "Plugboard pairs" (the text inputs stay and sync both ways with the wheels and the plugboard); "Save setting" / "Save changes" / "Cancel"; `.ok` showing `Saved “…”.`; and the `Saved settings` fieldset/legend with a "Delete" button on each item.
+**`libs/cipher-kit`** (new, shared through federation as a singleton like `shared-domain`):
 
-### Phase 5: encrypt-decrypt remote (the machine)
+- **The plug-in contract**:
 
-- **Toolbar**: cipher-setting `<select>` (the "preset" option stays) · **Keyboard / Paste message** mode toggle · **Reset to start**.
-- **Machine**:
-  - reflector badge and rotor windows (large wheels, which can be turned by hand mid-message)
-  - an event line ("Turnover…", "Double step!")
-  - lampboard, keyboard, and a read-only plugboard strip that links to Settings Config
-- **Tape**: input and output in 5-letter groups, plus Undo (Backspace), Copy output and Clear. Undo pops a client-side history of positions; this is state, not cipher logic.
-- **Signal path**: forward path in amber, return path in cyan, plus chips for each stage.
-- **Paste mode**: keeps today's `Message` textarea, `Encode` button and `.result pre`, so the existing spec and E2E still pass.
+  ```ts
+  export interface CipherPlugin<TSetting extends CipherSettingBase = CipherSettingBase, TState = unknown> {
+    readonly type: string;                                  // matches the server's discriminator
+    readonly configurator: Type<CipherConfigurator<TSetting>>;   // inputs: setting, catalog; output: settingChange
+    readonly machine: Type<CipherMachineView<TSetting, TState>>; // inputs: message, locked; outputs: press, setStart
+    summarize(setting: TSetting): string;                   // the one-line key-sheet summary
+    newSetting(catalog: unknown): TSetting;                 // defaults for "New setting"
+    startState(setting: TSetting): TState;                  // e.g. the window letters, or the Caesar position
+    keysRequest(key: TSetting, state: TState, input: string, options?: unknown): unknown;
+    readKeys(response: unknown): { output: string; state: TState; trace?: unknown };
+  }
+  ```
+
+  Each remote's `./Plugin` exports one `CipherPlugin` object. The contract has no Enigma or Caesar words in it.
+- **`CipherRegistry`** (root singleton): loads `GET /api/v2/ciphers` once, then `resolve(type)` calls
+  `loadRemoteModule(descriptor.remote, './Plugin')` and caches the plug-in. A type with no descriptor, or whose remote is
+  missing from the manifest or fails to load, resolves to **unsupported** (Q20): it is listed but disabled, as "Not
+  supported in this version".
+- **`CipherGateway`** (abstract) and **`HttpCipherGateway`**: `catalog(type)` → `GET /api/v2/ciphers/{type}/catalog`
+  (cached per type); `keys(type, body)` → `POST /api/v2/ciphers/{type}/keys`. A browser engine would be a second
+  implementation (R2, on hold).
+- **Host components**: `CipherConfiguratorHost` and `CipherMachineHost` take a `type`, resolve the plug-in and render its
+  component with `NgComponentOutlet`, passing inputs and relaying outputs. While loading they show a skeleton; for an
+  unsupported type, a notice.
+
+**`libs/shared-domain`** becomes type-agnostic (Q21):
+
+- Keeps only `CipherSettingBase` (`id`, `type`, `name`, `summary`, `revision`, `date`), the generic settings CRUD in
+  `CipherApiService`, and the Elf stores (`ciphers`, `workspace`, `workspaceIndex`; see the state design).
+- `EnigmaMachineSetting`, the Enigma catalog types and the settings-config factory move into `apps/cipher-enigma`.
+
+**Enigma UI components** (inside `apps/cipher-enigma`): presentational, standalone, OnPush, with signal inputs and outputs.
+
+- `RotorWheelComponent`: a thumbwheel with `role="spinbutton"`; responds to scroll, drag, ↑/↓, letter jump, and the ▲/▼ buttons.
+- `PlugboardComponent`: QWERTZ sockets with SVG cables. Drag or click two sockets to connect, click a plugged socket to unplug, hover to highlight a cable. Emits `string[]` pairs.
+- `LampboardComponent` and `KeyboardComponent`: QWERTZ, pointer and physical-keyboard input, lamp lit while the key is held.
+- `SignalPathComponent`: draws the stage trace returned by the API.
+- `RotorSlotComponent` and `KeySheetPipe`. The Enigma catalog comes from the shared `catalog` cache in `cipher-kit`
+  (one entry per type); the plug-in only adds typed selectors over it, not a store of its own.
+
+**Design tokens**: `:root` custom properties (colours, radius, fonts) in the host `styles.css`. Remotes use
+`var(--token, fallback)` so they still look right when served on their own. The palette is the one in the mockup.
+
+**Nx module boundaries** (enforced by lint tags):
+
+- `type:page` (settings-config, encrypt-decrypt) and the host may import `cipher-kit` and `shared-domain`, never a cipher remote.
+- `type:cipher` (cipher-enigma, cipher-caesar) may import `cipher-kit` and `shared-domain`, never each other or a page.
+
+### Phase 4: Settings (settings-config remote)
+
+The generic page. Everything type-specific comes from the plug-in.
+
+- **Saved settings list**: every setting the user owns, of any type, with a type badge and the plug-in's `summarize()`
+  line. Actions per item: **Edit**, **New message** (starts a message from that setting and opens Messages; Q5) and **Delete**.
+  Unsupported types show disabled.
+- **New setting**: pick a type from the registry, then the plug-in's `newSetting()` fills the form.
+- **Form**: the host owns **Name** and **Summary**; the plug-in's configurator renders below them and emits the setting
+  as it changes. **Save setting** / **Save changes** / **Cancel** send the revision; a 409 offers to reload the latest.
+- **Test panel** (Q4): type a few letters and see the output, using the unsaved draft inline through the gateway. It never
+  creates a message, and clearing it resets to the start state.
+- **Draft**: the working copy lives in `workspace.draft`, so it survives navigation and reloads, per browser tab.
+
+**Enigma configurator** (in the plug-in; see the mockup):
+
+- **Model** cards, grouped, with capability facts.
+- **Wheels**: a rotor box and slots (`@angular/cdk/drag-drop`, or click a slot then click a rotor); reflector and
+  Greek-wheel pickers; per-slot Ring and Start wheels; an A–Z / 01–26 display toggle. The reflector slot adapts to the
+  model: a fixed list, settable with ring and position wheels, or UKW-D with its own 24-socket board in GAF labels.
+- **Plugboard**: Random 10 and Clear buttons, plus a counter; an Uhr toggle with a 00–39 dial and numbered 1a/1b plugs.
+
+**Caesar configurator**: the 26-letter map (with Identity and Random buttons and an A–Z strip showing each pairing),
+the starting position as a letter wheel, and the bypass characters.
+
+**Keep the E2E and spec contract**: the heading "Cipher Settings Config"; the labels "Name", "Summary", "Starting
+positions" and "Plugboard pairs" (the Enigma text inputs stay and sync both ways with the wheels and the plugboard); "Save
+setting" / "Save changes" / "Cancel"; `.ok` showing `Saved “…”.`; and the `Saved settings` fieldset/legend with a
+"Delete" button on each item.
+
+### Phase 5: Messages (encrypt-decrypt remote)
+
+The generic page. The plug-in's machine view does the drawing; the page owns the message lifecycle.
+
+- **Tab strip** (Q2): one tab per open message, with **+ New message**, **Pop out**, and **Close** with undo. A new
+  message picks a saved setting; the last-used setting is preselected (Q6). There are no messages from unsaved drafts,
+  and no duplicating a message.
+- **Start positions** (Q3): the setting supplies everything else. Before the first letter, the operator may change the
+  message's start state, through the Enigma message-key helper or by turning the wheels. After the first letter the
+  start state is locked; clearing every letter (or undoing them all) unlocks it. The letters typed inside the
+  message-key helper are not message letters and don't lock it. The page enforces the lock (`locked` input), not the plug-in.
+- **Machine view**: the plug-in's component.
+  - Enigma: reflector badge and rotor windows, an event line ("Turnover…", "Double step!"), lampboard, keyboard, a
+    read-only plugboard strip that links to Settings, the signal path (forward in amber, return in cyan, chips per
+    stage), the message-key helper, a Zählwerk counter for G models, and the settable-UKW window where the model has one.
+  - Caesar: the alphabet strip with the current offset highlighted, a keyboard, and an **Encrypt / Decrypt** switch
+    (Caesar isn't reciprocal). The switch is part of the start state, so it locks with the wheels.
+- **Tape** (generic): input and output in 5-letter groups, plus Undo (Backspace), Copy output and Clear. Undo pops a
+  client-side history of states; this is state, not cipher logic. Marks show resets and procedure steps.
+- **Stale-key banner**: when the saved setting has a newer revision, or was deleted (see the state design).
+- **Paste mode** (generic): keeps today's `Message` textarea, `Encode` button and `.result pre`, so the existing spec
+  and E2E still pass. It sends the whole message as one keys batch.
+- **Persistence** (Q1): messages live in this browser's `localStorage`, per workspace. Nothing about a message is
+  stored on the server.
 
 ### Phase 6: tests and accessibility
 
+- **Server**: keyed-handler resolution, `GET /api/v2/ciphers`, polymorphic DTO round trips (discriminator anywhere in
+  the body), Caesar keys in both directions, 404 for an unknown type.
 - **Vitest**:
-  - wheel keyboard handling and aria values
-  - plugboard rules (no letter reused, max 13, unplug)
-  - key queue and batching against `HttpTestingController`
-  - update the existing entry specs
+  - `CipherRegistry`: resolves and caches; an unknown type and a remote that fails to load both give unsupported.
+  - Host components render a fake plug-in and relay its outputs.
+  - The start-state lock: locked after one letter, unlocked after Clear.
+  - Enigma plug-in: wheel keyboard handling and aria values; plugboard rules (no letter reused, max 13, unplug).
+  - Key queue and batching against `HttpTestingController`; workspace init (reload / fork / adopt); BroadcastChannel sync.
+  - Update the existing entry specs.
+- **Federation sharing**: a test or build check that every remote lists `@conundrum/cipher-kit` and
+  `@conundrum/shared-domain` in `sharedMappings`. A remote that bundles its own copy gets an empty registry and finds no
+  plug-ins, silently.
 - **E2E**:
-  - update `SettingsConfigPage`; add plugboard-click and wheel steps
-  - add an encrypt feature that types the 1941 message and checks the decrypt
-  - fix the UI suite's sign-in (BrowserHooks currently has no `X-Test-User` or MSAL state)
+  - update `SettingsConfigPage`; add plugboard-click and wheel steps; a Caesar setting.
+  - an Enigma message that types the 1941 message and checks the decrypt; a Caesar encrypt → decrypt round trip.
+  - phone viewport.
+  - fix the UI suite's sign-in (BrowserHooks currently has no `X-Test-User` or MSAL state).
 - **Accessibility**:
   - wheels are spinbuttons
   - the "Plugboard pairs" text field is the keyboard alternative to dragging cables
   - the tape is an `aria-live` region
   - honour `prefers-reduced-motion`
 
-## Additions from the v2 mockup (feed into the phases above)
-
-- **Phase 1 (Core):** variation points become strategies (`IEntryWheel` A–Z / QWERTZ / Tirpitz; `IStepper` lever / cog-wheel; `IReflector` fixed / settable / rewirable UKW-D / stepping; `IPlugboard` null / reciprocal / Uhr). Enigma D's body-mounted notch is a rotor-definition flag. The catalog carries every model's wiring, turnovers and allowed parts. Use the reference's tier A/B vectors as the Core test suite.
-- **Phase 2 (API):** `POST /api/v2/enigma/keys` is stateless and takes the key snapshot inline; settings gain `revision` (409 on stale PUT); `GET /api/v2/enigma/catalog` includes the Uhr table and the UKW-D letter mapping so the client never hard-codes them.
-- **Phase 4 (settings-config):** grouped model picker with capability facts; the reflector slot adapts (fixed list, settable with ring/position wheels, or UKW-D with its own 24-socket board in GAF labels); the plugboard card gains an Uhr toggle with a 00–39 dial and numbered 1a/1b plugs; "Open channel" and "Open channel from draft".
-- **Phase 5 (encrypt-decrypt):** channel tab strip (+ New, Duplicate, Pop out, Close with undo), stale-key banner, message-key helper, Zählwerk counter for G models, settable-UKW window where the model has one, tape marks for resets and procedure steps.
-- **Phase 6:** workspace init tests (reload / fork / adopt), BroadcastChannel sync, phone viewport E2E.
-
 ## Resolved questions
 
 1. Rotor order → left→right in storage, with a migration.
 2. Existing settings may change ciphertext.
 3. Extra models and attachments → all in scope (see the decisions table).
-4. Message-key helper → yes, built into the encrypt page.
+4. Message-key helper → yes, built into the Enigma machine view.
 5. Phones → yes.
-
 6. Swiss-K → the unmodified Air Force machine; the Army stepping change stays out until a primary source settles it.
 7. Railway → physical K438 wiring is the default model; the Bletchley reconstruction is a separate model.
 8. Uhr → the position is entered and shown as both the number and the 4-letter code (two bigrams, tens then units, each letter free within its group; mockup validates and re-spells it).
 
+From the [review doc](https://claude.ai/artifact/Ra7aRMxPNfH5sDYLVQXzaY), 2026-12-18:
+
+9. Q1 Messages → kept on this device only (localStorage per workspace); no message history on the server.
+10. Q2 Several messages → yes, as tabs.
+11. Q3 Start positions → the setting supplies everything else; a message may set its start positions only before the first letter (message-key helper or turning the wheels). No turning mid-message; clearing every letter unlocks them.
+12. Q4 Trying a setting → a Test panel in the configurator, which never creates a message.
+13. Q5 Starting a message → a "New message" action on each saved setting opens Messages with it selected.
+14. Q6 Default setting → no default flag for now; the last-used setting is preselected.
+15. R2, Q7–Q12 Browser engine → on hold; the `CipherGateway` seam stays.
+16. Q13 Caesar variants → Core's progressive variant only, for now, with a `Decode`; the design stays open to more variants.
+17. Q17 Plug-ins → one federated remote per cipher type, named by `GET /api/v2/ciphers`. The app is a demo of complex software design.
+18. Q22 Routes → rename to `/api/v2/ciphers/{type}/…` now.
+
+Suggested answers in use until changed (the review doc lists them too):
+
+19. Q14 Other classical ciphers → none named; the contracts don't assume one letter in, one letter out.
+20. Q15 Spelling → rename `Ceasar` to `Caesar` in Core before the Caesar work.
+21. Q16 Caesar settings → `map` and `startingPosition`; a `variant` field arrives with the second variant.
+22. Q18 Where plug-ins live → settled by Q17; `cipher-kit` and `shared-domain` are federation singletons.
+23. Q19 Generic JSON Schema form → no; every type supplies its own components.
+24. Q20 Unknown type → listed but disabled, "Not supported in this version".
+25. Q21 `shared-domain` → only `CipherSettingBase`; type models move into their remotes.
+26. Q23 Server keyed DI → yes, one keyed handler per type.
+
 ## Open questions
 
-None at present.
+None blocking. Change any of answers 19–26 in the review doc before the phase that uses it starts.
 
 ## Sources
 
