@@ -270,7 +270,9 @@ namespace Conundrum.Server.Tests.Unit
             // Assert
             Assert.Equal("ATTACK AT DAWN", decoded.Value!.Output);
             Assert.NotEqual(preset.Value!.Output, encoded.Value.Output);
-            Assert.Equal(new[] { "0:I", "1:II", "2:III" }, encoded.Value.Positions.Keys);
+            // The preset has no Model, so Core reads its rotors as legacy right-to-left
+            // and reports positions left to right.
+            Assert.Equal(new[] { "0:III", "1:II", "2:I" }, encoded.Value.Positions.Keys);
         }
 
         [Fact]
