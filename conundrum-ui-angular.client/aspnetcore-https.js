@@ -1,53 +1,33 @@
-// This script sets up HTTPS for the application using the ASP.NET Core HTTPS certificate
+// Gives the host's dev server (the `serve-original:ssl` configuration) the ASP.NET Core HTTPS
+// development certificate, as .certs/dev.pem + .certs/dev.key (git-ignored). Runs before every
+// `npm start`.
+//
+// It exports on every run rather than once, because the dev certificate is renewed every year:
+// a copy kept from an earlier run would be expired, and the browser would reject it. The export
+// creates the certificate if there's none yet; trust it once with `dotnet dev-certs https --trust`.
+const { spawnSync } = require('child_process');
 const fs = require('fs');
-const spawn = require('child_process').spawn;
 const path = require('path');
 
-const baseFolder =
-  process.env.APPDATA !== undefined && process.env.APPDATA !== ''
-    ? `${process.env.APPDATA}/ASP.NET/https`
-    : `${process.env.HOME}/.aspnet/https`;
+const certFolder = path.join(__dirname, '.certs');
+const certFile = path.join(certFolder, 'dev.pem');
+fs.mkdirSync(certFolder, { recursive: true });
 
-const certificateArg = process.argv.map(arg => arg.match(/--name=(?<value>.+)/i)).filter(Boolean)[0];
-const certificateName = certificateArg ? certificateArg.groups.value : process.env.npm_package_name;
-
-if (!certificateName) {
-  console.error('Invalid certificate name. Run this script in the context of an npm/yarn script or pass --name=<<app>> explicitly.')
-  process.exit(-1);
+function devCerts(args) {
+  return spawnSync('dotnet', ['dev-certs', 'https', ...args], { encoding: 'utf8' });
 }
 
-const certFilePath = path.join(baseFolder, `${certificateName}.pem`);
-const keyFilePath = path.join(baseFolder, `${certificateName}.key`);
-
-if (!fs.existsSync(baseFolder)) {
-    fs.mkdirSync(baseFolder, { recursive: true });
+// Writes dev.pem and, alongside it, the unencrypted private key as dev.key.
+const exported = devCerts(['--export-path', certFile, '--format', 'Pem', '--no-password']);
+if (exported.status !== 0) {
+  process.stderr.write(exported.stdout + exported.stderr);
+  console.error('Could not export the ASP.NET Core HTTPS development certificate (is the .NET SDK installed?).');
+  process.exit(exported.status ?? 1);
 }
 
-// The dev server reads the certificate from a fixed, workspace-relative path
-// (see the host's `serve-original:ssl` configuration), so copy it into .certs/.
-const localFolder = path.join(__dirname, '.certs');
-function copyToWorkspace() {
-  fs.mkdirSync(localFolder, { recursive: true });
-  fs.copyFileSync(certFilePath, path.join(localFolder, 'dev.pem'));
-  fs.copyFileSync(keyFilePath, path.join(localFolder, 'dev.key'));
-}
-
-if (!fs.existsSync(certFilePath) || !fs.existsSync(keyFilePath)) {
-  spawn('dotnet', [
-    'dev-certs',
-    'https',
-    '--export-path',
-    certFilePath,
-    '--format',
-    'Pem',
-    '--no-password',
-  ], { stdio: 'inherit', })
-  .on('exit', (code) => {
-    if (code === 0) {
-      copyToWorkspace();
-    }
-    process.exit(code);
-  });
-} else {
-  copyToWorkspace();
+if (devCerts(['--check', '--trust']).status !== 0) {
+  console.warn(
+    'The ASP.NET Core HTTPS development certificate is not trusted, so the browser will reject ' +
+      'https://localhost:50700. Trust it once with: dotnet dev-certs https --trust',
+  );
 }

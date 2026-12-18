@@ -5,17 +5,17 @@ output "tenant_id" {
 
 output "api_client_id" {
   description = "API registration client id (the server's AzureAd:ClientId)."
-  value       = azuread_application.api.client_id
+  value       = module.registrations.api_client_id
 }
 
 output "api_scope" {
   description = "Scope the SPA and tests request (auth.config.ts apiScope)."
-  value       = "api://${azuread_application.api.client_id}/${local.api_scope_value}"
+  value       = module.registrations.api_scope
 }
 
 output "spa_client_id" {
   description = "SPA registration client id (auth.config.ts clientId)."
-  value       = azuread_application.spa.client_id
+  value       = module.registrations.spa_client_id
 }
 
 output "spa_redirect_uris" {

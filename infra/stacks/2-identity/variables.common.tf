@@ -1,4 +1,4 @@
-# Shared by every stack — keep this file identical in 1-foundation, 2-identity and 3-app.
+# Shared by every stack — keep this file identical in 1-foundation, 2-identity, 3-app and local.
 # Values come from environments/<env>/common.tfvars; scripts/tf.ps1 fills in the state_*
 # values from environments/<env>/backend.hcl.
 

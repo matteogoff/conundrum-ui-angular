@@ -1,7 +1,8 @@
 import { InteractionType } from '@azure/msal-browser';
 import { MsalGuard } from '@azure/msal-angular';
 import { appRoutes } from './app.routes';
-import { authSettings, msalGuardConfigFactory, msalInterceptorConfigFactory } from './auth.config';
+import { msalGuardConfigFactory, msalInterceptorConfigFactory } from './auth.config';
+import { authSettings } from './auth.settings';
 
 describe('auth config', () => {
   it('attaches the API scope to every /api call, matching strictly', () => {
