@@ -2,8 +2,16 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, input, output } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { CipherTypeDescriptor, provideCipherKit } from '@conundrum/cipher-kit';
-import { CipherSettingBase, CiphersRepository, PersistedCipher, ciphersStore } from '@conundrum/shared-domain';
+import {
+  CipherSettingBase,
+  CiphersRepository,
+  PersistedCipher,
+  SettingDraftRepository,
+  ciphersStore,
+  settingDraftStore,
+} from '@conundrum/shared-domain';
 import { RemoteEntryComponent } from './entry.component';
 
 /** A made-up cipher: the page must work with any plug-in. */
@@ -30,6 +38,9 @@ const fakePlugin = (type: string) => ({
   configurator: FakeConfiguratorComponent,
   summarize: (setting: PlugSetting) => `key ${setting.key}`,
   newSetting: (catalog: { key: string }) => ({ type, name: '', date: '2026-12-18', key: catalog.key }),
+  startState: (setting: PlugSetting) => ({ at: setting.key }),
+  keysRequest: (setting: PlugSetting, state: unknown, input: string, { direction }: { direction?: string } = {}) => ({ setting, state, input, direction }),
+  readKeys: ({ outputs }: { outputs: string }) => [...outputs].map((letter) => ({ input: '?', output: letter, state: {} })),
 });
 
 const types: CipherTypeDescriptor[] = [
@@ -53,13 +64,16 @@ describe('Settings Config RemoteEntryComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     ciphersStore.reset();
+    settingDraftStore.reset();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
       imports: [RemoteEntryComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         provideCipherKit({
           loadRemoteModule: async (remote) => {
             if (remote === 'cipherBroken') {
@@ -159,7 +173,7 @@ describe('Settings Config RemoteEntryComponent', () => {
     expect(page.buttons('Delete').map((b) => b.disabled)).toEqual([false, false]);
 
     await page.choose('Broken one');
-    expect(page.element.querySelector('.error')?.textContent).toBe("Broken one isn't supported in this version.");
+    expect(page.element.querySelector('.error')?.textContent?.trim()).toBe("Broken one isn't supported in this version.");
     expect(page.buttons('Save setting')[0].disabled).toBe(true);
   });
 
@@ -194,6 +208,17 @@ describe('Settings Config RemoteEntryComponent', () => {
 
     expect(page.legend()).toBe('New Cipher One setting');
     await vi.waitFor(() => expect(page.field('Name').value).toBe(''));
+  });
+
+  it('throws a new setting away', async () => {
+    const page = await open();
+    await page.type('Name', 'Never mind');
+    await page.click('Turn one');
+
+    await page.click('Cancel');
+
+    await vi.waitFor(() => expect(page.field('Name').value).toBe(''));
+    expect(page.buttons('Turn one')).toHaveLength(1);
   });
 
   it('leaves edit mode when the setting being edited is deleted', async () => {
@@ -235,5 +260,113 @@ describe('Settings Config RemoteEntryComponent', () => {
     await new Promise((done) => setTimeout(done));
 
     expect(fixture.componentInstance.draft()).toEqual(saved);
+  });
+
+  it('shows the draft again after a visit to another page', async () => {
+    const page = await open([saved]);
+    await page.type('Name', 'Half done');
+    await page.click('Turn one');
+    page.fixture.destroy();
+
+    const fixture = TestBed.createComponent(RemoteEntryComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('input')[0].value).toBe('Half done');
+    await vi.waitFor(() => expect(element.textContent).toContain('Turn turned'));
+  });
+
+  it('turns an edit into a new setting when the saved one is gone', async () => {
+    TestBed.inject(SettingDraftRepository).set(saved);
+    const fixture = TestBed.createComponent(RemoteEntryComponent);
+    http.expectOne('/api/ciphersettings').flush([]);
+    fixture.autoDetectChanges();
+    http.expectOne('/api/v2/ciphers').flush(types);
+    await vi.waitFor(() => http.expectOne('/api/v2/ciphers/One/catalog').flush({ key: 'one' }));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('.error').textContent).toContain('“Daily key” was deleted. Saving creates it again.');
+    fixture.componentInstance.saveSetting();
+
+    const request = http.expectOne({ method: 'POST', url: '/api/ciphersettings' });
+    expect(request.request.body).toEqual({ ...saved, id: undefined, revision: undefined });
+    request.flush(saved);
+  });
+
+  it('offers the latest version when someone else saved first', async () => {
+    const page = await open([saved]);
+    await page.click('Edit');
+    await page.type('Name', 'Mine');
+    await page.click('Save changes');
+    http.expectOne('/api/ciphersettings/saved-id').flush({ detail: 'It was changed.' }, { status: 409, statusText: 'Conflict' });
+    await page.fixture.whenStable();
+    expect(page.element.querySelector('.error')?.textContent).toContain('It was changed.');
+    expect(page.field('Name').value).toBe('Mine');
+
+    await page.click('Load the latest');
+    http.expectOne({ method: 'GET', url: '/api/ciphersettings/saved-id' }).flush({ ...saved, name: 'Theirs', revision: 4 });
+    await page.fixture.whenStable();
+
+    expect(page.field('Name').value).toBe('Theirs');
+    expect(page.element.querySelector('.error')).toBeNull();
+    expect(TestBed.inject(CiphersRepository).ciphers()).toMatchObject([{ name: 'Theirs', revision: 4 }]);
+  });
+
+  it('starts a message from a setting, if its cipher is its own inverse', async () => {
+    const page = await open([saved, { ...saved, id: 'two-id', type: 'Two' }]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await vi.waitFor(async () => {
+      await page.fixture.whenStable();
+      expect(page.buttons('Edit').map((b) => b.disabled)).toEqual([false, false]);
+    });
+    expect(page.buttons('New message').map((b) => b.disabled)).toEqual([false, true]);
+
+    await page.click('New message');
+
+    expect(TestBed.inject(CiphersRepository).active()?.id).toBe('saved-id');
+    expect(navigate).toHaveBeenCalledWith('/encrypt-decrypt');
+  });
+
+  describe('Test panel', () => {
+    const nextKeys = (type: string) => vi.waitFor(() => http.expectOne(`/api/v2/ciphers/${type}/keys`));
+
+    it('presses the letters on the unsaved setting, and again when it changes', async () => {
+      const page = await open();
+      expect(page.element.querySelector('[aria-label="Test direction"]')).toBeNull();
+
+      await page.type('Type a few letters', 'hi');
+      const first = await nextKeys('One');
+      expect(first.request.body).toEqual({
+        setting: { type: 'One', name: 'Test', date: '2026-12-18', key: 'one' },
+        state: { at: 'one' },
+        input: 'HI',
+        direction: 'encrypt',
+      });
+      first.flush({ outputs: 'XY' });
+      await vi.waitFor(() => expect(page.element.querySelector('output')?.textContent?.trim()).toBe('XY'));
+
+      await page.click('Turn one');
+      const second = await nextKeys('One');
+      expect(second.request.body).toMatchObject({ setting: { key: 'turned' }, input: 'HI' });
+      second.flush({ errors: { setting: ['The key is wrong.'] } }, { status: 400, statusText: 'Bad Request' });
+
+      await vi.waitFor(() => expect(page.element.querySelector('output')?.textContent?.trim()).toBe('The key is wrong.'));
+    });
+
+    it('asks for the direction when encrypting and decrypting differ', async () => {
+      const page = await open();
+      await page.choose('Cipher Two');
+      await vi.waitFor(() => http.expectOne('/api/v2/ciphers/Two/catalog').flush({ key: 'two' }));
+      await vi.waitFor(() => expect(page.element.textContent).toContain('Turn two'));
+
+      await page.click('Decrypt');
+      await page.type('Type a few letters', 'A');
+
+      const request = await nextKeys('Two');
+      expect(request.request.body).toMatchObject({ input: 'A', direction: 'decrypt' });
+      request.flush({ outputs: 'B' });
+      await vi.waitFor(() => expect(page.element.querySelector('output')?.textContent?.trim()).toBe('B'));
+    });
   });
 });

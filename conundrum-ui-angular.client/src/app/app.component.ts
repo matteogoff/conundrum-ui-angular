@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
 import { AccountInfo, InteractionStatus } from '@azure/msal-browser';
-import { CiphersRepository } from '@conundrum/shared-domain';
+import { CiphersRepository, SettingDraftRepository } from '@conundrum/shared-domain';
 import { filter } from 'rxjs';
 
 interface PageLink {
@@ -24,6 +24,7 @@ export class AppComponent {
   protected readonly ciphers = inject(CiphersRepository);
 
   private readonly auth = inject(MsalService);
+  private readonly drafts = inject(SettingDraftRepository);
 
   /** The signed-in Microsoft account, once sign-in has finished. */
   protected readonly account = signal<AccountInfo | null>(null);
@@ -46,8 +47,9 @@ export class AppComponent {
   }
 
   signOut(): void {
-    // The selected setting belongs to this user; don't carry it over to the next one.
+    // The selected setting and the unsaved one belong to this user; don't carry them over to the next one.
     this.ciphers.setActive(null);
+    this.drafts.set(null);
     this.auth.logoutRedirect().subscribe();
   }
 

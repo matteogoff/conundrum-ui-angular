@@ -98,7 +98,7 @@ describe('CaesarMachineComponent', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     const change = () => {
-      element.querySelector<HTMLButtonElement>('.directions button:last-child')?.click();
+      element.querySelector<HTMLButtonElement>('[aria-label="Direction"] button:last-child')?.click();
       element.querySelector('[aria-label="Position"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
     };
     return { element, starts, change };

@@ -95,9 +95,14 @@ export class CipherRegistry {
     return plugin ? 'ready' : 'loading';
   }
 
+  /** What the server says about a type, once the list has loaded. */
+  descriptor(type: string): CipherTypeDescriptor | undefined {
+    return this.descriptors().find((d) => d.type === type);
+  }
+
   /** The type's display name, or its id when the server doesn't list it. */
   displayName(type: string): string {
-    return this.descriptors().find((d) => d.type === type)?.displayName ?? type;
+    return this.descriptor(type)?.displayName ?? type;
   }
 
   private async find(type: string): Promise<CipherPlugin | null> {

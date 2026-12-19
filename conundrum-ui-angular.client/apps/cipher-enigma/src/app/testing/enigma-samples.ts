@@ -5,6 +5,8 @@ import { EnigmaKeyStep } from '../models/enigma-keys';
 const enigmaI: EnigmaModel = {
   id: 'EnigmaI',
   name: 'Enigma I',
+  entryWheel: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  stepping: 'Lever',
   rotorSlots: 3,
   rotors: [
     { name: 'I', wiring: 'EKMFLGDQVZNTOWYHXUSPAIBRCJ', turnovers: 'Q' },
@@ -17,16 +19,46 @@ const enigmaI: EnigmaModel = {
   reflectors: [
     { name: 'A', wiring: 'EJMZALYXVBWFCRQUONTSPIKHGD', rewirable: false },
     { name: 'B', wiring: 'YRUHQSLDPXNGOKMIEBFZCWVJAT', rewirable: false },
+    { name: 'C', wiring: 'FVPJIAOYEDRZXWGCTKUQSBNMHL', rewirable: false },
+    { name: 'D', wiring: '', rewirable: true },
   ],
   reflectorSettable: false,
+  reflectorDriven: false,
+  notchOnBody: false,
   hasPlugboard: true,
   maxPlugPairs: 13,
+  uhrAllowed: true,
+};
+
+/** The U-boats' M4: a Greek wheel beside a thin reflector, or the UKW-D in the place of both. */
+const enigmaM4: EnigmaModel = {
+  ...enigmaI,
+  id: 'M4',
+  name: 'Enigma M4',
+  rotors: [
+    ...enigmaI.rotors,
+    { name: 'VI', wiring: 'JPGVOUMFYQBENHZRDKASXLICTW', turnovers: 'ZM' },
+    { name: 'VII', wiring: 'NZJHGRCXMYSWBOUFAIVLPEKQDT', turnovers: 'ZM' },
+    { name: 'VIII', wiring: 'FKQHTLXOCBJSPDZRAMEWNIUYGV', turnovers: 'ZM' },
+  ],
+  greekWheels: [
+    { name: 'Beta', wiring: 'LEYJVCNIXWPBQMDRTAKZGFUHOS', turnovers: '' },
+    { name: 'Gamma', wiring: 'FSOKANUERHMBTIYCWLQPZXVGJD', turnovers: '' },
+  ],
+  reflectors: [
+    { name: 'B-thin', wiring: 'ENKQAUYWJICOPBLMDXZVFTHRGS', rewirable: false },
+    { name: 'C-thin', wiring: 'RDOBJNTKVEHMLFCWZAXGYIPSUQ', rewirable: false },
+    { name: 'D', wiring: '', rewirable: true },
+  ],
+  uhrAllowed: false,
 };
 
 /** The commercial Enigma K: its reflector can be set, and it has no plugboard. */
 const enigmaK: EnigmaModel = {
   id: 'K',
   name: 'Enigma K',
+  entryWheel: 'QWERTZUIOASDFGHJKPYXCVBNML',
+  stepping: 'Lever',
   rotorSlots: 3,
   rotors: [
     { name: 'I', wiring: 'LPGSZMHAEOQKVXRFYBUTNICJDW', turnovers: 'Y' },
@@ -34,13 +66,25 @@ const enigmaK: EnigmaModel = {
     { name: 'III', wiring: 'CJGDPSHKTURAWZXFMYNQOBVLIE', turnovers: 'N' },
   ],
   greekWheels: [],
-  reflectors: [{ name: 'K', wiring: 'IMETCGFRAYSQBZXWLHKDVUPOJN', rewirable: false }],
+  reflectors: [{ name: 'UKW', wiring: 'IMETCGFRAYSQBZXWLHKDVUPOJN', rewirable: false }],
   reflectorSettable: true,
+  reflectorDriven: false,
+  notchOnBody: false,
   hasPlugboard: false,
   maxPlugPairs: 0,
+  uhrAllowed: false,
 };
 
-export const sampleCatalog: EnigmaCatalog = { models: [enigmaI, enigmaK] };
+export const sampleCatalog: EnigmaCatalog = {
+  models: [enigmaI, enigmaM4, enigmaK],
+  uhr: {
+    positions: 40,
+    cables: 10,
+    tensCode: ['ABCDEF', 'GHIJKLM', 'NOPQRS', 'TUVWXYZ'],
+    unitsCode: ['ABC', 'DE', 'FGH', 'IJ', 'KLM', 'NO', 'PQR', 'ST', 'UVW', 'XYZ'],
+  },
+  ukwD: { pairCount: 12, fixedPair: 'JY' },
+};
 
 /** The first A typed on an Enigma I: rotors I II III, reflector B, rings A, from AAA. It becomes B. */
 export const sampleStep: EnigmaKeyStep = {

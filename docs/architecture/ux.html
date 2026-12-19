@@ -31,10 +31,10 @@ components are designed, and the experience those choices are meant to produce.<
 <p>The architecture exists to serve these. Each one shapes a decision further down the page.</p>
 <div class="cols">
   <div class="card"><h4>Feels immediate <span class="badge partly">partly</span></h4><p class="why">Every action shows that something is happening, and results appear without a page reload.</p><p class="eg"><b>Drives:</b> signals for busy and error state; planned one-request-at-a-time typing queue per message.</p></div>
-  <div class="card"><h4>Nothing is lost <span class="badge partly">partly</span></h4><p class="why">Reloading or reopening the browser brings back where you were.</p><p class="eg"><b>Drives:</b> persisted stores. Today only the selected setting; planned: a workspace per browser tab that holds every open message, on this device.</p></div>
+  <div class="card"><h4>Nothing is lost <span class="badge partly">partly</span></h4><p class="why">Reloading or reopening the browser brings back where you were.</p><p class="eg"><b>Drives:</b> persisted stores. Today the selected setting and the unsaved form on the Settings page; planned: a workspace per browser tab that holds every open message, on this device.</p></div>
   <div class="card"><h4>One broken feature isn't a broken app <span class="badge today">today</span></h4><p class="why">If one feature fails to load, the rest still works and the user sees a clear message.</p><p class="eg"><b>Drives:</b> micro-frontends with a fallback route; planned: a cipher plug-in that fails to load shows as “Not supported in this version”.</p></div>
   <div class="card"><h4>Tabs don't fight <span class="badge planned">planned</span></h4><p class="why">Two browser tabs, or two messages in one tab, never change each other's work.</p><p class="eg"><b>Drives:</b> per-tab workspaces and per-message state.</p></div>
-  <div class="card"><h4>Keys are set before typing <span class="badge planned">planned</span></h4><p class="why">A setting is built and tried on the Settings page. A message only picks its start positions, and only before the first letter.</p><p class="eg"><b>Drives:</b> separate Settings and Messages pages; a start-state lock.</p></div>
+  <div class="card"><h4>Keys are set before typing <span class="badge partly">partly</span></h4><p class="why">A setting is built and tried on the Settings page, which works today. A message only picks its start positions, and only before the first letter.</p><p class="eg"><b>Drives:</b> separate Settings and Messages pages; a start-state lock.</p></div>
   <div class="card"><h4>New ciphers, same shell <span class="badge planned">planned</span></h4><p class="why">A new cipher type arrives without changes to the shell or the pages.</p><p class="eg"><b>Drives:</b> one federated remote per cipher type, found through the type the server returns.</p></div>
   <div class="card"><h4>Usable by everyone <span class="badge planned">planned</span></h4><p class="why">Works with a keyboard and a screen reader, on a phone as well as a desktop.</p><p class="eg"><b>Drives:</b> presentational components with accessible defaults, tested in Phase 6 of the plan.</p></div>
   <div class="card"><h4>Errors make sense <span class="badge today">today</span></h4><p class="why">Messages say what went wrong in plain words, not a status code.</p><p class="eg"><b>Drives:</b> problem details from the API and one helper that turns them into text.</p></div>
@@ -238,7 +238,7 @@ exports one <code>CipherPlugin</code> object. The contract has no Enigma or Caes
 </div>
 
 <h3>Today <span class="badge today">today</span></h3>
-<p>One <a href="https://ngneat.github.io/elf/">Elf</a> store holds the saved settings. Components never touch it
+<p>One <a href="https://ngneat.github.io/elf/">Elf</a> store holds the saved settings, and a small second one holds the Settings page's unsaved form, per browser tab. Components never touch it
 directly; they go through <code>CiphersRepository</code>, a facade that keeps the store in step with the API.</p>
 
 <div class="diagram" id="d-flow">
@@ -261,7 +261,7 @@ directly; they go through <code>CiphersRepository</code>, a facade that keeps th
   <div class="card"><h4>The server is the source of truth</h4><p>The store is updated with what the API returns, not with what the user typed, so the screen never shows a save that didn't happen.</p></div>
   <div class="card"><h4>Load once, reuse</h4><p>The list is fetched once and served from the store afterwards, unless a screen forces a refresh.</p></div>
   <div class="card"><h4>Status is state too</h4><p>“Loading”, “loaded” and “failed” live in the store, so every screen can show the same spinner or message.</p></div>
-  <div class="card"><h4>Persist only what helps</h4><p>Only the selected setting's id survives a reload. The list always comes fresh from the API.</p></div>
+  <div class="card"><h4>Persist only what helps</h4><p>The selected setting's id and the Settings page's unsaved form survive a reload. The list always comes fresh from the API.</p></div>
 </div>
 <pre><code><span class="c">// libs/shared-domain/src/lib/state/ciphers.repository.ts (shortened)</span>
 <span class="k">export const</span> ciphersStore = createStore({ name: <span class="s">'ciphers'</span> },
@@ -289,7 +289,7 @@ because today every tab shares one <code>localStorage</code> key and the last ta
     <div class="node cyan" id="p-ciphers"><span class="tag">per tab</span><b>ciphers</b><small><code>shared-domain</code>: Saved settings of every type, from the API, with a revision number. Not saved locally.</small></div>
     <div class="node cyan" id="p-types"><span class="tag">per tab</span><b>CipherRegistry</b><small><code>cipher-kit</code>: The <code>GET /api/v2/ciphers</code> list and each type's status: loading, ready or unsupported.</small></div>
     <div class="node cyan" id="p-catalog"><span class="tag">per tab</span><b>Catalogs</b><small><code>cipher-kit</code>, in <code>HttpCipherGateway</code>: Read-only reference data, one entry per type, kept as <code>unknown</code>. Only the plug-in reads it.</small></div>
-    <div class="node planned" id="p-ws"><span class="tag">per tab · saved</span><b>workspace</b><small><code>shared-domain</code>: Messages, the active message, tab order, the last-used setting and the Settings draft.</small></div>
+    <div class="node planned" id="p-ws"><span class="tag">per tab · saved</span><b>workspace</b><small><code>shared-domain</code>: Messages, the active message, tab order and the last-used setting.</small></div>
     <div class="node planned" id="p-index"><span class="tag">per device</span><b>workspace index</b><small><code>shared-domain</code>: A short summary of every workspace, for restore and clean-up.</small></div>
   </div>
   <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 40px; margin-top:40px">
@@ -371,7 +371,7 @@ hold <code>busy</code>, <code>error</code> and the latest result. Templates use 
   <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
 </ul>
 <p>The Settings page has the same shape: the page owns Name, Summary, Save and the Test panel, and
-<code>CipherConfiguratorHost</code> renders the plug-in's configurator below them. All but the Test panel is there today. Try the planned Enigma screens in the
+<code>CipherConfiguratorHost</code> renders the plug-in's configurator below them. Try the planned Enigma screens in the
 <a href="../ui/enigma-ui-mockup.html">interactive mockup</a>; tick <b>Component map</b> to see which component each
 region becomes.</p>
 
@@ -426,7 +426,7 @@ providers: [{ provide: <span class="t">CipherGateway</span>, useClass: <span cla
     <tr><td><b>Plain-language errors</b></td><td>The API's problem details become one readable sentence, with a fallback for each action (“Saving the setting failed.”).</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Graceful degradation</b></td><td>A feature that can't load is replaced by a message; the rest of the app keeps working.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Remembered selection</b></td><td>The selected setting survives a reload.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Settings first, then messages</b></td><td>Keys are set up on the Settings page, and tried in its Test panel, which never creates a message. Each saved setting has a <b>New message</b> action that opens Messages with it selected. A new message preselects the last-used setting.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Settings first, then messages</b></td><td>Keys are set up on the Settings page, and tried in its Test panel, which never creates a message. Each saved setting has a <b>New message</b> action that opens Messages with it selected. A new message preselects the last-used setting. The Messages page is still planned: until then, <b>New message</b> opens the plain message box.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Start positions, then type</b></td><td>Turn the wheels or use the message-key helper before the first letter. After that the start state is locked; clearing every letter unlocks it.</td><td><span class="badge planned">planned</span></td></tr>
     <tr><td><b>Unsupported, not broken</b></td><td>A saved setting whose cipher type this version can't load is listed but disabled, as “Not supported in this version”. It can still be deleted.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields. The wheels and the plugboard are on the Settings page; the keyboard and lamps come with Messages.</td><td><span class="badge partly">partly</span></td></tr>

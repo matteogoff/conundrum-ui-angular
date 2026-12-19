@@ -4,7 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { MsalBroadcastService, MsalService } from '@azure/msal-angular';
 import { AccountInfo, InteractionStatus } from '@azure/msal-browser';
-import { CiphersRepository, ciphersStore } from '@conundrum/shared-domain';
+import { CiphersRepository, SettingDraftRepository, ciphersStore } from '@conundrum/shared-domain';
 import { of } from 'rxjs';
 import { AppComponent } from './app.component';
 
@@ -75,9 +75,10 @@ describe('AppComponent', () => {
     expect(element.querySelector('.shell-account')?.textContent).toContain('Signed in as Ada Lovelace');
   });
 
-  it('signs out and forgets the selected setting', () => {
+  it('signs out and forgets the selected setting and the draft', () => {
     accounts = [ada];
     TestBed.inject(CiphersRepository).setActive('some-id');
+    TestBed.inject(SettingDraftRepository).set({ type: 'Enigma', name: 'Unsaved', date: '2026-12-19' });
     const element: HTMLElement = render().nativeElement;
 
     const signOut = element.querySelector<HTMLButtonElement>('.shell-account button');
@@ -86,5 +87,6 @@ describe('AppComponent', () => {
 
     expect(logoutRedirect).toHaveBeenCalledOnce();
     expect(TestBed.inject(CiphersRepository).activeId()).toBeNull();
+    expect(TestBed.inject(SettingDraftRepository).draft()).toBeNull();
   });
 });

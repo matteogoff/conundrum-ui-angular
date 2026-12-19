@@ -1,6 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ALPHABET, CipherConfigurator, LetterWheelComponent, keptText } from '@conundrum/cipher-kit';
+import { ALPHABET, CipherConfigurator, LetterWheelComponent, keptText, shuffled } from '@conundrum/cipher-kit';
 import { AlphabetStripComponent } from './components/alphabet-strip.component';
 import { CaesarCatalog, CaesarSetting, summarize } from './models/caesar';
 
@@ -76,14 +76,7 @@ export class CaesarConfiguratorComponent implements CipherConfigurator<CaesarSet
     this.change({ map: text.toUpperCase() });
   }
 
-  /** Fisher-Yates. The letters go into a key, so they're drawn from the browser's secure random numbers. */
   protected shuffle(): void {
-    const letters = [...ALPHABET];
-    const random = crypto.getRandomValues(new Uint32Array(letters.length));
-    for (let i = letters.length - 1; i > 0; i--) {
-      const j = random[i] % (i + 1);
-      [letters[i], letters[j]] = [letters[j], letters[i]];
-    }
-    this.change({ map: letters.join('') });
+    this.change({ map: shuffled(ALPHABET).join('') });
   }
 }

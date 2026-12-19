@@ -1,14 +1,22 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { letterAt, ringNumber } from './alphabet';
+import { ALPHABET, letterAt, ringNumber, shuffled } from './alphabet';
 import { keptText } from './kept-text';
 import { KeyboardComponent } from './keyboard.component';
 import { LetterWheelComponent } from './letter-wheel.component';
+import { SegmentedComponent } from './segmented.component';
 
 describe('alphabet', () => {
   it('wraps at either end', () => {
     expect([letterAt(0), letterAt(26), letterAt(-1)]).toEqual(['A', 'A', 'Z']);
     expect([ringNumber(0), ringNumber(25)]).toEqual(['01', '26']);
+  });
+
+  it('shuffles without losing a letter', () => {
+    const letters = shuffled(ALPHABET);
+
+    expect(letters.join('')).not.toBe(ALPHABET);
+    expect([...letters].sort().join('')).toBe(ALPHABET);
   });
 });
 
@@ -24,6 +32,24 @@ describe('keptText', () => {
 
     value.set('XY');
     expect(text()).toBe('XY');
+  });
+});
+
+describe('SegmentedComponent', () => {
+  it('shows which option is on and reports a change to another', () => {
+    const fixture = TestBed.createComponent(SegmentedComponent);
+    fixture.componentRef.setInput('options', [{ value: 'a', name: 'First' }, { value: 'b', name: 'Second' }]);
+    fixture.componentRef.setInput('value', 'a');
+    fixture.componentRef.setInput('label', 'Which one');
+    const chosen: string[] = [];
+    fixture.componentInstance.valueChange.subscribe((value) => chosen.push(value));
+    fixture.detectChanges();
+
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    buttons.forEach((b) => b.click());
+
+    expect(chosen).toEqual(['b']);
   });
 });
 

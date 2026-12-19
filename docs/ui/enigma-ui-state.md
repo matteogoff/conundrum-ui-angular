@@ -34,7 +34,8 @@ remote.
 | `ciphers` (existing) | shared-domain | browser tab | **nothing**: drop the persisted `activeId`. The list comes from the API. | Saved settings of every type (`CipherSetting`, with `revision`), request status and cache |
 | `CipherRegistry` (built) | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status (loading, ready, unsupported). Signals in the service, not an Elf store: nothing else writes them. |
 | `HttpCipherGateway` (built) | cipher-kit | browser tab | nothing: in memory, so a new version of the server is never read through an old catalog | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
-| `workspace` (new) | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Message entities, active message id, tab order, the last-used setting id, and the Settings **draft** |
+| `settingDraft` (built) | shared-domain | browser tab | `sessionStorage['conundrum.settingDraft']` | The setting in the Settings page's form |
+| `workspace` (new) | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Message entities, active message id, tab order and the last-used setting id |
 | `workspaceIndex` (new) | shared-domain | device | `localStorage['conundrum.ws-index']` | `{ wsId, updatedAt, messageCount, titles[] }` for each workspace, so restore and cleanup don't have to parse every workspace |
 
 **Transient UI state is not stored in Elf.** That covers the held key, the lit lamp, plugboard drag state and the hover highlight. These are component `signal`s inside the plug-in, and none of them should survive a reload.
@@ -73,8 +74,8 @@ export interface Message {
 
 export const workspaceStore = createStore(
   { name: 'workspace' },
-  withProps<{ wsId: string; order: string[]; lastSettingId: string | null; draft: CipherSettingBase | null }>(
-    { wsId: '', order: [], lastSettingId: null, draft: null }),
+  withProps<{ wsId: string; order: string[]; lastSettingId: string | null }>(
+    { wsId: '', order: [], lastSettingId: null }),
   withEntities<Message>(),
   withActiveId(),
 );
@@ -171,8 +172,12 @@ localStorage    'conundrum.ws.<wsId>'             (that workspace's Elf state)
 
 ## Settings draft
 
-The working copy in the Settings page lives in `workspace.draft`. It survives navigation and reloads, and every browser
-tab has its own draft.
+**Built.** The working copy in the Settings page lives in the `settingDraft` store, behind `SettingDraftRepository`. It is
+kept in `sessionStorage`, so it survives navigation and reloads, and every browser tab has its own draft.
+
+- A draft with an `id` is an edit of that saved setting. If the setting was deleted in the meantime, the draft loses its
+  `id` and `revision`, and saving creates the setting again.
+- Signing out clears the draft.
 
 - The **Test panel** types on the draft inline through the gateway. Its tape is component state, not a message, and is
   never persisted.

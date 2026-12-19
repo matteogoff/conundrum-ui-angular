@@ -4,6 +4,11 @@ import type { CipherSettingBase } from '@conundrum/shared-domain';
 /** Which way a message runs. Only a cipher that isn't reciprocal cares. */
 export type CipherDirection = 'encrypt' | 'decrypt';
 
+export const DIRECTIONS: readonly { value: CipherDirection; name: string }[] = [
+  { value: 'encrypt', name: 'Encrypt' },
+  { value: 'decrypt', name: 'Decrypt' },
+];
+
 export interface CipherKeysOptions {
   /** Overrides the direction in the state, for a cipher that isn't reciprocal. */
   direction?: CipherDirection;

@@ -55,6 +55,16 @@ describe('CiphersRepository', () => {
     expect(repo.ciphers()).toEqual([]);
   });
 
+  it('refresh() replaces one setting with its latest version', () => {
+    repo.load().subscribe();
+    http.expectOne('/api/ciphersettings').flush([setting('a', 'Alpha'), setting('b', 'Beta')]);
+
+    repo.refresh('b').subscribe();
+    http.expectOne('/api/ciphersettings/b').flush({ ...setting('b', 'Better'), revision: 2 });
+
+    expect(repo.ciphers().map((c) => c.name)).toEqual(['Alpha', 'Better']);
+  });
+
   it('load() records an error status when the API fails', () => {
     repo.load().subscribe({ error: () => undefined });
     http.expectOne('/api/ciphersettings').flush('boom', { status: 500, statusText: 'Server Error' });

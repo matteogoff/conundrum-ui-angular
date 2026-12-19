@@ -85,13 +85,11 @@ also listed under [Resolved questions](#resolved-questions).
   - Caesar: built (`Decode`, validator, bypass characters, vectors). (Its identifiers were renamed from `Ceasar` on
     2026-12-18; the persisted type was always `"Caesar"`.)
 - **Server**:
-  - Phases 2 to 2c are built: routes, handlers and setting shapes for Enigma and Caesar. The client uses the type list
-    and the catalogs; nothing calls `keys` yet.
+  - Phases 2 to 2c are built: routes, handlers and setting shapes for Enigma and Caesar. The client uses the type list,
+    the catalogs, and `keys` for the Settings page's Test panel.
 - **Client**:
-  - Phase 3 is built: the plug-in contract, both cipher remotes, and a settings-config page that creates and edits
-    settings of any type through them.
-  - The Enigma configurator sets the starts, the rings and the plugboard. The model, rotors and reflector stay as the
-    setting has them: a new setting is always an Enigma I with I-II-III and reflector B (Phase 4).
+  - Phases 3 and 4 are built: the plug-in contract, both cipher remotes, and a settings-config page that creates, edits
+    and tests settings of any type through them. The Enigma configurator sets every part of every model in the catalog.
   - encrypt-decrypt is still a single Paste-mode form over `/api/encrypt`. It lists Caesar settings, but the server
     refuses to encrypt with one. No page shows a machine view yet, only the cipher remotes' own previews (Phase 5).
 
@@ -278,6 +276,21 @@ In the code the host is `type:host` and both libraries are `type:lib`; every tag
 
 ### Phase 4: Settings (settings-config remote)
 
+**Status: built.** What changed from the plan while building it:
+
+- **The draft has its own store**, `settingDraft`, in `sessionStorage`. That is per browser tab and survives a reload
+  without the `workspace` store, which Phase 5 can then keep for messages. Signing out clears it. If the setting that a
+  draft edits was deleted meanwhile, the draft becomes a new setting.
+- **Rotors are dragged with the browser's own drag and drop**, so there is no `@angular/cdk`. It doesn't work on touch
+  screens; clicking a slot and then a rotor does.
+- **Changing a part sends only its name.** The server fills in the wirings from the model. `machine-parts.ts` keeps the
+  setting valid on every change of model or reflector: the M4 gains its Greek wheel, and loses it to the UKW-D.
+- **New message** makes the setting the active cipher and opens Encrypt / Decrypt. It is off for Caesar until Phase 5,
+  because that page can't decrypt with a cipher that isn't reciprocal.
+- **The Test panel** presses all its letters again on every change, from the setting's start. It shows what the server
+  says about a setting that can't run yet, such as a UKW-D with 11 cables.
+- **The nav labels** stay until Phase 5, so that both pages are renamed at once.
+
 The generic page. Everything type-specific comes from the plug-in.
 
 - **Saved settings list**: every setting the user owns, of any type, with a type badge and the plug-in's `summarize()`
@@ -288,12 +301,12 @@ The generic page. Everything type-specific comes from the plug-in.
   as it changes. **Save setting** / **Save changes** / **Cancel** send the revision; a 409 offers to reload the latest.
 - **Test panel** (Q4): type a few letters and see the output, using the unsaved draft inline through the gateway. It never
   creates a message, and clearing it resets to the start state.
-- **Draft**: the working copy lives in `workspace.draft`, so it survives navigation and reloads, per browser tab.
+- **Draft**: the working copy lives in the `settingDraft` store, so it survives navigation and reloads, per browser tab.
 
 **Enigma configurator** (in the plug-in; see the mockup):
 
 - **Model** cards, grouped, with capability facts.
-- **Wheels**: a rotor box and slots (`@angular/cdk/drag-drop`, or click a slot then click a rotor); reflector and
+- **Wheels**: a rotor box and slots (drag and drop, or click a slot then click a rotor); reflector and
   Greek-wheel pickers; per-slot Ring and Start wheels; an A–Z / 01–26 display toggle. The reflector slot adapts to the
   model: a fixed list, settable with ring and position wheels, or UKW-D with its own 24-socket board in GAF labels.
 - **Plugboard**: Random 10 and Clear buttons, plus a counter; an Uhr toggle with a 00–39 dial and numbered 1a/1b plugs.

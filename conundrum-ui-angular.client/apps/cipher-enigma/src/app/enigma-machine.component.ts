@@ -6,6 +6,7 @@ import { EnigmaCatalog, modelOf } from './models/enigma-catalog';
 import { EnigmaKeyStep, EnigmaState } from './models/enigma-keys';
 import { EnigmaMachineSetting } from './models/enigma-setting';
 import { slotNames } from './models/enigma-setting.factory';
+import { reflectorLabel } from './models/key-sheet.pipe';
 import { QWERTZ } from './models/plug-pairs';
 
 /**
@@ -19,11 +20,11 @@ import { QWERTZ } from './models/plug-pairs';
     <div class="windows">
       @if (message().state.reflectorPosition; as letter) {
         <div>
-          <span>UKW {{ message().key.reflector.name }}</span>
+          <span>{{ reflectorLabel(message().key.reflector) }}</span>
           <cipher-letter-wheel label="Reflector position" [large]="true" [value]="letter" [disabled]="locked()" (valueChange)="turnReflector($event)" />
         </div>
       } @else {
-        <span>UKW {{ message().key.reflector.name }}</span>
+        <span>{{ reflectorLabel(message().key.reflector) }}</span>
       }
       @for (window of windows(); track $index) {
         <div>
@@ -68,6 +69,7 @@ export class EnigmaMachineComponent implements CipherMachineView<EnigmaMachineSe
   readonly setStart = output<EnigmaState>();
 
   protected readonly rows = QWERTZ;
+  protected readonly reflectorLabel = reflectorLabel;
   protected readonly model = computed(() => modelOf(this.message().key, this.catalog()));
   protected readonly trace = computed(() => this.message().lastStep?.trace as EnigmaKeyStep | undefined);
 

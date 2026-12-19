@@ -1,12 +1,19 @@
 import { Component, input, output } from '@angular/core';
-import { CipherDirection, CipherMachineMessage, CipherMachineView, KeyboardComponent, LetterWheelComponent } from '@conundrum/cipher-kit';
+import {
+  CipherMachineMessage,
+  CipherMachineView,
+  DIRECTIONS,
+  KeyboardComponent,
+  LetterWheelComponent,
+  SegmentedComponent,
+} from '@conundrum/cipher-kit';
 import { AlphabetStripComponent } from './components/alphabet-strip.component';
 import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
 
 /** The Caesar machine: its position, which way it runs, the alphabet and the keys. */
 @Component({
   selector: 'caesar-machine',
-  imports: [AlphabetStripComponent, KeyboardComponent, LetterWheelComponent],
+  imports: [AlphabetStripComponent, KeyboardComponent, LetterWheelComponent, SegmentedComponent],
   template: `
     <div class="windows">
       <cipher-letter-wheel
@@ -17,18 +24,13 @@ import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
         [disabled]="locked()"
         (valueChange)="change({ position: $event })"
       />
-      <div class="directions" role="group" aria-label="Direction">
-        @for (d of directions; track d.value) {
-          <button
-            type="button"
-            [attr.aria-pressed]="message().state.direction === d.value"
-            [disabled]="locked()"
-            (click)="change({ direction: d.value })"
-          >
-            {{ d.name }}
-          </button>
-        }
-      </div>
+      <cipher-segmented
+        label="Direction"
+        [options]="directions"
+        [value]="message().state.direction"
+        [disabled]="locked()"
+        (valueChange)="change({ direction: $event })"
+      />
     </div>
 
     <caesar-alphabet-strip [map]="message().key.map" [current]="message().state.position" />
@@ -45,9 +47,6 @@ import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
   styles: `
     :host { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 22px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
     .windows { display: flex; align-items: center; gap: 24px; padding: 14px 20px; background: var(--well); border: 1px solid var(--line); border-radius: 16px; }
-    .directions { display: flex; flex-direction: column; gap: 4px; }
-    .directions button { background: transparent; color: var(--muted); }
-    .directions button[aria-pressed='true'] { background: var(--panel-3); color: var(--text); border-color: var(--cyan); }
     p { margin: 0; color: var(--muted); }
     b { font-family: var(--mono); font-size: 1.2em; color: var(--amber); }
   `,
@@ -60,10 +59,7 @@ export class CaesarMachineComponent implements CipherMachineView<CaesarSetting, 
   readonly setStart = output<CaesarState>();
 
   protected readonly rows = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ'];
-  protected readonly directions: { name: string; value: CipherDirection }[] = [
-    { name: 'Encrypt', value: 'encrypt' },
-    { name: 'Decrypt', value: 'decrypt' },
-  ];
+  protected readonly directions = DIRECTIONS;
 
   protected change(change: Partial<CaesarState>): void {
     this.setStart.emit({ ...this.message().startState, ...change });

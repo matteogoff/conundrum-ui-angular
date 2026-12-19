@@ -9,3 +9,4 @@ export * from './lib/services/cipher-api.service';
 
 // State
 export * from './lib/state/ciphers.repository';
+export * from './lib/state/setting-draft.repository';

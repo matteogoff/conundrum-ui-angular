@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import { ALPHABET } from '@conundrum/cipher-kit';
 import { EnigmaKeyStep, SignalStage } from '../models/enigma-keys';
+import { reflectorLabel } from '../models/key-sheet.pipe';
 
 const COLUMN = 64;
 const ROW = 12.5;
@@ -110,7 +111,7 @@ function nameOf(stage: SignalStage): string {
     case 'Plugboard':
       return 'Plugs';
     case 'Reflector':
-      return `UKW ${stage.name}`;
+      return reflectorLabel(stage);
     default:
       return stage.name;
   }

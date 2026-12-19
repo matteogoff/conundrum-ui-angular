@@ -31,6 +31,29 @@ Feature: Settings Config
     Then I see that "E2E Caesar" was saved
     And the saved settings list describes "E2E Caesar" as "Map ABCDEFGHIJKLMNOPQRSTUVWXYZ · Start A"
 
+  Scenario: Build and test an M4 before saving it
+    Given I am on the Settings Config page
+    When I choose the Enigma model "Enigma M4"
+    And I put rotor "VIII" in the "Left rotor" slot
+    And I type "AAAAA" in the Test panel
+    Then the Test panel shows 5 letters
+    When I enter the name "E2E M4"
+    And I save the setting
+    Then I see that "E2E M4" was saved
+    And the saved settings list describes "E2E M4" as "M4 · UKW B-thin · Walzen Beta VIII II III"
+
+  Scenario: An unsaved setting is still there after a reload
+    Given I am on the Settings Config page
+    When I enter the name "E2E Unsaved"
+    And I open the Settings Config page
+    Then the name field shows "E2E Unsaved"
+
+  Scenario: Start a message from a saved setting
+    Given a cipher setting named "E2E For a message" exists
+    And I am on the Settings Config page
+    When I start a new message with "E2E For a message"
+    Then a new message opens with "E2E For a message" as the active cipher
+
   Scenario: Save is disabled until a name is entered
     Given I am on the Settings Config page
     Then the Save setting button is disabled
