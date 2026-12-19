@@ -1,7 +1,7 @@
 {
   // Launch options for the Conundrum stack.
   //  • API ............... the .NET 8 Web API (Swagger)
-  //  • Web ............... the Angular federation host + both remotes
+  //  • Web ............... the Angular federation host + its remotes
   //  • Remote (each) ..... a single remote served standalone
   //  • Full stack ........ API + Web together (see "compounds")
   // Tasks referenced via preLaunchTask live in tasks.json.
@@ -53,20 +53,20 @@
       }
     },
     {
-      // Federation host + both remotes, opened in Edge.
+      // Federation host + its remotes, opened in Edge.
       "name": "Web: shell + remotes (Edge)",
       "type": "msedge",
       "request": "launch",
-      "preLaunchTask": "serve-web",
+      "preLaunchTask": "web-ready",
       "url": "https://localhost:50700",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
     },
     {
-      // Federation host + both remotes, opened in Chrome.
+      // Federation host + its remotes, opened in Chrome.
       "name": "Web: shell + remotes (Chrome)",
       "type": "chrome",
       "request": "launch",
-      "preLaunchTask": "serve-web",
+      "preLaunchTask": "web-ready",
       "url": "https://localhost:50700",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
     },
@@ -87,6 +87,24 @@
       "preLaunchTask": "serve-settings-config",
       "url": "http://localhost:50720",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/settings-config"
+    },
+    {
+      // Enigma cipher plug-in served on its own with sample data (http, :50730).
+      "name": "Web: Enigma cipher only",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-cipher-enigma",
+      "url": "http://localhost:50730",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/cipher-enigma"
+    },
+    {
+      // Caesar cipher plug-in served on its own with sample data (http, :50740).
+      "name": "Web: Caesar cipher only",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-cipher-caesar",
+      "url": "http://localhost:50740",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/cipher-caesar"
     }
   ],
   "compounds": [

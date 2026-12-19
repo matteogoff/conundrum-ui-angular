@@ -16,7 +16,7 @@
 
 <h1>UX design</h1>
 <p class="lead">The browser side of Conundrum: an Angular app made of a shell and separately built features, sharing one
-data layer. The plan adds one plug-in per cipher type. This page covers how the pieces fit, how state is managed, how
+data layer, plus one plug-in per cipher type. This page covers how the pieces fit, how state is managed, how
 components are designed, and the experience those choices are meant to produce.</p>
 <p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
 <span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
@@ -42,8 +42,9 @@ components are designed, and the experience those choices are meant to produce.<
 
 <!-- ======================================================= COMPONENTS -->
 <h2 id="components">Components <span class="badge today">today</span></h2>
-<p>An Nx workspace with three applications and one shared library. The shell handles sign-in and navigation and loads
-each feature on demand. Both features read and write shared data through the same library.</p>
+<p>An Nx workspace with a shell, two page features, one plug-in per cipher type, and two shared libraries. The shell
+handles sign-in and navigation and loads each page on demand. Both pages read and write saved settings through the same
+library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
 
 <div class="diagram" id="d-ux">
   <svg class="edges"></svg><span class="cap">fig 1 · UI components today</span>
@@ -56,8 +57,8 @@ each feature on demand. Both features read and write shared data through the sam
   </div>
   <div class="lane"><span class="lt">features · loaded at run time</span>
     <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px">
-      <div class="node" id="u-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>A form to create and edit settings, and the list of saved ones. Uses a small factory to turn the form into a setting.</small></div>
-      <div class="node" id="u-enc"><span class="tag">encrypt-decrypt · 50710</span><b>Encrypt and decrypt</b><small>Pick a saved setting, type a message, see the result.</small></div>
+      <div class="node" id="u-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>Create, edit and delete settings of any cipher type. The page owns the name and saving; the type's plug-in draws the rest of the form.</small></div>
+      <div class="node" id="u-enc"><span class="tag">encrypt-decrypt · 50710</span><b>Encrypt and decrypt</b><small>Pick a saved setting, type a message, see the result. Enigma only, for now.</small></div>
     </div>
   </div>
   <div class="lane"><span class="lt">shared library · @conundrum/shared-domain</span>
@@ -97,9 +98,9 @@ each feature on demand. Both features read and write shared data through the sam
 <ul>
   <li><b>Built separately.</b> Each feature is its own Nx application with its own dev server and build. One feature can be developed, tested and served without the others.</li>
   <li><b>Loaded when needed.</b> A manifest maps feature names to addresses. The shell fetches a feature only when someone opens its route.</li>
-  <li><b>Shared once.</b> Angular, RxJS, Elf and <code>@conundrum/shared-domain</code> are shared as single copies. That's why every feature sees the <em>same</em> store, and the app downloads Angular once.</li>
+  <li><b>Shared once.</b> Angular, RxJS, Elf, <code>@conundrum/shared-domain</code> and <code>@conundrum/cipher-kit</code> are shared as single copies. That's why every feature sees the <em>same</em> store, and the app downloads Angular once.</li>
   <li><b>Fails safely.</b> If a feature's files can't be fetched, the shell shows “This feature is currently unavailable” in its place and keeps working.</li>
-  <li><b>Kept apart.</b> Features never import each other. Anything they both need goes in the shared library.</li>
+  <li><b>Kept apart.</b> Features never import each other; lint refuses it. Anything they both need goes in a shared library.</li>
 </ul>
 <pre><code><span class="c">// app.routes.ts: a small factory that makes the loader for each feature, fallback included.</span>
 <span class="k">function</span> <span class="t">loadRemoteRoutes</span>(remoteName: <span class="k">string</span>) {
@@ -112,11 +113,11 @@ each feature on demand. Both features read and write shared data through the sam
   { path: <span class="s">'encrypt-decrypt'</span>, canActivate: [<span class="t">MsalGuard</span>], loadChildren: loadRemoteRoutes(<span class="s">'encryptDecrypt'</span>) },
   { path: <span class="s">'settings-config'</span>, canActivate: [<span class="t">MsalGuard</span>], loadChildren: loadRemoteRoutes(<span class="s">'settingsConfig'</span>) },
 ];</code></pre>
-<p>The plan adds a second kind of remote: one per cipher type, loaded by the pages rather than by a route. See
+<p>There is a second kind of remote: one per cipher type, loaded by the pages rather than by a route. See
 <a href="#plugins">Cipher plug-ins</a>.</p>
 
 <!-- ======================================================= PLUG-INS -->
-<h2 id="plugins">Cipher plug-ins <span class="badge planned">planned</span></h2>
+<h2 id="plugins">Cipher plug-ins <span class="badge today">today</span></h2>
 <div class="plain"><b>In plain terms</b>
   <p>The food court's directory. The shell and the pages don't cook any cuisine themselves. They look up which stall
   serves “Enigma” or “Caesar”, and show whatever that stall hands over. A new cuisine is a new stall plus a line in the
@@ -124,10 +125,11 @@ each feature on demand. Both features read and write shared data through the sam
 </div>
 <p>Each cipher type is its own federated remote. The server's <code>GET /api/v2/ciphers</code> lists the types and names
 each one's remote. The shell, the Settings page and the Messages page know only the <code>type</code> string; everything
-else about a cipher comes from its plug-in.</p>
+else about a cipher comes from its plug-in. The Settings page works this way now; the Messages page is still the plain
+Encrypt / Decrypt form, so the machine views appear only in the cipher remotes' own previews.</p>
 
 <div class="diagram" id="d-plugins">
-  <svg class="edges"></svg><span class="cap">fig 2 · planned shell, pages and cipher plug-ins</span>
+  <svg class="edges"></svg><span class="cap">fig 2 · shell, pages and cipher plug-ins</span>
   <div class="lane"><span class="lt">host shell · port 50700</span>
     <div class="row" style="grid-template-columns:1fr 2fr 1fr; gap:18px 40px">
       <div></div>
@@ -138,21 +140,21 @@ else about a cipher comes from its plug-in.</p>
   <div class="lane"><span class="lt">page remotes · ./Routes</span>
     <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 40px">
       <div class="node" id="g-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>The only page that creates or changes a setting. A saved list with Edit, New message and Delete; a form; a Test panel.</small></div>
-      <div class="node" id="g-msg"><span class="tag">encrypt-decrypt · 50710</span><b>Messages</b><small>Tabs of messages, each started from a saved setting. Owns the tape, undo, the start-state lock and Paste mode; shows the machine through <code>CipherMachineHost</code>.</small></div>
+      <div class="node planned" id="g-msg"><span class="tag">encrypt-decrypt · 50710</span><b>Messages</b><small>Tabs of messages, each started from a saved setting. Owns the tape, undo, the start-state lock and Paste mode; shows the machine through <code>CipherMachineHost</code>.</small></div>
     </div>
   </div>
   <div class="lane"><span class="lt">shared libraries · federation singletons</span>
     <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
-      <div class="node planned" id="g-reg"><span class="tag">cipher-kit</span><b>CipherRegistry</b><small>Loads <code>GET /api/v2/ciphers</code> once. <code>resolve(type)</code> loads and caches that type's plug-in.</small></div>
-      <div class="node planned" id="g-hosts"><span class="tag">cipher-kit</span><b>Host components</b><small><code>CipherConfiguratorHost</code> and <code>CipherMachineHost</code> render the plug-in's component with <code>NgComponentOutlet</code>.</small></div>
-      <div class="node cyan" id="g-shared"><span class="tag">shared-domain</span><b>Generic stores</b><small><code>CipherSettingBase</code>, settings CRUD, <code>ciphers</code>, <code>workspace</code> and <code>MessagesRepository</code>.</small></div>
-      <div class="node planned" id="g-gw"><span class="tag">cipher-kit</span><b>CipherGateway</b><small>Abstract. <code>HttpCipherGateway</code> is the only implementation: <code>catalog(type)</code> and <code>keys(type, body)</code>.</small></div>
+      <div class="node cyan" id="g-reg"><span class="tag">cipher-kit</span><b>CipherRegistry</b><small>Loads <code>GET /api/v2/ciphers</code> once. <code>resolve(type)</code> loads and caches that type's plug-in.</small></div>
+      <div class="node cyan" id="g-hosts"><span class="tag">cipher-kit</span><b>Host components</b><small><code>CipherConfiguratorHost</code> and <code>CipherMachineHost</code> render the plug-in's component for a setting or a message.</small></div>
+      <div class="node cyan" id="g-shared"><span class="tag">shared-domain</span><b>Generic stores</b><small><code>CipherSettingBase</code>, settings CRUD and the <code>ciphers</code> store. Planned: <code>workspace</code> and <code>MessagesRepository</code>.</small></div>
+      <div class="node cyan" id="g-gw"><span class="tag">cipher-kit</span><b>CipherGateway</b><small>Abstract. <code>HttpCipherGateway</code> is the only implementation: <code>catalog(type)</code> and <code>keys(type, body)</code>.</small></div>
     </div>
   </div>
   <div class="lane"><span class="lt">cipher remotes · ./Plugin</span>
     <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
-      <div class="node planned" id="g-enigma"><span class="tag">cipherEnigma · 50730</span><b>Enigma plug-in</b><small>Configurator, machine view, models and catalog types, message-key helper.</small></div>
-      <div class="node planned" id="g-caesar"><span class="tag">cipherCaesar · 50740</span><b>Caesar plug-in</b><small>Configurator, machine view with an Encrypt / Decrypt switch, models.</small></div>
+      <div class="node" id="g-enigma"><span class="tag">cipherEnigma · 50730</span><b>Enigma plug-in</b><small>Configurator, machine view, models and catalog types. Planned: message-key helper.</small></div>
+      <div class="node" id="g-caesar"><span class="tag">cipherCaesar · 50740</span><b>Caesar plug-in</b><small>Configurator, machine view with an Encrypt / Decrypt switch, models.</small></div>
       <div class="node ext" id="g-next"><b>Next cipher type</b><small>A new remote plus a server handler. No change to the shell or the pages.</small></div>
       <div></div>
     </div>
@@ -181,37 +183,37 @@ else about a cipher comes from its plug-in.</p>
   <tbody>
     <tr><td>host</td><td><code>conundrum-ui-angular.client</code></td><td>50700</td><td></td><td>Shell, nav, sign-in, <code>initFederation</code></td></tr>
     <tr><td><code>apps/settings-config</code></td><td><code>settingsConfig</code></td><td>50720</td><td><code>./Routes</code></td><td>The generic <b>Settings</b> page</td></tr>
-    <tr><td><code>apps/encrypt-decrypt</code></td><td><code>encryptDecrypt</code></td><td>50710</td><td><code>./Routes</code></td><td>The generic <b>Messages</b> page</td></tr>
-    <tr><td><code>apps/cipher-enigma</code> <span class="badge planned">planned</span></td><td><code>cipherEnigma</code></td><td>50730</td><td><code>./Plugin</code></td><td>Everything Enigma: configurator, machine view, models and catalog types, message-key helper</td></tr>
-    <tr><td><code>apps/cipher-caesar</code> <span class="badge planned">planned</span></td><td><code>cipherCaesar</code></td><td>50740</td><td><code>./Plugin</code></td><td>Everything Caesar: configurator, machine view, models</td></tr>
+    <tr><td><code>apps/encrypt-decrypt</code></td><td><code>encryptDecrypt</code></td><td>50710</td><td><code>./Routes</code></td><td>Encrypt / Decrypt; becomes the generic <b>Messages</b> page</td></tr>
+    <tr><td><code>apps/cipher-enigma</code></td><td><code>cipherEnigma</code></td><td>50730</td><td><code>./Plugin</code></td><td>Everything Enigma: configurator, machine view, models and catalog types</td></tr>
+    <tr><td><code>apps/cipher-caesar</code></td><td><code>cipherCaesar</code></td><td>50740</td><td><code>./Plugin</code></td><td>Everything Caesar: configurator, machine view, models</td></tr>
   </tbody>
 </table></div>
-<p>The page remotes keep their project names, so the E2E suites and the wiring in the client <code>CLAUDE.md</code> stay
-put; only their nav labels change. Adding a remote touches the same places as today: both federation manifests, the
-Dockerfile and deploy script, <code>npm start</code>, and the VS Code tasks.</p>
+<p>Adding a cipher remote touches the two federation manifests, the Dockerfile, the host's <code>serve</code> target and
+the VS Code tasks, but no code in the shell or the pages. The client <code>CLAUDE.md</code> has the steps.</p>
 
 <h3>The plug-in contract</h3>
-<p>The contract lives in a new shared library, <code>libs/cipher-kit</code>. Each cipher remote's <code>./Plugin</code>
+<p>The contract lives in a shared library, <code>libs/cipher-kit</code>. Each cipher remote's <code>./Plugin</code>
 exports one <code>CipherPlugin</code> object. The contract has no Enigma or Caesar words in it.</p>
-<pre><code><span class="c">// libs/cipher-kit: planned</span>
-<span class="k">export interface</span> <span class="t">CipherPlugin</span>&lt;TSetting <span class="k">extends</span> <span class="t">CipherSettingBase</span> = <span class="t">CipherSettingBase</span>, TState = <span class="k">unknown</span>&gt; {
+<pre><code><span class="c">// libs/cipher-kit/src/lib/cipher-plugin.ts (shortened)</span>
+<span class="k">export interface</span> <span class="t">CipherPlugin</span>&lt;TSetting <span class="k">extends</span> <span class="t">CipherSettingBase</span>, TState, TCatalog&gt; {
   <span class="k">readonly</span> type: <span class="k">string</span>;                                        <span class="c">// matches the server's discriminator</span>
-  <span class="k">readonly</span> configurator: <span class="t">Type</span>&lt;<span class="t">CipherConfigurator</span>&lt;TSetting&gt;&gt;;    <span class="c">// inputs: setting, catalog; output: settingChange</span>
-  <span class="k">readonly</span> machine: <span class="t">Type</span>&lt;<span class="t">CipherMachineView</span>&lt;TSetting, TState&gt;&gt;;  <span class="c">// inputs: message, locked; outputs: press, setStart</span>
+  <span class="k">readonly</span> configurator: <span class="t">Type</span>&lt;<span class="t">CipherConfigurator</span>&lt;TSetting, TCatalog&gt;&gt;;       <span class="c">// inputs: setting, catalog; output: settingChange</span>
+  <span class="k">readonly</span> machine: <span class="t">Type</span>&lt;<span class="t">CipherMachineView</span>&lt;TSetting, TState, TCatalog&gt;&gt;; <span class="c">// inputs: message, catalog, locked; outputs: press, setStart</span>
   summarize(setting: TSetting): <span class="k">string</span>;                         <span class="c">// the one-line key-sheet summary</span>
-  newSetting(catalog: <span class="k">unknown</span>): TSetting;                       <span class="c">// defaults for "New setting"</span>
-  startState(setting: TSetting): TState;                        <span class="c">// e.g. the window letters, or the Caesar position</span>
-  keysRequest(key: TSetting, state: TState, input: <span class="k">string</span>, options?: <span class="k">unknown</span>): <span class="k">unknown</span>;
-  readKeys(response: <span class="k">unknown</span>): { output: <span class="k">string</span>; state: TState; trace?: <span class="k">unknown</span> };
+  newSetting(catalog: TCatalog): TSetting;                      <span class="c">// defaults for "New setting"</span>
+  startState(setting: TSetting, catalog: TCatalog): TState;     <span class="c">// e.g. the window letters, or the Caesar position</span>
+  keysRequest(key: TSetting, state: TState, input: <span class="k">string</span>, options?: <span class="t">CipherKeysOptions</span>): <span class="k">unknown</span>;
+  readKeys(response: <span class="k">unknown</span>, from: TState): <span class="t">CipherKeyStep</span>&lt;TState&gt;[];   <span class="c">// one per key: output, state and trace</span>
 }</code></pre>
 <ul>
-  <li><b>Found by type.</b> <code>CipherRegistry</code> is a root singleton. It loads the type list once, then
+  <li><b>Found by type.</b> <code>CipherRegistry</code> is a singleton. It loads the type list once, then
   <code>resolve(type)</code> calls <code>loadRemoteModule(descriptor.remote, './Plugin')</code> and caches the plug-in.</li>
   <li><b>Unsupported, not broken.</b> A type with no descriptor, or whose remote is missing from the manifest or fails to
   load, resolves to <em>unsupported</em>. It is listed but disabled, as “Not supported in this version”.</li>
-  <li><b>Hosts, not imports.</b> The pages render <code>CipherConfiguratorHost</code> or <code>CipherMachineHost</code>
-  with a <code>type</code>. The host resolves the plug-in, renders its component with <code>NgComponentOutlet</code>,
-  passes inputs and relays outputs. It shows a skeleton while loading, and a notice for an unsupported type.</li>
+  <li><b>Hosts, not imports.</b> The pages render <code>CipherConfiguratorHost</code> with a setting or
+  <code>CipherMachineHost</code> with a message. The host resolves the plug-in for its type, loads the catalog, renders
+  the plug-in's component, passes inputs and relays outputs. It says when it is loading, shows a notice for an
+  unsupported type, and offers to try again if loading failed.</li>
   <li><b>One way to the server.</b> <code>CipherGateway</code> is the seam for encryption. <code>HttpCipherGateway</code>
   calls <code>GET /api/v2/ciphers/{type}/catalog</code> (cached per type) and <code>POST /api/v2/ciphers/{type}/keys</code>.
   All encryption runs on the server through Core. A browser engine would be a second implementation; it is on hold.</li>
@@ -219,14 +221,13 @@ exports one <code>CipherPlugin</code> object. The contract has no Enigma or Caes
   (<code>keysRequest</code>) and reads it (<code>readKeys</code>).</li>
   <li><b>Type-agnostic shared library.</b> <code>shared-domain</code> keeps only <code>CipherSettingBase</code>
   (<code>id</code>, <code>type</code>, <code>name</code>, <code>summary</code>, <code>revision</code>, <code>date</code>),
-  the generic settings CRUD in <code>CipherApiService</code>, and the generic stores. <code>EnigmaMachineSetting</code>,
-  the Enigma catalog types and the settings form factory move into <code>apps/cipher-enigma</code>.</li>
+  the generic settings CRUD in <code>CipherApiService</code>, and the generic store. <code>EnigmaMachineSetting</code>,
+  the Enigma catalog types and the settings factory live in <code>apps/cipher-enigma</code>.</li>
 </ul>
 <div class="plain"><b>Watch out: shared means listed</b>
   <p>The registry only works if every remote uses the <em>same</em> copy of <code>@conundrum/cipher-kit</code>. A remote
-  that doesn't list it in <code>sharedMappings</code> bundles its own copy, gets an empty registry and finds no plug-ins,
-  with no error. Phase 6 adds a check that every remote lists both <code>@conundrum/cipher-kit</code> and
-  <code>@conundrum/shared-domain</code>.</p>
+  that bundled its own copy would get an empty registry and find no plug-ins, with no error. So no app has its own list:
+  every <code>federation.config.mjs</code> calls the same function in <code>federation.shared.mjs</code>.</p>
 </div>
 
 <!-- ======================================================= STATE -->
@@ -272,7 +273,7 @@ directly; they go through <code>CiphersRepository</code>, a facade that keeps th
   <span class="k">readonly</span> ciphers = toSignal(ciphersStore.pipe(selectAllEntities()), { initialValue: [] });
   <span class="k">readonly</span> status  = toSignal(ciphersStore.pipe(selectRequestStatus(<span class="s">'ciphers'</span>)), { requireSync: <span class="k">true</span> });
 
-  create(setting: <span class="t">EnigmaMachineSetting</span>) {
+  create(setting: <span class="t">CipherSettingBase</span>) {                                <span class="c">// any type</span>
     <span class="k">return this</span>.api.createSetting(setting).pipe(
       tap((created) =&gt; ciphersStore.update(addEntities(created))));   <span class="c">// store follows the server</span>
   }
@@ -283,11 +284,11 @@ directly; they go through <code>CiphersRepository</code>, a facade that keeps th
 its own cipher state, tape and undo history. That needs more than one store, and it needs browser tabs kept apart,
 because today every tab shares one <code>localStorage</code> key and the last tab to write wins.</p>
 <div class="diagram" id="d-stores">
-  <svg class="edges"></svg><span class="cap">fig 4 · planned stores</span>
+  <svg class="edges"></svg><span class="cap">fig 4 · stores, today and planned</span>
   <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 40px">
     <div class="node cyan" id="p-ciphers"><span class="tag">per tab</span><b>ciphers</b><small><code>shared-domain</code>: Saved settings of every type, from the API, with a revision number. Not saved locally.</small></div>
-    <div class="node planned" id="p-types"><span class="tag">per tab</span><b>cipherTypes</b><small><code>cipher-kit</code>: The <code>GET /api/v2/ciphers</code> list and each type's status: loading, ready or unsupported.</small></div>
-    <div class="node planned" id="p-catalog"><span class="tag">cached</span><b>catalog</b><small><code>cipher-kit</code>: Read-only reference data, one entry per type, kept as <code>unknown</code>. Only the plug-in reads it.</small></div>
+    <div class="node cyan" id="p-types"><span class="tag">per tab</span><b>CipherRegistry</b><small><code>cipher-kit</code>: The <code>GET /api/v2/ciphers</code> list and each type's status: loading, ready or unsupported.</small></div>
+    <div class="node cyan" id="p-catalog"><span class="tag">per tab</span><b>Catalogs</b><small><code>cipher-kit</code>, in <code>HttpCipherGateway</code>: Read-only reference data, one entry per type, kept as <code>unknown</code>. Only the plug-in reads it.</small></div>
     <div class="node planned" id="p-ws"><span class="tag">per tab · saved</span><b>workspace</b><small><code>shared-domain</code>: Messages, the active message, tab order, the last-used setting and the Settings draft.</small></div>
     <div class="node planned" id="p-index"><span class="tag">per device</span><b>workspace index</b><small><code>shared-domain</code>: A short summary of every workspace, for restore and clean-up.</small></div>
   </div>
@@ -341,36 +342,36 @@ hold <code>busy</code>, <code>error</code> and the latest result. Templates use 
   <div class="row" style="grid-template-columns:repeat(3,1fr); gap:18px 40px; margin-top:44px">
     <div class="node" id="c-tabs"><span class="tag">encrypt-decrypt</span><b>Tab strip</b><small>One tab per message; New message, Pop out, Close with undo.</small></div>
     <div class="node" id="c-tape"><span class="tag">encrypt-decrypt</span><b>Tape</b><small>Input and output in 5-letter groups; Undo, Copy output, Clear.</small></div>
-    <div class="node planned" id="c-host"><span class="tag">cipher-kit</span><b>CipherMachineHost</b><small>Resolves the plug-in for the message's type and renders its machine view.</small></div>
+    <div class="node" id="c-host"><span class="tag">cipher-kit</span><b>CipherMachineHost</b><small>Resolves the plug-in for the message's type and renders its machine view.</small></div>
   </div>
   <div class="row" style="grid-template-columns:1fr; margin-top:44px">
-    <div class="node planned" id="c-view"><span class="tag">cipher-enigma</span><b>Enigma machine view</b><small>The plug-in's <code>machine</code> component. Inputs: message, locked. Outputs: press, setStart.</small></div>
+    <div class="node" id="c-view"><span class="tag">cipher-enigma</span><b>Enigma machine view</b><small>The plug-in's <code>machine</code> component. Inputs: message, catalog, locked. Outputs: press, setStart.</small></div>
   </div>
   <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 18px; margin-top:44px">
-    <div class="node pink" id="c-1"><span class="tag">cipher-enigma</span><b>Keyboard</b><small>Emits key down and key up.</small></div>
+    <div class="node pink" id="c-1"><span class="tag">cipher-kit</span><b>Keyboard</b><small>Emits key down and key up.</small></div>
     <div class="node pink" id="c-2"><span class="tag">cipher-enigma</span><b>Lampboard</b><small>Lights the output letter.</small></div>
-    <div class="node pink" id="c-3"><span class="tag">cipher-enigma</span><b>Wheels</b><small>Show positions; settable only while unlocked.</small></div>
+    <div class="node pink" id="c-3"><span class="tag">cipher-kit</span><b>Wheels</b><small>Show positions; settable only while unlocked.</small></div>
     <div class="node pink" id="c-4"><span class="tag">cipher-enigma</span><b>Plugboard strip</b><small>Read-only here; links to Settings.</small></div>
     <div class="node pink" id="c-5"><span class="tag">cipher-enigma</span><b>Signal path</b><small>How each letter travelled.</small></div>
   </div>
   <script type="application/json" class="edge-list">[
     {"from":"c-container","to":"c-tabs"},{"from":"c-container","to":"c-tape","label":"inputs ↓"},
     {"from":"c-container","to":"c-host","label":"inputs ↓  events ↑"},
-    {"from":"c-host","to":"c-view","type":"load","label":"NgComponentOutlet"},
+    {"from":"c-host","to":"c-view","type":"load","label":"rendered from plug-in"},
     {"from":"c-view","to":"c-1"},{"from":"c-view","to":"c-2"},{"from":"c-view","to":"c-3"},
     {"from":"c-view","to":"c-4"},{"from":"c-view","to":"c-5"}
   ]</script>
 </div>
 <div class="legend"><span><i></i>contains</span><span><i class="load"></i>rendered from a plug-in</span><span><i class="box"></i>planned</span></div>
 <ul>
-  <li><b>Generic parts in the page, cipher parts in the plug-in.</b> The tab strip, tape, stale-key banner and Paste mode belong to the Messages page. The machine parts live in their cipher remote: <code>apps/cipher-enigma</code> holds the wheels, plugboard, lampboard, keyboard and signal path; the Caesar plug-in draws an alphabet strip with the current offset, a keyboard and an Encrypt / Decrypt switch.</li>
-  <li><b>The page owns the lock.</b> The page passes <code>locked</code> to the machine view, and the repository refuses a start change while locked. A plug-in can't type past the rule.</li>
-  <li><b>Boundaries by lint.</b> Nx tags: <code>type:page</code> (settings-config, encrypt-decrypt) and the host may import <code>cipher-kit</code> and <code>shared-domain</code>, never a cipher remote. <code>type:cipher</code> (cipher-enigma, cipher-caesar) may import the same two libraries, never each other or a page.</li>
+  <li><b>Generic parts in the page, cipher parts in the plug-in.</b> The tab strip, tape, stale-key banner and Paste mode belong to the Messages page. The machine parts live in their cipher remote: <code>apps/cipher-enigma</code> holds the plugboard, lampboard and signal path; the Caesar plug-in draws an alphabet strip with the current offset, a keyboard and an Encrypt / Decrypt switch. The letter wheel and the keyboard, which both use, are in <code>cipher-kit</code>.</li>
+  <li><b>The page owns the lock.</b> The page passes <code>locked</code> to the machine view; <code>CipherMachineHost</code> drops a start change while locked, and the repository refuses one. A plug-in can't type past the rule.</li>
+  <li><b>Boundaries by lint.</b> Nx tags: <code>type:page</code> (settings-config, encrypt-decrypt) and the host may import <code>cipher-kit</code> and <code>shared-domain</code>, never a cipher remote. <code>type:cipher</code> (cipher-enigma, cipher-caesar) may import the same two libraries, never each other or a page. <span class="badge today">today</span></li>
   <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object.</li>
   <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
 </ul>
 <p>The Settings page has the same shape: the page owns Name, Summary, Save and the Test panel, and
-<code>CipherConfiguratorHost</code> renders the plug-in's configurator below them. Try the planned Enigma screens in the
+<code>CipherConfiguratorHost</code> renders the plug-in's configurator below them. All but the Test panel is there today. Try the planned Enigma screens in the
 <a href="../ui/enigma-ui-mockup.html">interactive mockup</a>; tick <b>Component map</b> to see which component each
 region becomes.</p>
 
@@ -380,23 +381,23 @@ region becomes.</p>
   <thead><tr><th style="width:16%">Principle</th><th>Today</th><th>Gap and plan</th></tr></thead>
   <tbody>
     <tr><td><span class="letter">S</span><b>Single responsibility</b></td>
-      <td><code>CipherApiService</code> only makes HTTP calls; <code>CiphersRepository</code> only keeps the store in step; <code>describeApiError</code> only writes messages; a factory only converts form ⇄ setting.</td>
-      <td>Feature components hold both form logic and orchestration. <span class="badge planned">planned</span> Pages own the lifecycle (save, tabs, lock); plug-ins own everything about one cipher; presentational parts only display.</td></tr>
+      <td><code>CipherApiService</code> only makes HTTP calls; <code>CiphersRepository</code> only keeps the store in step; <code>describeApiError</code> only writes messages. Plug-ins own everything about one cipher; the Settings page owns saving; presentational parts only display.</td>
+      <td>The encrypt feature still holds both form logic and orchestration. <span class="badge planned">planned</span> The Messages page owns the lifecycle (tabs, lock) and leaves the machine to the plug-in.</td></tr>
     <tr><td><span class="letter">O</span><b>Open / closed</b></td>
-      <td>A new feature is a new remote plus one route and one manifest entry. Existing features don't change.</td>
-      <td><span class="badge planned">planned</span> A new cipher type is a new cipher remote plus a server handler. The shell and the pages don't change; the registry finds the plug-in by its <code>type</code>.</td></tr>
+      <td>A new feature is a new remote plus one route and one manifest entry. A new cipher type is a new cipher remote plus a server handler. The shell and the pages don't change; the registry finds the plug-in by its <code>type</code>.</td>
+      <td>The encrypt feature only knows the Enigma endpoint. The Messages page replaces it.</td></tr>
     <tr><td><span class="letter">L</span><b>Liskov substitution</b></td>
-      <td>Tests replace the real network with Angular's testing backend, and the code under test can't tell.</td>
-      <td><span class="badge planned">planned</span> Every plug-in honours the same <code>CipherPlugin</code> contract, so the host components are tested with a fake plug-in. A browser engine would have to answer like <code>HttpCipherGateway</code>.</td></tr>
+      <td>Tests replace the real network with Angular's testing backend, and the code under test can't tell. Every plug-in honours the same <code>CipherPlugin</code> contract, so the host components and the Settings page are tested with a made-up cipher.</td>
+      <td>A browser engine would have to answer like <code>HttpCipherGateway</code>.</td></tr>
     <tr><td><span class="letter">I</span><b>Interface segregation</b></td>
-      <td>Templates read the specific signals they need (<code>ciphers()</code>, <code>status()</code>), not the whole store.</td>
-      <td><span class="badge planned">planned</span> Presentational parts take narrow signal inputs. The plug-in contract is a handful of functions and two components, not access to the stores.</td></tr>
+      <td>Templates read the specific signals they need (<code>ciphers()</code>, <code>status()</code>), not the whole store. Presentational parts take narrow signal inputs. The plug-in contract is a handful of functions and two components, not access to the stores.</td>
+      <td></td></tr>
     <tr><td><span class="letter">D</span><b>Dependency inversion</b></td>
-      <td>Settings screens depend on the repository, never on <code>HttpClient</code>.</td>
-      <td>The encrypt feature calls <code>CipherApiService</code> directly. <span class="badge planned">planned</span> Pages depend on <code>CipherGateway</code> and <code>CipherRegistry</code>, never on a concrete plug-in or <code>HttpClient</code>.</td></tr>
+      <td>The Settings page depends on the repository, <code>CipherGateway</code> and <code>CipherRegistry</code>, never on a concrete plug-in or <code>HttpClient</code>. The app config hands <code>cipher-kit</code> the module loader it needs.</td>
+      <td>The encrypt feature calls <code>CipherApiService</code> directly. The Messages page will go through the gateway.</td></tr>
   </tbody>
 </table></div>
-<pre><code><span class="c">// Planned: an abstract class is the socket. Which implementation fills it is decided once, in the app's config.</span>
+<pre><code><span class="c">// An abstract class is the socket. Which implementation fills it is decided once, in the app's config.</span>
 <span class="k">export abstract class</span> <span class="t">CipherGateway</span> {
   <span class="k">abstract</span> catalog(type: <span class="k">string</span>): <span class="t">Observable</span>&lt;<span class="k">unknown</span>&gt;;               <span class="c">// GET /api/v2/ciphers/{type}/catalog</span>
   <span class="k">abstract</span> keys(type: <span class="k">string</span>, body: <span class="k">unknown</span>): <span class="t">Observable</span>&lt;<span class="k">unknown</span>&gt;;  <span class="c">// POST /api/v2/ciphers/{type}/keys</span>
@@ -407,13 +408,12 @@ providers: [{ provide: <span class="t">CipherGateway</span>, useClass: <span cla
 <span class="k">private readonly</span> gateway = inject(<span class="t">CipherGateway</span>);                      <span class="c">// the page never knows which</span></code></pre>
 
 <!-- ======================================================= FACTORIES -->
-<h2 id="factory">Factories in the UI <span class="badge partly">partly</span></h2>
+<h2 id="factory">Factories in the UI <span class="badge today">today</span></h2>
 <p>The same idea as on the server: one function knows how to build something, and everyone else asks it.</p>
 <div class="cols">
-  <div class="card"><h4>Form ⇄ setting <span class="badge today">today</span></h4><p>The settings feature keeps the form simple (name, summary, start positions, swaps). <code>buildEnigmaSetting</code> turns a form into a complete setting with sensible defaults; <code>toEnigmaSettingForm</code> and <code>applyEnigmaSettingForm</code> go the other way for editing. The component never assembles a setting itself.</p><p>Planned: this factory moves into <code>apps/cipher-enigma</code> with the Enigma models.</p></div>
+  <div class="card"><h4>New settings and start states <span class="badge today">today</span></h4><p><code>plugin.newSetting(catalog)</code> makes a complete setting from the type's catalog, and the configurator hands back a changed copy on every edit. <code>plugin.startState(setting, catalog)</code> gives a message its start state. The pages never build either themselves.</p></div>
   <div class="card"><h4>Feature loaders <span class="badge today">today</span></h4><p><code>loadRemoteRoutes(name)</code> builds the loader for each feature, error handling included, so adding a feature is one line in the routes.</p></div>
-  <div class="card"><h4>Plug-in loader <span class="badge planned">planned</span></h4><p><code>CipherRegistry.resolve(type)</code> does the same for cipher remotes: it loads <code>./Plugin</code> from the remote the server names, caches it, and turns any failure into “unsupported”.</p></div>
-  <div class="card"><h4>Settings and start states from the plug-in <span class="badge planned">planned</span></h4><p><code>plugin.newSetting(catalog)</code> fills the form for “New setting” from the type's catalog, so the form only offers valid choices. <code>plugin.startState(setting)</code> gives a new message its start state. The pages never build either themselves.</p></div>
+  <div class="card"><h4>Plug-in loader <span class="badge today">today</span></h4><p><code>CipherRegistry.resolve(type)</code> does the same for cipher remotes: it loads <code>./Plugin</code> from the remote the server names, caches it, and turns any failure into “unsupported”.</p></div>
 </div>
 
 <!-- ======================================================= UX PATTERNS -->
@@ -428,10 +428,10 @@ providers: [{ provide: <span class="t">CipherGateway</span>, useClass: <span cla
     <tr><td><b>Remembered selection</b></td><td>The selected setting survives a reload.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Settings first, then messages</b></td><td>Keys are set up on the Settings page, and tried in its Test panel, which never creates a message. Each saved setting has a <b>New message</b> action that opens Messages with it selected. A new message preselects the last-used setting.</td><td><span class="badge planned">planned</span></td></tr>
     <tr><td><b>Start positions, then type</b></td><td>Turn the wheels or use the message-key helper before the first letter. After that the start state is locked; clearing every letter unlocks it.</td><td><span class="badge planned">planned</span></td></tr>
-    <tr><td><b>Unsupported, not broken</b></td><td>A saved setting whose cipher type this version can't load is listed but disabled, as “Not supported in this version”.</td><td><span class="badge planned">planned</span></td></tr>
-    <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Unsupported, not broken</b></td><td>A saved setting whose cipher type this version can't load is listed but disabled, as “Not supported in this version”. It can still be deleted.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields. The wheels and the plugboard are on the Settings page; the keyboard and lamps come with Messages.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Undo and restore</b></td><td>Each message keeps an undo history, and messages come back after closing the browser, on the same device.</td><td><span class="badge planned">planned</span></td></tr>
-    <tr><td><b>Accessible by default</b></td><td>Keyboard operation, visible focus, screen-reader labels and reduced-motion support for every machine part.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Accessible by default</b></td><td>Keyboard operation, visible focus, screen-reader labels and reduced-motion support for every machine part.</td><td><span class="badge partly">partly</span></td></tr>
   </tbody>
 </table></div>
 <p>The planned flows are walked through in the <a href="../ui/user-guide.md">user guide</a>.</p>
@@ -460,11 +460,11 @@ carries the message's setting and current state, so messages can't interfere wit
 <div class="table-scroll"><table>
   <thead><tr><th style="width:22%">Kind</th><th>How</th><th style="width:14%">Status</th></tr></thead>
   <tbody>
-    <tr><td><b>Unit</b></td><td>Vitest in every project: the repository against a fake HTTP backend, the form factory, the feature components and the sign-in config.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Plug-ins and messages</b></td><td>Vitest: <code>CipherRegistry</code> resolves and caches, and gives “unsupported” for an unknown type or a remote that fails to load; the host components render a fake plug-in and relay its outputs; the start-state lock (locked after one letter, unlocked after Clear); <code>MessageSession</code> batching and the epoch guard; workspace reload, fork and adopt.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Unit</b></td><td>Vitest in every project: the repository against a fake HTTP backend, the feature components and the sign-in config.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Plug-ins</b></td><td>Vitest: <code>CipherRegistry</code> resolves and caches, and gives “unsupported” for an unknown type or a remote that fails to load; the host components render a fake plug-in and relay its outputs; the Settings page works with a made-up cipher; each plug-in's components and keys body.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Messages</b></td><td>Vitest: the start-state lock (locked after one letter, unlocked after Clear); <code>MessageSession</code> batching and the epoch guard; workspace reload, fork and adopt.</td><td><span class="badge planned">planned</span></td></tr>
     <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Boundaries</b></td><td>Nx tags <code>type:page</code> and <code>type:cipher</code>, with lint rules that stop a page importing a cipher remote, or one cipher remote importing another.</td><td><span class="badge planned">planned</span></td></tr>
-    <tr><td><b>Federation sharing</b></td><td>A test or build check that every remote lists <code>@conundrum/cipher-kit</code> and <code>@conundrum/shared-domain</code> in <code>sharedMappings</code>.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Boundaries</b></td><td>Nx tags <code>type:page</code> and <code>type:cipher</code>, with lint rules that stop a page importing a cipher remote, or one cipher remote importing another.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Accessibility</b></td><td>Automated checks plus keyboard-only scenarios for each machine part.</td><td><span class="badge planned">planned</span></td></tr>
   </tbody>
 </table></div>

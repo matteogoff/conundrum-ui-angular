@@ -10,7 +10,7 @@ WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081
 
-# Builds the Angular host and both native-federation remotes.
+# Builds the Angular host and the native-federation remotes: the pages and one per cipher.
 FROM node:22-bookworm-slim AS client
 WORKDIR /src/conundrum-ui-angular.client
 COPY ["conundrum-ui-angular.client/package.json", "conundrum-ui-angular.client/package-lock.json", "./"]
@@ -23,13 +23,15 @@ ARG API_CLIENT_ID=
 RUN if [ -n "$SPA_CLIENT_ID" ]; then sed -i "s/REPLACE-WITH-SPA-CLIENT-ID/$SPA_CLIENT_ID/" src/app/auth.settings.ts; fi \
  && if [ -n "$API_CLIENT_ID" ]; then sed -i "s/REPLACE-WITH-API-CLIENT-ID/$API_CLIENT_ID/" src/app/auth.settings.ts; fi
 RUN NX_DAEMON=false NX_NO_CLOUD=true npx nx run-many -t build --configuration=production \
-    -p conundrum-ui-angular.client encryptDecrypt settingsConfig
+    -p conundrum-ui-angular.client encryptDecrypt settingsConfig cipherEnigma cipherCaesar
 # Lay out wwwroot: host at the root, remotes under /remotes/<name>/, and a manifest
 # that points the host at those same-origin remote entries.
 RUN mkdir -p /wwwroot/remotes \
  && cp -r dist/conundrum-ui-angular.client/browser/. /wwwroot/ \
  && cp -r dist/apps/encrypt-decrypt/browser /wwwroot/remotes/encrypt-decrypt \
  && cp -r dist/apps/settings-config/browser /wwwroot/remotes/settings-config \
+ && cp -r dist/apps/cipher-enigma/browser /wwwroot/remotes/cipher-enigma \
+ && cp -r dist/apps/cipher-caesar/browser /wwwroot/remotes/cipher-caesar \
  && cp deploy/federation.manifest.json /wwwroot/federation.manifest.json
 
 # This stage is used to build the service project

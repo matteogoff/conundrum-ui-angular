@@ -9,10 +9,6 @@ const stored: PersistedCipher = {
   name: 'Enigma I',
   date: '2026-09-27',
   type: 'Enigma',
-  bypassCharacters: ' ',
-  rotors: [{ name: 'I', startingPosition: 'A', ringSetting: 0, map: 'EKMFLGDQVZNTOWYHXUSPAIBRCJ', notches: 'Q' }],
-  reflector: { name: 'B', map: 'YRUHQSLDPXNGOKMIEBFZCWVJAT' },
-  plugboard: [],
 };
 
 describe('Encrypt/Decrypt RemoteEntryComponent', () => {

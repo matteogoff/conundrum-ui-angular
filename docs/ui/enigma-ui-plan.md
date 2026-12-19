@@ -85,14 +85,15 @@ also listed under [Resolved questions](#resolved-questions).
   - Caesar: built (`Decode`, validator, bypass characters, vectors). (Its identifiers were renamed from `Ceasar` on
     2026-12-18; the persisted type was always `"Caesar"`.)
 - **Server**:
-  - Phases 2 to 2c are built: routes, handlers and setting shapes for Enigma and Caesar. No client uses the v2 routes yet.
+  - Phases 2 to 2c are built: routes, handlers and setting shapes for Enigma and Caesar. The client uses the type list
+    and the catalogs; nothing calls `keys` yet.
 - **Client**:
-  - settings-config only edits name, summary, start positions and plugboard text. Rotors are always I-II-III with reflector B.
-  - encrypt-decrypt is a single Paste-mode form bound to the Enigma DTO.
-  - Neither page knows Caesar: a Caesar setting created through the API is listed like an Enigma, but can't be edited or
-    used there until Phases 3 to 5.
-  - `shared-domain` holds the Enigma models; nothing is generic over cipher types.
-  - There are no design tokens; styles are inline with hard-coded colours.
+  - Phase 3 is built: the plug-in contract, both cipher remotes, and a settings-config page that creates and edits
+    settings of any type through them.
+  - The Enigma configurator sets the starts, the rings and the plugboard. The model, rotors and reflector stay as the
+    setting has them: a new setting is always an Enigma I with I-II-III and reflector B (Phase 4).
+  - encrypt-decrypt is still a single Paste-mode form over `/api/encrypt`. It lists Caesar settings, but the server
+    refuses to encrypt with one. No page shows a machine view yet, only the cipher remotes' own previews (Phase 5).
 
 ## Plan by layer
 
@@ -187,6 +188,26 @@ wheel positions, and the response returns each step with its trace. Details: the
 
 ### Phase 3: Client foundations
 
+**Status: built.** How to add a cipher remote: the client [CLAUDE.md](../../conundrum-ui-angular.client/CLAUDE.md). What
+changed from the plan while building it:
+
+- **Shared parts.** `LetterWheelComponent` and `KeyboardComponent` live in `cipher-kit`, because both ciphers use them.
+  The wheel replaces the planned `RotorWheelComponent`.
+- **The contract** gives the catalog to the machine view and to `startState()`: whether an Enigma's reflector can be
+  set depends on its model. `readKeys()` takes the state the request started from and returns every step of the batch.
+- **`loadRemoteModule` is injected** (`provideCipherKit({ loadRemoteModule })`). The federation runtime keeps its state
+  per copy, so a copy inside `cipher-kit` would know no remotes.
+- **Host components** create the plug-in's component with input and output bindings. `NgComponentOutlet` can't relay
+  outputs.
+- **Design tokens** live in `libs/cipher-kit/styles/theme.css`, which every project lists in its `styles`. That makes
+  `var(--token, fallback)` unnecessary.
+- **Sharing is set in one place**, `federation.shared.mjs`, so no remote can leave a library out. This replaces the check
+  planned in Phase 6.
+- **Catalogs** are cached in memory, not `localStorage`: they load once per page visit, and can't go stale.
+- **Moved to later phases**: the `workspace` store (its draft to Phase 4, the messages to Phase 5), the nav labels (with
+  the pages that earn them), and the message-key helper and Zählwerk counter (Phase 5).
+- **Already done from Phase 4**: the Settings page is generic, with a type picker, type badges and `summarize()` lines.
+
 **Federation layout.** Two new remotes, one per cipher type, next to the two page remotes:
 
 | Remote (project) | Name | Port | Exposes | Holds |
@@ -194,27 +215,27 @@ wheel positions, and the response returns each step with its trace. Details: the
 | host | `conundrum-ui-angular.client` | 50700 | | Shell, nav, sign-in, `initFederation` |
 | `apps/settings-config` | `settingsConfig` | 50720 | `./Routes` | The generic **Settings** page |
 | `apps/encrypt-decrypt` | `encryptDecrypt` | 50710 | `./Routes` | The generic **Messages** page |
-| `apps/cipher-enigma` (new) | `cipherEnigma` | 50730 | `./Plugin` | Everything Enigma: configurator, machine view, models and catalog types, message-key helper |
-| `apps/cipher-caesar` (new) | `cipherCaesar` | 50740 | `./Plugin` | Everything Caesar: configurator, machine view, models |
+| `apps/cipher-enigma` | `cipherEnigma` | 50730 | `./Plugin` | Everything Enigma: configurator, machine view, models and catalog types, message-key helper |
+| `apps/cipher-caesar` | `cipherCaesar` | 50740 | `./Plugin` | Everything Caesar: configurator, machine view, models |
 
 The page remotes keep their project names, so the E2E suites and the wiring listed in the client CLAUDE.md don't move.
 Only their nav labels change (Settings, Messages). Adding a remote touches the same places as today: both federation
 manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
 
-**`libs/cipher-kit`** (new, shared through federation as a singleton like `shared-domain`):
+**`libs/cipher-kit`** (shared through federation as a singleton like `shared-domain`):
 
 - **The plug-in contract**:
 
   ```ts
-  export interface CipherPlugin<TSetting extends CipherSettingBase = CipherSettingBase, TState = unknown> {
+  export interface CipherPlugin<TSetting extends CipherSettingBase = CipherSettingBase, TState = unknown, TCatalog = unknown> {
     readonly type: string;                                  // matches the server's discriminator
-    readonly configurator: Type<CipherConfigurator<TSetting>>;   // inputs: setting, catalog; output: settingChange
-    readonly machine: Type<CipherMachineView<TSetting, TState>>; // inputs: message, locked; outputs: press, setStart
+    readonly configurator: Type<CipherConfigurator<TSetting, TCatalog>>;   // inputs: setting, catalog; output: settingChange
+    readonly machine: Type<CipherMachineView<TSetting, TState, TCatalog>>; // inputs: message, catalog, locked; outputs: press, setStart
     summarize(setting: TSetting): string;                   // the one-line key-sheet summary
-    newSetting(catalog: unknown): TSetting;                 // defaults for "New setting"
-    startState(setting: TSetting): TState;                  // e.g. the window letters, or the Caesar position
-    keysRequest(key: TSetting, state: TState, input: string, options?: unknown): unknown;
-    readKeys(response: unknown): { output: string; state: TState; trace?: unknown };
+    newSetting(catalog: TCatalog): TSetting;                // defaults for "New setting"
+    startState(setting: TSetting, catalog: TCatalog): TState; // e.g. the window letters, or the Caesar position
+    keysRequest(key: TSetting, state: TState, input: string, options?: CipherKeysOptions): unknown;
+    readKeys(response: unknown, from: TState): CipherKeyStep<TState>[]; // each: input, output, state, trace?
   }
   ```
 
@@ -226,9 +247,9 @@ manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
 - **`CipherGateway`** (abstract) and **`HttpCipherGateway`**: `catalog(type)` → `GET /api/v2/ciphers/{type}/catalog`
   (cached per type); `keys(type, body)` → `POST /api/v2/ciphers/{type}/keys`. A browser engine would be a second
   implementation (R2, on hold).
-- **Host components**: `CipherConfiguratorHost` and `CipherMachineHost` take a `type`, resolve the plug-in and render its
-  component with `NgComponentOutlet`, passing inputs and relaying outputs. While loading they show a skeleton; for an
-  unsupported type, a notice.
+- **Host components**: `CipherConfiguratorHost` takes a setting and `CipherMachineHost` a message. Each resolves the
+  plug-in for its type, loads the catalog and renders the plug-in's component, passing inputs and relaying outputs. While
+  loading they say so; for an unsupported type they show a notice, and if loading fails they offer to try again.
 
 **`libs/shared-domain`** becomes type-agnostic (Q21):
 
@@ -238,20 +259,22 @@ manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
 
 **Enigma UI components** (inside `apps/cipher-enigma`): presentational, standalone, OnPush, with signal inputs and outputs.
 
-- `RotorWheelComponent`: a thumbwheel with `role="spinbutton"`; responds to scroll, drag, ↑/↓, letter jump, and the ▲/▼ buttons.
+- `LetterWheelComponent` (in `cipher-kit`): a thumbwheel with `role="spinbutton"`; responds to scroll, drag, ↑/↓, letter jump, and the ▲/▼ buttons.
 - `PlugboardComponent`: QWERTZ sockets with SVG cables. Drag or click two sockets to connect, click a plugged socket to unplug, hover to highlight a cable. Emits `string[]` pairs.
-- `LampboardComponent` and `KeyboardComponent`: QWERTZ, pointer and physical-keyboard input, lamp lit while the key is held.
+- `LampboardComponent` and `KeyboardComponent` (in `cipher-kit`): QWERTZ, pointer and physical-keyboard input, lamp lit while the key is held.
 - `SignalPathComponent`: draws the stage trace returned by the API.
 - `RotorSlotComponent` and `KeySheetPipe`. The Enigma catalog comes from the shared `catalog` cache in `cipher-kit`
   (one entry per type); the plug-in only adds typed selectors over it, not a store of its own.
 
-**Design tokens**: `:root` custom properties (colours, radius, fonts) in the host `styles.css`. Remotes use
-`var(--token, fallback)` so they still look right when served on their own. The palette is the one in the mockup.
+**Design tokens**: `:root` custom properties (colours, radius, fonts) in `cipher-kit`'s `theme.css`. Every project loads
+it, so remotes look right when served on their own too. The palette is the one in the mockup.
 
 **Nx module boundaries** (enforced by lint tags):
 
 - `type:page` (settings-config, encrypt-decrypt) and the host may import `cipher-kit` and `shared-domain`, never a cipher remote.
 - `type:cipher` (cipher-enigma, cipher-caesar) may import `cipher-kit` and `shared-domain`, never each other or a page.
+
+In the code the host is `type:host` and both libraries are `type:lib`; every tag may import only `type:lib`.
 
 ### Phase 4: Settings (settings-config remote)
 
@@ -319,11 +342,11 @@ The generic page. The plug-in's machine view does the drawing; the page owns the
   - Enigma plug-in: wheel keyboard handling and aria values; plugboard rules (no letter reused, max 13, unplug).
   - Key queue and batching against `HttpTestingController`; workspace init (reload / fork / adopt); BroadcastChannel sync.
   - Update the existing entry specs.
-- **Federation sharing**: a test or build check that every remote lists `@conundrum/cipher-kit` and
-  `@conundrum/shared-domain` in `sharedMappings`. A remote that bundles its own copy gets an empty registry and finds no
-  plug-ins, silently.
+- **Federation sharing**: no check needed. Every app's config comes from `federation.shared.mjs`, which lists
+  `@conundrum/cipher-kit` and `@conundrum/shared-domain`. (A remote that bundled its own copy would get an empty registry
+  and find no plug-ins, silently.)
 - **E2E**:
-  - update `SettingsConfigPage`; add plugboard-click and wheel steps; a Caesar setting.
+  - `SettingsConfigPage`: a Caesar setting (done); plugboard-click and wheel steps.
   - an Enigma message that types the 1941 message and checks the decrypt; a Caesar encrypt → decrypt round trip.
   - phone viewport.
   - fix the UI suite's sign-in (BrowserHooks currently has no `X-Test-User` or MSAL state).

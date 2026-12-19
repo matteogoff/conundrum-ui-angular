@@ -61,10 +61,11 @@ import {
     `
       .ed { display: flex; flex-direction: column; gap: 0.75rem; max-width: 40rem; }
       label { display: flex; flex-direction: column; gap: 0.25rem; }
-      .result { border: 1px solid #ccc; padding: 0.5rem 1rem; }
-      pre { white-space: pre-wrap; }
-      .hint { color: #555; }
-      .error { color: #b00020; }
+      button { align-self: start; }
+      .result { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 0.5rem 1rem; }
+      pre { white-space: pre-wrap; font-family: var(--mono); color: var(--amber); }
+      .hint { color: var(--muted); }
+      .error { color: var(--err); }
     `,
   ],
 })

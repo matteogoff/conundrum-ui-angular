@@ -1,0 +1,156 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { letterAt, ringNumber } from './alphabet';
+import { keptText } from './kept-text';
+import { KeyboardComponent } from './keyboard.component';
+import { LetterWheelComponent } from './letter-wheel.component';
+
+describe('alphabet', () => {
+  it('wraps at either end', () => {
+    expect([letterAt(0), letterAt(26), letterAt(-1)]).toEqual(['A', 'A', 'Z']);
+    expect([ringNumber(0), ringNumber(25)]).toEqual(['01', '26']);
+  });
+});
+
+describe('keptText', () => {
+  it('keeps what was typed while it means the same, and follows the value otherwise', () => {
+    const value = signal('AB CD');
+    const text = keptText(value, (typed) => typed.toUpperCase().split(/[\s,]+/).filter(Boolean).join(' '));
+    expect(text()).toBe('AB CD');
+
+    text.set('ab, cd, e');
+    value.set('AB CD E');
+    expect(text()).toBe('ab, cd, e');
+
+    value.set('XY');
+    expect(text()).toBe('XY');
+  });
+});
+
+describe('LetterWheelComponent', () => {
+  function wheel(value: string, inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(LetterWheelComponent);
+    for (const [name, v] of Object.entries({ value, label: 'Left rotor start', ...inputs })) {
+      fixture.componentRef.setInput(name, v);
+    }
+    const turned: string[] = [];
+    fixture.componentInstance.valueChange.subscribe((letter) => turned.push(letter));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const key = (name: string) => element.dispatchEvent(new KeyboardEvent('keydown', { key: name, cancelable: true }));
+    return { element, turned, key };
+  }
+
+  it('is a spinbutton that says which letter it shows', () => {
+    const { element } = wheel('C');
+
+    expect(element.getAttribute('role')).toBe('spinbutton');
+    expect(element.getAttribute('aria-label')).toBe('Left rotor start');
+    expect(element.getAttribute('aria-valuenow')).toBe('3');
+    expect(element.getAttribute('aria-valuetext')).toBe('C');
+    expect(element.tabIndex).toBe(0);
+  });
+
+  it('shows ring numbers', () => {
+    expect(wheel('C', { numbers: true }).element.getAttribute('aria-valuetext')).toBe('03');
+  });
+
+  it('turns with the arrow keys, wrapping, and jumps to a typed letter', () => {
+    const { turned, key } = wheel('Z');
+
+    ['ArrowUp', 'ArrowDown', 'Home', 'q'].forEach(key);
+
+    expect(turned).toEqual(['A', 'Y', 'A', 'Q']);
+  });
+
+  it('leaves keys it does not use alone', () => {
+    const { turned, key } = wheel('C');
+
+    expect(key('Tab')).toBe(true);
+    expect(key('ArrowUp')).toBe(false); // handled
+    expect(turned).toEqual(['D']);
+  });
+
+  it('turns with its buttons and the scroll wheel', () => {
+    const { element, turned } = wheel('C');
+
+    element.querySelectorAll('button').forEach((button) => button.click());
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+
+    expect(turned).toEqual(['D', 'B', 'D']);
+  });
+
+  it('does not turn while disabled', () => {
+    const { element, turned, key } = wheel('C', { disabled: true });
+
+    key('ArrowUp');
+    element.querySelector('button')?.click();
+    element.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
+
+    expect(turned).toEqual([]);
+    expect(element.tabIndex).toBe(-1);
+  });
+});
+
+describe('KeyboardComponent', () => {
+  function keyboard(inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(KeyboardComponent);
+    for (const [name, value] of Object.entries({ rows: ['QWE', 'ASD'], extra: ' -', ...inputs })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    const events: string[] = [];
+    fixture.componentInstance.press.subscribe((key) => events.push(`${key}↓`));
+    fixture.componentInstance.release.subscribe(() => events.push('↑'));
+    fixture.detectChanges();
+    document.body.append(fixture.nativeElement);
+    const type = (event: 'keydown' | 'keyup', key: string, target: EventTarget = document.body, init: KeyboardEventInit = {}) =>
+      target.dispatchEvent(new KeyboardEvent(event, { key, bubbles: true, cancelable: true, ...init }));
+    return { element: fixture.nativeElement as HTMLElement, events, type };
+  }
+
+  it('gives the extra characters a row of their own', () => {
+    const rows = [...keyboard().element.querySelectorAll('.row')].map((row) => row.textContent?.replace(/\s/g, ''));
+    expect(rows).toEqual(['QWE', 'ASD', '␣-']);
+  });
+
+  it('holds one key at a time from the physical keyboard, ignoring its repeats', () => {
+    const { events, type } = keyboard();
+
+    type('keydown', 'q');
+    type('keydown', 'q', document.body, { repeat: true });
+    type('keydown', 'w');
+    type('keyup', 'w');
+    type('keyup', 'q');
+    type('keydown', ' ');
+
+    expect(events).toEqual(['Q↓', '↑', ' ↓']);
+  });
+
+  it('holds a key while the pointer is down', () => {
+    const { element, events } = keyboard();
+
+    element.querySelector('button')?.dispatchEvent(new Event('pointerdown'));
+    document.dispatchEvent(new Event('pointerup'));
+
+    expect(events).toEqual(['Q↓', '↑']);
+  });
+
+  it('leaves shortcuts, other keys and typing in fields alone', () => {
+    const { events, type } = keyboard();
+    const field = document.createElement('input');
+    document.body.append(field);
+
+    type('keydown', 'q', field);
+    type('keydown', 'q', document.body, { ctrlKey: true });
+    type('keydown', 'z');
+
+    expect(events).toEqual([]);
+    field.remove();
+  });
+
+  it('presses nothing while disabled', () => {
+    const { events, type } = keyboard({ disabled: true });
+    type('keydown', 'q');
+    expect(events).toEqual([]);
+  });
+});

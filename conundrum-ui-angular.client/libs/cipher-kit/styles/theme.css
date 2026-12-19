@@ -1,0 +1,126 @@
+/*
+ * The look of the app: design tokens and base element styles. Every project lists this file under `styles` in its
+ * project.json, so a remote looks the same on its own as inside the host. Components use the tokens, not raw colours.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1116;
+  --panel: #161a21;
+  --panel-2: #1c212a;
+  --panel-3: #232935;
+  --well: #12161c;
+  --line: #2a313c;
+
+  --text: #e7eaf0;
+  --muted: #9aa4b5;
+  --faint: #7a8496;
+
+  --accent: #7c9cff;
+  --on-accent: #0b1020;
+  --amber: #ffb547;
+  --on-amber: #2a1800;
+  --amber-glow: rgb(255 181 71 / 55%);
+  --cyan: #4cc9f0;
+  --note: #b07cff;
+  --ok: #3ddc97;
+  --err: #ff6b85;
+
+  --wheel-window: linear-gradient(#090b0f, #1a1f27 32%, #1a1f27 68%, #090b0f);
+
+  --radius: 12px;
+  --sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
+
+  --key: 50px;
+  --lamp: 46px;
+  --key-gap: 10px;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --key: 32px;
+    --lamp: 30px;
+    --key-gap: 5px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--sans);
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 6px 12px;
+  background: var(--panel-3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

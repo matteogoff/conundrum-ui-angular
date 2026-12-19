@@ -1,0 +1,147 @@
+{
+  "name": "cipherEnigma",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "enigma",
+  "sourceRoot": "apps/cipher-enigma/src",
+  "tags": [
+    "type:cipher"
+  ],
+  "targets": {
+    "esbuild": {
+      "executor": "@angular/build:application",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/cipher-enigma",
+        "index": "apps/cipher-enigma/src/index.html",
+        "browser": "apps/cipher-enigma/src/main.ts",
+        "polyfills": [
+          "zone.js",
+          "es-module-shims"
+        ],
+        "tsConfig": "apps/cipher-enigma/tsconfig.app.json",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/cipher-enigma/public"
+          }
+        ],
+        "styles": [
+          "libs/cipher-kit/styles/theme.css"
+        ],
+        "scripts": []
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kB",
+              "maximumError": "1MB"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kB",
+              "maximumError": "8kB"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true,
+          "namedChunks": true
+        }
+      }
+    },
+    "build": {
+      "executor": "@angular-architects/native-federation:build",
+      "outputs": [
+        "{options.outputPath}"
+      ],
+      "defaultConfiguration": "production",
+      "options": {
+        "cacheExternalArtifacts": true,
+        "tsConfig": "apps/cipher-enigma/tsconfig.federation.json",
+        "outputPath": "dist/apps/cipher-enigma"
+      },
+      "configurations": {
+        "production": {
+          "target": "cipherEnigma:esbuild:production"
+        },
+        "development": {
+          "target": "cipherEnigma:esbuild:development",
+          "dev": true
+        }
+      }
+    },
+    "serve-original": {
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "port": 50730
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "cipherEnigma:esbuild:production"
+        },
+        "development": {
+          "buildTarget": "cipherEnigma:esbuild:development"
+        }
+      }
+    },
+    "serve": {
+      "executor": "@angular-architects/native-federation:build",
+      "continuous": true,
+      "options": {
+        "target": "cipherEnigma:serve-original:development",
+        "tsConfig": "apps/cipher-enigma/tsconfig.federation.json",
+        "rebuildDelay": 500,
+        "cacheExternalArtifacts": true,
+        "dev": true,
+        "devServer": true,
+        "port": 0
+      }
+    },
+    "extract-i18n": {
+      "executor": "@angular/build:extract-i18n",
+      "options": {
+        "buildTarget": "cipherEnigma:esbuild"
+      }
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "buildTarget": "cipherEnigma:esbuild:development",
+        "tsConfig": "apps/cipher-enigma/tsconfig.spec.json",
+        "runner": "vitest"
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "serve-static": {
+      "executor": "@nx/web:file-server",
+      "defaultConfiguration": "production",
+      "options": {
+        "buildTarget": "cipherEnigma:build",
+        "staticFilePath": "dist/apps/cipher-enigma/browser",
+        "port": 50730,
+        "watch": false,
+        "cors": true
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "cipherEnigma:build:development"
+        },
+        "production": {
+          "buildTarget": "cipherEnigma:build:production"
+        }
+      }
+    }
+  }
+}

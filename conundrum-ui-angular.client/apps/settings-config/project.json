@@ -4,7 +4,9 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/settings-config/src",
-  "tags": [],
+  "tags": [
+    "type:page"
+  ],
   "targets": {
     "esbuild": {
       "executor": "@angular/build:application",
@@ -28,6 +30,7 @@
           }
         ],
         "styles": [
+          "libs/cipher-kit/styles/theme.css",
           "apps/settings-config/src/styles.css"
         ],
         "scripts": []

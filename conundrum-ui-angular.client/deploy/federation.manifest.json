@@ -1,4 +1,6 @@
 {
   "encryptDecrypt": "/remotes/encrypt-decrypt/remoteEntry.json",
-  "settingsConfig": "/remotes/settings-config/remoteEntry.json"
+  "settingsConfig": "/remotes/settings-config/remoteEntry.json",
+  "cipherEnigma": "/remotes/cipher-enigma/remoteEntry.json",
+  "cipherCaesar": "/remotes/cipher-caesar/remoteEntry.json"
 }

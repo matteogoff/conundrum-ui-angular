@@ -42,6 +42,9 @@ namespace Conundrum.E2E.Ui.StepDefinitions
 
         // ---- When ----
 
+        [When("I choose the cipher type {string}")]
+        public Task WhenIChooseTheCipherType(string displayName) => _settings.CipherType.SelectOptionAsync(displayName);
+
         [When("I fill in a new setting:")]
         public async Task WhenIFillInANewSetting(Table fields)
         {
@@ -98,6 +101,10 @@ namespace Conundrum.E2E.Ui.StepDefinitions
             await Expect(row).ToBeVisibleAsync();
             await Expect(row).ToContainTextAsync(summary);
         }
+
+        [Then("the saved settings list describes {string} as {string}")]
+        public Task ThenTheListDescribes(string name, string keySheet) =>
+            Expect(_settings.SavedSetting(_names[name])).ToContainTextAsync(keySheet);
 
         [Then("the saved settings list no longer shows {string}")]
         public async Task ThenTheListNoLongerShows(string name)

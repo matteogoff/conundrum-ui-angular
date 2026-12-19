@@ -1,145 +1,239 @@
-import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CiphersRepository, PersistedCipher, ciphersStore } from '@conundrum/shared-domain';
+import { Component, input, output } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CipherTypeDescriptor, provideCipherKit } from '@conundrum/cipher-kit';
+import { CipherSettingBase, CiphersRepository, PersistedCipher, ciphersStore } from '@conundrum/shared-domain';
 import { RemoteEntryComponent } from './entry.component';
+
+/** A made-up cipher: the page must work with any plug-in. */
+interface PlugSetting extends CipherSettingBase {
+  key: string;
+}
+
+@Component({
+  selector: 'app-fake-configurator',
+  template: `<button (click)="turn()">Turn {{ setting().key }}</button>`,
+})
+class FakeConfiguratorComponent {
+  readonly setting = input.required<PlugSetting>();
+  readonly catalog = input.required<unknown>();
+  readonly settingChange = output<PlugSetting>();
+
+  turn(): void {
+    this.settingChange.emit({ ...this.setting(), key: 'turned', name: 'not yours' });
+  }
+}
+
+const fakePlugin = (type: string) => ({
+  type,
+  configurator: FakeConfiguratorComponent,
+  summarize: (setting: PlugSetting) => `key ${setting.key}`,
+  newSetting: (catalog: { key: string }) => ({ type, name: '', date: '2026-12-18', key: catalog.key }),
+});
+
+const types: CipherTypeDescriptor[] = [
+  { type: 'One', displayName: 'Cipher One', remote: 'cipherOne', reciprocal: true },
+  { type: 'Two', displayName: 'Cipher Two', remote: 'cipherTwo', reciprocal: false },
+  { type: 'Broken', displayName: 'Broken one', remote: 'cipherBroken', reciprocal: true },
+];
+
+const saved: PersistedCipher & PlugSetting = {
+  id: 'saved-id',
+  date: '2026-12-01',
+  type: 'One',
+  name: 'Daily key',
+  summary: 'For Mondays',
+  revision: 3,
+  key: 'monday',
+};
 
 describe('Settings Config RemoteEntryComponent', () => {
   let http: HttpTestingController;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     localStorage.clear();
     ciphersStore.reset();
-    await TestBed.configureTestingModule({
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
       imports: [RemoteEntryComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideCipherKit({
+          loadRemoteModule: async (remote) => {
+            if (remote === 'cipherBroken') {
+              throw new Error('remote is down');
+            }
+            return { plugin: fakePlugin(remote === 'cipherOne' ? 'One' : 'Two') };
+          },
+        }),
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
 
-  const oneRotor: PersistedCipher = {
-    id: 'preset-copy',
-    date: '2026-12-01',
-    type: 'Enigma',
-    name: 'One rotor preset',
-    summary: 'Rotor I, reflector B, plug A-K',
-    bypassCharacters: ' -',
-    rotors: [{ name: 'I', startingPosition: 'A', ringSetting: 0, map: 'EKMFLGDQVZNTOWYHXUSPAIBRCJ', notches: 'F' }],
-    reflector: { name: 'Reflector', map: 'YRUHQSLDPXNGOKMIEBFZCWVJAT' },
-    plugboard: ['AK'],
-  };
-
-  function create(saved: PersistedCipher[] = []) {
+  /** Opens the page and waits until the form shows a new setting of the first type. */
+  async function open(settings: PersistedCipher[] = []) {
     const fixture = TestBed.createComponent(RemoteEntryComponent);
-    http.expectOne('/api/ciphersettings').flush(saved);
-    fixture.detectChanges();
-    return fixture;
+    const element: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/ciphersettings').flush(settings);
+    fixture.autoDetectChanges();
+    http.expectOne('/api/v2/ciphers').flush(types);
+    await vi.waitFor(() => http.expectOne('/api/v2/ciphers/One/catalog').flush({ key: 'one' }));
+    await vi.waitFor(() => expect(element.textContent).toContain('Turn one'));
+    await fixture.whenStable();
+
+    const field = (label: string) => {
+      const found = [...element.querySelectorAll('label')].find((l) => l.textContent?.trim().startsWith(label));
+      return found?.querySelector('input, select') as HTMLInputElement | HTMLSelectElement;
+    };
+    const type = async (label: string, text: string) => {
+      field(label).value = text;
+      field(label).dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+    const buttons = (text: string) => [...element.querySelectorAll('button')].filter((b) => b.textContent?.trim() === text);
+    const click = async (text: string) => {
+      const [button] = buttons(text);
+      if (!button) {
+        throw new Error(`No "${text}" button`);
+      }
+      button.click();
+      await fixture.whenStable();
+    };
+    const choose = async (displayName: string) => {
+      const select = field('Cipher type') as HTMLSelectElement;
+      select.selectedIndex = [...select.options].findIndex((o) => o.text === displayName);
+      select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    };
+    return { fixture, element, field, type, buttons, click, choose, legend: () => element.querySelector('legend')?.textContent?.trim() };
   }
 
-  function button(fixture: ReturnType<typeof create>, text: string): HTMLButtonElement {
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>);
-    const found = buttons.find((b) => b.textContent?.trim() === text);
-    if (!found) {
-      throw new Error(`No "${text}" button`);
-    }
-    return found;
-  }
+  it('saves a new setting as the plug-in made it, under the name typed on the page', async () => {
+    const page = await open();
+    expect(page.legend()).toBe('New Cipher One setting');
+    expect(page.buttons('Save setting')[0].disabled).toBe(true);
 
-  it('saves a new setting and adds it to the shared store', () => {
-    const fixture = create();
-    fixture.componentInstance.name = 'Daily key';
-    fixture.componentInstance.plugboard = 'AB';
+    await page.type('Name', ' Daily key ');
+    await page.click('Turn one');
+    await page.click('Save setting');
 
-    fixture.componentInstance.saveSetting();
-    const req = http.expectOne('/api/ciphersettings');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body.name).toBe('Daily key');
-    expect(req.request.body.plugboard).toEqual(['AB']);
-    req.flush({ ...req.request.body, id: 'new-id' });
-    fixture.detectChanges();
+    const request = http.expectOne('/api/ciphersettings');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ type: 'One', name: 'Daily key', date: '2026-12-18', key: 'turned' });
+    request.flush({ ...request.request.body, id: 'new-id' });
+    await page.fixture.whenStable();
 
     expect(TestBed.inject(CiphersRepository).ciphers().map((c) => c.id)).toEqual(['new-id']);
-    expect(fixture.nativeElement.querySelector('.ok')?.textContent).toContain('Daily key');
-    expect(fixture.componentInstance.name).toBe('');
+    expect(page.element.querySelector('.ok')?.textContent).toBe('Saved “Daily key”.');
+    expect(page.field('Name').value).toBe('');
+    expect(page.buttons('Turn turned')).toHaveLength(1); // the key stays, ready for the next setting
   });
 
-  it('shows server validation errors when saving fails', () => {
-    const fixture = create();
-    fixture.componentInstance.name = 'Bad';
-    fixture.componentInstance.plugboard = 'AA';
+  it('starts a setting of another type', async () => {
+    const page = await open();
 
-    fixture.componentInstance.saveSetting();
-    http.expectOne('/api/ciphersettings').flush(
-      { errors: { setting: ["Plugboard pair 'AA' must be two different letters A-Z."] } },
-      { status: 400, statusText: 'Bad Request' },
-    );
-    fixture.detectChanges();
+    await page.choose('Cipher Two');
+    await vi.waitFor(() => http.expectOne('/api/v2/ciphers/Two/catalog').flush({ key: 'two' }));
 
-    expect(fixture.nativeElement.querySelector('.error')?.textContent).toContain("Plugboard pair 'AA'");
+    await vi.waitFor(() => expect(page.element.textContent).toContain('Turn two'));
+    expect(page.legend()).toBe('New Cipher Two setting');
   });
 
-  it('edits a saved setting in place, keeping its rotors and reflector', () => {
-    const fixture = create([oneRotor]);
+  it('says so when a type has no working plug-in, and the rest keeps working', async () => {
+    const page = await open([saved, { ...saved, id: 'broken-id', type: 'Broken', name: 'Old thing' }]);
+    await vi.waitFor(async () => {
+      await page.fixture.whenStable();
+      const rows = [...page.element.querySelectorAll('li')].map((li) => li.querySelector('.key-sheet')?.textContent);
+      expect(rows).toEqual(['key monday', 'Not supported in this version']);
+    });
 
-    button(fixture, 'Edit').click();
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-    expect(fixture.nativeElement.querySelector('legend')?.textContent).toContain('Edit “One rotor preset”');
-    expect([component.name, component.startingPositions, component.plugboard]).toEqual(['One rotor preset', 'A', 'AK']);
+    expect(page.buttons('Edit').map((b) => b.disabled)).toEqual([false, true]);
+    expect(page.buttons('Delete').map((b) => b.disabled)).toEqual([false, false]);
 
-    component.name = 'My rotor';
-    component.startingPositions = 'q';
-    button(fixture, 'Save changes').click();
-    const req = http.expectOne('/api/ciphersettings/preset-copy');
-    expect(req.request.method).toBe('PUT');
-    expect(req.request.body.name).toBe('My rotor');
-    expect(req.request.body.rotors).toEqual([{ ...oneRotor.rotors[0], startingPosition: 'Q' }]);
-    expect(req.request.body.reflector).toEqual(oneRotor.reflector);
-    req.flush(req.request.body);
-    fixture.detectChanges();
-
-    expect(TestBed.inject(CiphersRepository).ciphers().map((c) => c.name)).toEqual(['My rotor']);
-    expect(component.editing()).toBeNull();
-    expect(fixture.nativeElement.querySelector('.ok')?.textContent).toContain('My rotor');
-    expect(button(fixture, 'Save setting')).toBeTruthy();
+    await page.choose('Broken one');
+    expect(page.element.querySelector('.error')?.textContent).toBe("Broken one isn't supported in this version.");
+    expect(page.buttons('Save setting')[0].disabled).toBe(true);
   });
 
-  it('cancels an edit without saving', () => {
-    const fixture = create([oneRotor]);
-    button(fixture, 'Edit').click();
-    fixture.detectChanges();
+  it('edits a saved setting in place, sending back its revision', async () => {
+    const page = await open([saved]);
 
-    button(fixture, 'Cancel').click();
-    fixture.detectChanges();
+    await page.click('Edit');
+    expect(page.legend()).toBe('Edit “Daily key”');
+    expect(page.field('Name').value).toBe('Daily key');
+    expect(page.field('Cipher type')).toBeUndefined(); // the type of a saved setting is fixed
 
-    expect(fixture.componentInstance.editing()).toBeNull();
-    expect(fixture.componentInstance.name).toBe('');
-    expect(fixture.nativeElement.querySelector('legend')?.textContent).toContain('New Enigma I setting');
+    await page.type('Summary', '');
+    await page.click('Turn monday');
+    await page.click('Save changes');
+
+    const request = http.expectOne('/api/ciphersettings/saved-id');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ ...saved, summary: undefined, key: 'turned' });
+    request.flush({ ...request.request.body, revision: 4 });
+    await page.fixture.whenStable();
+
+    expect(page.element.querySelector('.ok')?.textContent).toContain('Daily key');
+    expect(page.legend()).toBe('New Cipher One setting');
+    expect(TestBed.inject(CiphersRepository).ciphers()).toMatchObject([{ key: 'turned', revision: 4 }]);
   });
 
-  it('leaves edit mode when the setting being edited is deleted', () => {
-    const fixture = create([oneRotor]);
-    button(fixture, 'Edit').click();
+  it('cancels an edit without saving', async () => {
+    const page = await open([saved]);
+    await page.click('Edit');
 
-    fixture.componentInstance.remove('preset-copy');
-    http.expectOne('/api/ciphersettings/preset-copy').flush(null, { status: 204, statusText: 'No Content' });
+    await page.click('Cancel');
 
-    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(page.legend()).toBe('New Cipher One setting');
+    await vi.waitFor(() => expect(page.field('Name').value).toBe(''));
   });
 
-  it('explains the per-user limit when the server refuses a new setting', () => {
-    const fixture = create();
-    fixture.componentInstance.name = 'One too many';
+  it('leaves edit mode when the setting being edited is deleted', async () => {
+    const page = await open([saved]);
+    await page.click('Edit');
 
-    fixture.componentInstance.saveSetting();
-    http.expectOne('/api/ciphersettings').flush(
-      { title: 'Setting limit reached', detail: 'You can store at most 50 cipher settings. Delete one to add another.' },
-      { status: 409, statusText: 'Conflict' },
-    );
-    fixture.detectChanges();
+    await page.click('Delete');
+    http.expectOne('/api/ciphersettings/saved-id').flush(null, { status: 204, statusText: 'No Content' });
+    await page.fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('.error')?.textContent).toContain('at most 50 cipher settings');
+    expect(page.legend()).toBe('New Cipher One setting');
+    expect(page.element.textContent).toContain('No saved settings yet.');
+  });
+
+  it.each([
+    [400, { errors: { setting: ['The key is wrong.'] } }, 'The key is wrong.'],
+    [409, { title: 'Setting limit reached', detail: 'You can store at most 50 cipher settings.' }, 'at most 50 cipher settings'],
+  ])('shows what the server says when it refuses a setting with %i', async (status, body, message) => {
+    const page = await open();
+    await page.type('Name', 'Refused');
+    await page.click('Save setting');
+
+    http.expectOne('/api/ciphersettings').flush(body, { status, statusText: 'Refused' });
+    await page.fixture.whenStable();
+
+    expect(page.element.querySelector('.error')?.textContent).toContain(message);
+    expect(page.field('Name').value).toBe('Refused');
+  });
+
+  it('keeps an edit that was started while the new setting was still loading', async () => {
+    const fixture = TestBed.createComponent(RemoteEntryComponent);
+    http.expectOne('/api/ciphersettings').flush([saved]);
+    http.expectOne('/api/v2/ciphers').flush(types);
+    const catalog = await vi.waitFor(() => http.expectOne('/api/v2/ciphers/One/catalog'));
+
+    fixture.componentInstance.edit(saved);
+    catalog.flush({ key: 'one' });
+    await fixture.whenStable();
+    await new Promise((done) => setTimeout(done));
+
+    expect(fixture.componentInstance.draft()).toEqual(saved);
   });
 });

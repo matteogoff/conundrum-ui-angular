@@ -4,7 +4,9 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/encrypt-decrypt/src",
-  "tags": [],
+  "tags": [
+    "type:page"
+  ],
   "targets": {
     "esbuild": {
       "executor": "@angular/build:application",
@@ -28,6 +30,7 @@
           }
         ],
         "styles": [
+          "libs/cipher-kit/styles/theme.css",
           "apps/encrypt-decrypt/src/styles.css"
         ],
         "scripts": []

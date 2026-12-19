@@ -10,7 +10,7 @@
     <SpaRoot>..\conundrum-ui-angular.client</SpaRoot>
     <SpaProxyLaunchCommand>npm start</SpaProxyLaunchCommand>
     <SpaProxyServerUrl>https://localhost:50700</SpaProxyServerUrl>
-    <!-- A cold native-federation build of the host + two remotes can exceed the 120s default. -->
+    <!-- A cold native-federation build of the host + its remotes can exceed the 120s default. -->
     <SpaProxyTimeoutInSeconds>300</SpaProxyTimeoutInSeconds>
   </PropertyGroup>
 

@@ -23,15 +23,12 @@ import {
   withRequestsCache,
   withRequestsStatus,
 } from '@ngneat/elf-requests';
-import { Observable, identity, map, tap } from 'rxjs';
-import { EnigmaMachineSetting } from '../models/enigma.models';
+import { Observable, identity, tap } from 'rxjs';
+import { CipherSettingBase, PersistedCipher } from '../models/cipher-setting';
 import { CipherApiService } from '../services/cipher-api.service';
 
-/** A cipher setting that has been persisted and therefore has an id. */
-export type PersistedCipher = EnigmaMachineSetting & { id: string };
-
 /**
- * The cipher settings store. It lives at module scope, and
+ * The cipher settings store, for settings of every type. It lives at module scope, and
  * `@conundrum/shared-domain` plus `@ngneat/elf*` are federation singletons,
  * so the host and every remote share this one instance.
  */
@@ -76,7 +73,6 @@ export class CiphersRepository {
    */
   load(force = false): Observable<PersistedCipher[]> {
     return this.api.listSettings().pipe(
-      map((list) => list as PersistedCipher[]),
       tap((list) =>
         ciphersStore.update(
           setEntities(list),
@@ -89,16 +85,14 @@ export class CiphersRepository {
     );
   }
 
-  create(setting: EnigmaMachineSetting): Observable<PersistedCipher> {
+  create(setting: CipherSettingBase): Observable<PersistedCipher> {
     return this.api.createSetting(setting).pipe(
-      map((created) => created as PersistedCipher),
       tap((created) => ciphersStore.update(addEntities(created))),
     );
   }
 
   update(setting: PersistedCipher): Observable<PersistedCipher> {
     return this.api.updateSetting(setting).pipe(
-      map((updated) => updated as PersistedCipher),
       tap((updated) => ciphersStore.update(upsertEntities(updated))),
     );
   }

@@ -4,7 +4,9 @@
   "sourceRoot": "libs/shared-domain/src",
   "prefix": "lib",
   "projectType": "library",
-  "tags": [],
+  "tags": [
+    "type:lib"
+  ],
   "targets": {
     "test": {
       "executor": "@angular/build:unit-test",

@@ -15,6 +15,8 @@ namespace Conundrum.E2E.Ui.Pages
             _page = page;
         }
 
+        public ILocator CipherType => _page.GetByLabel("Cipher type");
+
         public ILocator Name => _page.GetByLabel("Name", new() { Exact = true });
 
         public ILocator Summary => _page.GetByLabel("Summary", new() { Exact = true });

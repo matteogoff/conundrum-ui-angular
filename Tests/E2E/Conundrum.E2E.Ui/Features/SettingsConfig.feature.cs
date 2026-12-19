@@ -26,7 +26,7 @@ namespace Conundrum.E2E.Ui.Features
         private static string[] featureTags = new string[] {
                 "ui"};
         
-        private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("en-US"), "Features", "Settings Config", "  As a cipher operator\r\n  I want to create and remove Enigma settings on the Sett" +
+        private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("en-US"), "Features", "Settings Config", "  As a cipher operator\r\n  I want to create and remove cipher settings on the Sett" +
                 "ings Config page\r\n  So that the settings I need are available for encrypting", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
         
         private global::Xunit.Abstractions.ITestOutputHelper _testOutputHelper;
@@ -108,7 +108,7 @@ namespace Conundrum.E2E.Ui.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/SettingsConfig.feature.ndjson", 7);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/SettingsConfig.feature.ndjson", 8);
         }
         
         async global::System.Threading.Tasks.Task global::Xunit.IAsyncLifetime.InitializeAsync()
@@ -232,15 +232,15 @@ namespace Conundrum.E2E.Ui.Features
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Save is disabled until a name is entered")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Save a Caesar setting")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Settings Config")]
-        [global::Xunit.TraitAttribute("Description", "Save is disabled until a name is entered")]
-        public async global::System.Threading.Tasks.Task SaveIsDisabledUntilANameIsEntered()
+        [global::Xunit.TraitAttribute("Description", "Save a Caesar setting")]
+        public async global::System.Threading.Tasks.Task SaveACaesarSetting()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "2";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Save is disabled until a name is entered", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Save a Caesar setting", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 26
@@ -257,12 +257,56 @@ namespace Conundrum.E2E.Ui.Features
     await testRunner.GivenAsync("I am on the Settings Config page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 28
-    await testRunner.ThenAsync("the Save setting button is disabled", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.WhenAsync("I choose the cipher type \"Caesar\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 29
-    await testRunner.WhenAsync("I enter the name \"E2E Draft\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.AndAsync("I enter the name \"E2E Caesar\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 30
+    await testRunner.AndAsync("I save the setting", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 31
+    await testRunner.ThenAsync("I see that \"E2E Caesar\" was saved", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 32
+    await testRunner.AndAsync("the saved settings list describes \"E2E Caesar\" as \"Map ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
+                        " · Start A\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="Save is disabled until a name is entered")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Settings Config")]
+        [global::Xunit.TraitAttribute("Description", "Save is disabled until a name is entered")]
+        public async global::System.Threading.Tasks.Task SaveIsDisabledUntilANameIsEntered()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "3";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Save is disabled until a name is entered", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 34
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 35
+    await testRunner.GivenAsync("I am on the Settings Config page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 36
+    await testRunner.ThenAsync("the Save setting button is disabled", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 37
+    await testRunner.WhenAsync("I enter the name \"E2E Draft\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 38
     await testRunner.ThenAsync("the Save setting button is enabled", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -276,11 +320,11 @@ namespace Conundrum.E2E.Ui.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "3";
+            string pickleIndex = "4";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Server validation errors are shown", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 32
+#line 40
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -290,19 +334,19 @@ namespace Conundrum.E2E.Ui.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 33
+#line 41
     await testRunner.GivenAsync("I am on the Settings Config page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 34
+#line 42
     await testRunner.WhenAsync("I fill in a new setting named \"E2E Invalid\" with plugboard pairs \"AA\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 35
+#line 43
     await testRunner.AndAsync("I save the setting", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 36
+#line 44
     await testRunner.ThenAsync("I see the error \"Plugboard pair \'AA\' must be two different letters A-Z.\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 37
+#line 45
     await testRunner.AndAsync("no setting named \"E2E Invalid\" is stored", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -316,11 +360,11 @@ namespace Conundrum.E2E.Ui.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "4";
+            string pickleIndex = "5";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Delete a saved setting", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 39
+#line 47
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -330,19 +374,19 @@ namespace Conundrum.E2E.Ui.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 40
+#line 48
     await testRunner.GivenAsync("a cipher setting named \"E2E To delete\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 41
+#line 49
     await testRunner.AndAsync("I am on the Settings Config page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 42
+#line 50
     await testRunner.WhenAsync("I delete \"E2E To delete\" from the saved settings", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 43
+#line 51
     await testRunner.ThenAsync("the saved settings list no longer shows \"E2E To delete\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 44
+#line 52
     await testRunner.AndAsync("no setting named \"E2E To delete\" is stored", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }

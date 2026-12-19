@@ -45,7 +45,7 @@ or a recipe scaler.</p>
 <div class="diagram" id="d-parts">
   <svg class="edges"></svg><span class="cap">fig 1 · the parts</span>
   <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
-    <div class="node hi" id="p-ui"><span class="tag">in the browser</span><b>UI</b><small>The screens people use: a shell plus separately built features for configuring settings and for encrypting messages. Planned: one plug-in per cipher type.</small></div>
+    <div class="node hi" id="p-ui"><span class="tag">in the browser</span><b>UI</b><small>The screens people use: a shell plus separately built features for configuring settings and for encrypting messages, and one plug-in per cipher type.</small></div>
     <div class="arr" data-type="flow" data-label="HTTPS&#10;+ token"></div>
     <div class="node amber" id="p-api"><span class="tag">on the server</span><b>API</b><small>Checks who is calling, applies the rules, stores settings and runs the engine. Answers in JSON.</small></div>
     <div class="arr" data-label="calls"></div>
@@ -127,12 +127,12 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
   <div class="card"><h4>Factory <span class="badge partly">partly</span></h4>
     <p class="why">One object knows how to build a complicated thing. Everyone else asks it by description.</p>
     <p>You order “the special”. The kitchen assembles it from the recipe card; you never assemble it yourself.</p>
-    <p class="eg"><b>In Conundrum:</b> today a small factory builds the preset machines, and the UI builds a setting from a form. The plan routes every machine through a factory. <a href="api.html#factory">API factory</a> · <a href="ux.html#factory">UI factory</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> today a small factory builds the preset machines, and each cipher's UI plug-in makes new settings. The plan routes every machine through a factory. <a href="api.html#factory">API factory</a> · <a href="ux.html#factory">UI factory</a></p></div>
 
-  <div class="card"><h4>Strategy <span class="badge partly">partly</span></h4>
+  <div class="card"><h4>Strategy <span class="badge today">today</span></h4>
     <p class="why">Put each interchangeable behaviour behind the same small interface, and choose one at run time.</p>
     <p>One “cook it” step, done by grill or oven depending on the order. The rest of the kitchen doesn't change.</p>
-    <p class="eg"><b>In Conundrum:</b> today each way the historical Enigma models differ is a swappable part in the engine. Planned: one set of handlers per cipher type on the server, picked by the type's name through dependency injection. <a href="api.html#ciphers">Cipher types</a> · <a href="api.html#factory">Parts</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> each way the historical Enigma models differ is a swappable part in the engine, and the server has one set of handlers per cipher type, picked by the type's name through dependency injection. <a href="api.html#ciphers">Cipher types</a> · <a href="api.html#factory">Parts</a></p></div>
 
   <div class="card"><h4>Repository <span class="badge today">today</span></h4>
     <p class="why">Hide storage behind an interface that speaks the app's language: “list my settings”, not “run this query”.</p>
@@ -152,17 +152,17 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
   <div class="card"><h4>Micro-frontends <span class="badge today">today</span></h4>
     <p class="why">Build each big feature of the UI separately, and load it into a shared shell when someone opens it.</p>
     <p>A food court: separate stalls that share the seating, the entrance and the till.</p>
-    <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation. Planned: one more remote per cipher type. <a href="ux.html#components">UX components</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation, and one more remote per cipher type. <a href="ux.html#components">UX components</a></p></div>
 
-  <div class="card"><h4>Plug-ins and a registry <span class="badge partly">partly</span></h4>
+  <div class="card"><h4>Plug-ins and a registry <span class="badge today">today</span></h4>
     <p class="why">Let the server say which kinds of thing exist, and load the code for each kind only by its name.</p>
     <p>The food court's directory: it says which stall serves which cuisine. A new cuisine is a new stall and one line in the directory.</p>
-    <p class="eg"><b>In Conundrum:</b> <code>GET /api/v2/ciphers</code> lists the cipher types and names each one's remote. Planned: the UI's registry loads that remote's plug-in; the pages render its components and know nothing else about the cipher. <a href="ux.html#plugins">Details</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> <code>GET /api/v2/ciphers</code> lists the cipher types and names each one's remote. The UI's registry loads that remote's plug-in; the Settings page renders its components and knows nothing else about the cipher. <a href="ux.html#plugins">Details</a></p></div>
 
-  <div class="card"><h4>Container and presentational components <span class="badge planned">planned</span></h4>
+  <div class="card"><h4>Container and presentational components <span class="badge partly">partly</span></h4>
     <p class="why">Split screens into “smart” parts that fetch and decide, and “dumb” parts that only display what they're given.</p>
     <p>The waiter decides what to bring; the plate just shows the food.</p>
-    <p class="eg"><b>In Conundrum:</b> the pages own the lifecycle (saving, tabs, the start-state lock); each cipher plug-in holds display-only machine parts. <a href="ux.html#components-planned">Details</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> the Settings page owns saving, and each cipher plug-in holds display-only machine parts. Planned: a Messages page that owns the tabs and the start-state lock. <a href="ux.html#components-planned">Details</a></p></div>
 </div>
 
 <!-- ======================================================= SOLID -->
@@ -202,7 +202,7 @@ for each, including where today's code falls short.</p>
     <tr><td><b>Engine</b></td><td>A historically accurate Enigma built from swappable parts and a catalog of models, with traced encoding. A progressive Caesar cipher that encodes and decodes. Validators and test vectors for both.</td><td>A factory as the only way to build a machine.</td></tr>
     <tr><td><b>API</b></td><td>Settings CRUD, an encrypt endpoint, and routes per cipher type (<code>/api/v2/ciphers/{type}/…</code>) for the catalog and key-by-key typing. A list of the supported types, one keyed handler set per type, and one polymorphic setting shape. Enigma and Caesar are registered; <code>/api/encrypt</code> is Enigma-only.</td><td>Use cases moved out of the controllers. See the <a href="api.html">API page</a>.</td></tr>
     <tr><td><b>Storage</b></td><td>One document shape per setting type, scoped by owner, with a revision number that refuses stale saves.</td><td>Versioned documents that upgrade older shapes as they're read.</td></tr>
-    <tr><td><b>UI</b></td><td>A shell and two features: a settings form and a message box.</td><td>A Settings page where every setting is created, edited and tried, and a Messages page where each tab is a message started from a saved setting and kept on this device. One plug-in per cipher type supplies the configurator and the machine. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
+    <tr><td><b>UI</b></td><td>A shell, a Settings page for settings of any type, and a message box. One plug-in per cipher type supplies the configurator; its machine view is built but not on a page yet.</td><td>Choosing an Enigma's model and parts, and trying a setting, on the Settings page. A Messages page where each tab is a message started from a saved setting and kept on this device. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
     <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
   </tbody>
 </table></div>

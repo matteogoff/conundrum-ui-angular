@@ -1,5 +1,7 @@
+import type { CipherSettingBase } from '@conundrum/shared-domain';
+
 /**
- * Enigma machine configuration models, shared across the host and remotes.
+ * The Enigma setting. Nothing outside this remote reads it.
  *
  * These mirror the server's `EnigmaSettingDto` (conundrum-ui-angular.Server/Models),
  * which maps to `EnigmaMachineSetting` in Conundrum.Core. JSON is camelCase.
@@ -13,15 +15,15 @@ export interface RotorSetting {
   position?: number | null;
   /** Ring setting (Ringstellung), 0-25: 0 is ring A. */
   ringSetting: number;
-  /** 26-character substitution wiring, e.g. "EKMFLGDQVZNTOWYHXUSPAIBRCJ". May be empty for a catalog model. */
-  map: string;
-  /** Turnover letters, e.g. "Q". May be empty for a catalog model. */
-  notches: string;
+  /** 26-character substitution wiring, e.g. "EKMFLGDQVZNTOWYHXUSPAIBRCJ". May be left out for a catalog model. */
+  map?: string;
+  /** Turnover letters, e.g. "Q". May be left out for a catalog model. */
+  notches?: string;
 }
 
 export interface ReflectorSetting {
-  /** 26-character wiring that pairs letters (A→Y implies Y→A). May be empty for a catalog model. */
-  map: string;
+  /** 26-character wiring that pairs letters (A→Y implies Y→A). May be left out for a catalog model. */
+  map?: string;
   /** e.g. "B", "C-thin", or "D" for the rewirable UKW-D. */
   name: string;
   /** Settable reflectors only: the start letter. */
@@ -43,20 +45,9 @@ export interface UhrSetting {
 /** Plugboard pairs, e.g. `["AB", "CD"]` swaps A↔B and C↔D. */
 export type PlugBoardSetting = string[];
 
-export interface CipherSettingBase {
-  /** Mongo ObjectId hex string (absent until persisted). */
-  id?: string;
-  /** ISO date (yyyy-MM-dd). */
-  date: string;
-  /** Cipher discriminator; the API supports "Enigma" and "Caesar". */
-  type: string;
-  name: string;
+export interface EnigmaMachineSetting extends CipherSettingBase {
   /** Characters passed through unencoded, as one string (e.g. " -"). */
   bypassCharacters: string;
-  summary?: string;
-}
-
-export interface EnigmaMachineSetting extends CipherSettingBase {
   /**
    * Model id from `GET /api/v2/ciphers/enigma/catalog` (e.g. "EnigmaI", "M4") or "Custom".
    * The API always returns it. When it is omitted on save, the rotors are read
@@ -69,9 +60,4 @@ export interface EnigmaMachineSetting extends CipherSettingBase {
   /** With an Uhr attached, the order of the pairs is the cabling order. */
   plugboard: PlugBoardSetting;
   uhr?: UhrSetting | null;
-  /**
-   * Edit count, starting at 1. Send back the one you loaded: saving a stale
-   * revision answers 409. Omit to overwrite whatever is stored.
-   */
-  revision?: number;
 }
