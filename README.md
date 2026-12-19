@@ -8,8 +8,8 @@ The repository is a full stack in three parts:
 
 | Part | Path | Tech | Description |
 | --- | --- | --- | --- |
-| **Core** | [`Conundrum.Core/`](Conundrum.Core/) | .NET 8 class libraries | The cipher engine and domain models. No web dependencies. |
-| **Server** | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 Web API | HTTP API over the engine, cipher settings in a document DB (MongoDB / Cosmos DB for MongoDB), and SPA host. |
+| **Core** | [`Conundrum.Core/`](Conundrum.Core/) | .NET 10 class libraries | The cipher engine and domain models. No web dependencies. |
+| **Server** | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 10 Web API | HTTP API over the engine, cipher settings in a document DB (MongoDB / Cosmos DB for MongoDB), and SPA host. |
 | **Client** | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 22 + Nx + Vite + Native Federation + Elf | The web UI: a host shell lazy-loading micro-frontend remotes that share one Elf store. |
 
 Each part has its own `README.md` and `CLAUDE.md` with deeper detail. This file
@@ -45,7 +45,7 @@ together; `Conundrum.Core/Conundrum.Core.sln` builds the engine and its tests.
 
 ## Prerequisites
 
-- **.NET 8 SDK**
+- **.NET 10 SDK** (the version is pinned in [`global.json`](global.json))
 - **Node.js `^22.22.3` or `^24.15.0`** (required by Angular 22) and npm
 - **Docker** — local MongoDB (`docker compose up -d mongo`, port 27018) and the
   server integration tests (Testcontainers).

@@ -10,8 +10,8 @@ Conundrum is a cipher-machine simulator in three layers:
 
 | Part | Path | Stack | Part-level guide |
 | --- | --- | --- | --- |
-| **Core** (engine + models) | [`Conundrum.Core/`](Conundrum.Core/) | .NET 8 libraries | [Conundrum.Core/CLAUDE.md](Conundrum.Core/CLAUDE.md) |
-| **Server** (Web API + host) | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 8 | [conundrum-ui-angular.Server/CLAUDE.md](conundrum-ui-angular.Server/CLAUDE.md) |
+| **Core** (engine + models) | [`Conundrum.Core/`](Conundrum.Core/) | .NET 10 libraries | [Conundrum.Core/CLAUDE.md](Conundrum.Core/CLAUDE.md) |
+| **Server** (Web API + host) | [`conundrum-ui-angular.Server/`](conundrum-ui-angular.Server/) | ASP.NET Core 10 | [conundrum-ui-angular.Server/CLAUDE.md](conundrum-ui-angular.Server/CLAUDE.md) |
 | **Client** (UI) | [`conundrum-ui-angular.client/`](conundrum-ui-angular.client/) | Angular 22 + Nx 23 + Vite (`@angular/build`) + Native Federation + Elf | [conundrum-ui-angular.client/CLAUDE.md](conundrum-ui-angular.client/CLAUDE.md) |
 | **Infra** (Azure environments) | [`infra/`](infra/) | Terraform (azurerm 4, azuread 3) + PowerShell scripts | [infra/README.md](infra/README.md) |
 
@@ -114,7 +114,7 @@ the SPA and the API. See [infra/README.md](infra/README.md).
 
 ## Conventions
 
-- **.NET:** net8.0, nullable + implicit usings enabled, XML doc comments on
+- **.NET:** net10.0 (SDK pinned in `global.json`), nullable + implicit usings enabled, XML doc comments on
   public members.
 - **Angular:** Nx-driven, standalone + OnPush; import shared code via
   `@conundrum/shared-domain` and `@conundrum/cipher-kit`; anything about one

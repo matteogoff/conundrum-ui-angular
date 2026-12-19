@@ -1,6 +1,6 @@
 {
   // Launch options for the Conundrum stack.
-  //  • API ............... the .NET 8 Web API (Swagger)
+  //  • API ............... the .NET 10 Web API (Swagger)
   //  • Web ............... the Angular federation host + its remotes
   //  • Remote (each) ..... a single remote served standalone
   //  • Full stack ........ API + Web together (see "compounds")
@@ -13,7 +13,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-server",
-      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net8.0/conundrum-ui-angular.Server.dll",
+      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net10.0/conundrum-ui-angular.Server.dll",
       "args": [],
       "cwd": "${workspaceFolder}/conundrum-ui-angular.Server",
       "stopAtEntry": false,
@@ -36,7 +36,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-server",
-      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net8.0/conundrum-ui-angular.Server.dll",
+      "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net10.0/conundrum-ui-angular.Server.dll",
       "args": [],
       "cwd": "${workspaceFolder}/conundrum-ui-angular.Server",
       "stopAtEntry": false,

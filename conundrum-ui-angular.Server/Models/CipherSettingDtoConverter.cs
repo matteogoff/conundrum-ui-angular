@@ -9,7 +9,7 @@ namespace conundrum_ui_angular.Server.Models
     /// Reads and writes a <see cref="CipherSettingDto"/> as the record of its cipher type.
     /// </summary>
     /// <remarks>
-    /// Used instead of <c>[JsonPolymorphic]</c>, which in .NET 8 needs <c>type</c> to be the first property and can't
+    /// Used instead of <c>[JsonPolymorphic]</c>, which by default needs <c>type</c> to be the first property and can't
     /// take the types from the registry.
     /// </remarks>
     public sealed class CipherSettingDtoConverter : JsonConverter<CipherSettingDto>

@@ -4,7 +4,7 @@
 #   docker run -p 8080:8080 -e ConnectionStrings__ConundrumDBConnection="mongodb://host.docker.internal:27018" conundrum
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
@@ -35,7 +35,7 @@ RUN mkdir -p /wwwroot/remotes \
  && cp deploy/federation.manifest.json /wwwroot/federation.manifest.json
 
 # This stage is used to build the service project
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj", "conundrum-ui-angular.Server/"]

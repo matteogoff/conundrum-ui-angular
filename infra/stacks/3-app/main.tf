@@ -76,7 +76,7 @@ resource "azurerm_linux_web_app" "main" {
 
   app_settings = {
     ASPNETCORE_ENVIRONMENT = var.aspnetcore_environment
-    # The aspnet:8.0 image listens on 8080; App Service terminates TLS in front of it.
+    # The aspnet:10.0 image listens on 8080; App Service terminates TLS in front of it.
     WEBSITES_PORT                       = "8080"
     WEBSITES_ENABLE_APP_SERVICE_STORAGE = "false"
     ASPNETCORE_FORWARDEDHEADERS_ENABLED = "true"

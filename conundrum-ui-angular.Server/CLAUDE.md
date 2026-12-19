@@ -5,7 +5,7 @@ the architectural overview; this file focuses on conventions and how to add code
 
 ## What this is
 
-The .NET 8 Web API host for Conundrum. It wraps the cipher engine in
+The .NET 10 Web API host for Conundrum. It wraps the cipher engine in
 [`Conundrum.Core`](../Conundrum.Core/) behind HTTP endpoints, stores cipher
 settings in a MongoDB-compatible document database (local MongoDB, or **Azure
 Cosmos DB for MongoDB** in Azure), and serves the Angular SPA. All real cipher
@@ -131,7 +131,7 @@ web/hosting/persistence layer.
 
 ## Conventions
 
-- Target **.NET 8**, nullable + implicit usings enabled — don't add redundant
+- Target **.NET 10**, nullable + implicit usings enabled — don't add redundant
   `using` lines. Root namespace is `conundrum_ui_angular.Server` (underscores).
 - Controllers: `[ApiController]` + `[Route("api/[controller]")]`, constructor
   injection, async actions taking a `CancellationToken`.
