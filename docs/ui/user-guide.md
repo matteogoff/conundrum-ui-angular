@@ -127,12 +127,12 @@ The Test panel is only a check. It never creates a message, and nothing you type
 3. Choose **Save setting**. `Saved “Barbarossa 1941”.` appears, and the setting is added to
    **Saved settings**.
 
-Choose **Cancel** to throw the form away instead. Your unsaved form is kept if you go to
+Choose **Cancel** to throw the form away and start over instead. Your unsaved form is kept if you go to
 **Messages** and come back, or reload the page, in the same browser tab.
 
-> **Today:** the page is called **Settings Config** and only handles Enigma. It edits only
-> **Name**, **Summary**, **Starting positions** and **Plugboard pairs**. The rotors are always
-> I-II-III with reflector B.
+> **Today:** this works as described, on a page called **Settings Config**. There is no **New setting**
+> button: the form always starts on a new setting. **New message** opens the **Encrypt / Decrypt** page
+> with the setting selected, and works for Enigma settings only.
 
 ---
 
@@ -157,6 +157,9 @@ Choose **Cancel** to throw the form away instead. Your unsaved form is kept if y
 
 To keep the original, change the **Name** before saving. The edited version is saved as a new
 setting, and the original stays as it was.
+
+> **Today:** **Save changes** always changes the setting you opened, its name too. To keep the
+> original, make a new setting instead.
 
 ### 2.3 What happens to messages already using the setting
 

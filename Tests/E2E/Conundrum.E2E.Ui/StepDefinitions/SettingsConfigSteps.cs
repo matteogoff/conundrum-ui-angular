@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
 using Conundrum.E2E.Shared.Api;
 using Conundrum.E2E.Ui.Pages;
 using Conundrum.E2E.Ui.Support;
+using Microsoft.Playwright;
 using Reqnroll;
 using static Microsoft.Playwright.Assertions;
 
@@ -13,12 +15,14 @@ namespace Conundrum.E2E.Ui.StepDefinitions
     [Binding]
     public sealed class SettingsConfigSteps
     {
+        private readonly IPage _page;
         private readonly SettingsConfigPage _settings;
         private readonly CipherSettingsApi _api;
         private readonly TestNames _names;
 
-        public SettingsConfigSteps(SettingsConfigPage settings, CipherSettingsApi api, TestNames names)
+        public SettingsConfigSteps(IPage page, SettingsConfigPage settings, CipherSettingsApi api, TestNames names)
         {
+            _page = page;
             _settings = settings;
             _api = api;
             _names = names;
@@ -44,6 +48,18 @@ namespace Conundrum.E2E.Ui.StepDefinitions
 
         [When("I choose the cipher type {string}")]
         public Task WhenIChooseTheCipherType(string displayName) => _settings.CipherType.SelectOptionAsync(displayName);
+
+        [When("I choose the Enigma model {string}")]
+        public Task WhenIChooseTheEnigmaModel(string name) => _settings.ChooseModelAsync(name);
+
+        [When("I put rotor {string} in the {string} slot")]
+        public Task WhenIPutARotorIn(string rotor, string slot) => _settings.PutRotorAsync(rotor, slot);
+
+        [When("I type {string} in the Test panel")]
+        public Task WhenITypeInTheTestPanel(string letters) => _settings.TestInput.FillAsync(letters);
+
+        [When("I start a new message with {string}")]
+        public Task WhenIStartANewMessageWith(string name) => _settings.NewMessageAsync(_names[name]);
 
         [When("I fill in a new setting:")]
         public async Task WhenIFillInANewSetting(Table fields)
@@ -85,6 +101,20 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         public async Task ThenISeeThatItWasSaved(string name)
         {
             await Expect(_settings.Confirmation).ToHaveTextAsync($"Saved “{_names[name]}”.");
+        }
+
+        [Then("the Test panel shows {int} letters")]
+        public Task ThenTheTestPanelShowsLetters(int count) =>
+            Expect(_settings.TestOutput).ToHaveTextAsync(new Regex($"^[A-Z]{{{count}}}$"));
+
+        [Then("the name field shows {string}")]
+        public Task ThenTheNameFieldShows(string name) => Expect(_settings.Name).ToHaveValueAsync(_names[name]);
+
+        [Then("a new message opens with {string} as the active cipher")]
+        public async Task ThenTheActiveCipherIs(string name)
+        {
+            await Expect(_page).ToHaveURLAsync(new Regex("/encrypt-decrypt$"));
+            await Expect(_page.GetByText($"Active cipher: {_names[name]}")).ToBeVisibleAsync();
         }
 
         [Then("the name and summary fields are cleared")]

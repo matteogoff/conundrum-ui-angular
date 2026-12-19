@@ -85,6 +85,13 @@ export class CiphersRepository {
     );
   }
 
+  /** Gets the latest version of one setting, e.g. after it was saved somewhere else. */
+  refresh(id: string): Observable<PersistedCipher> {
+    return this.api.getSetting(id).pipe(
+      tap((latest) => ciphersStore.update(upsertEntities(latest))),
+    );
+  }
+
   create(setting: CipherSettingBase): Observable<PersistedCipher> {
     return this.api.createSetting(setting).pipe(
       tap((created) => ciphersStore.update(addEntities(created))),

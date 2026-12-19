@@ -1,18 +1,27 @@
 import { Pipe, PipeTransform } from '@angular/core';
 import { ringNumber } from '@conundrum/cipher-kit';
-import { EnigmaMachineSetting } from './enigma-setting';
-import { startLetters } from './enigma-setting.factory';
+import { EnigmaMachineSetting, ReflectorSetting } from './enigma-setting';
+import { startLetters, windowLetter } from './enigma-setting.factory';
+
+/** The reflector as a key sheet names it. Some models have only one, which the catalog just calls "UKW". */
+export function reflectorLabel({ name }: ReflectorSetting): string {
+  return name === 'UKW' ? name : `UKW ${name}`;
+}
 
 /** The setting in one line, in the order of a German key sheet: reflector, wheels, rings, start, plugs. */
 export function keySheet(setting: EnigmaMachineSetting): string {
   const { model, reflector, rotors, uhr, plugboard } = setting;
   const parts = [
     (model ?? 'Custom').replace('EnigmaI', 'Enigma I'),
-    `UKW ${reflector.name}`,
+    reflectorLabel(reflector),
     `Walzen ${rotors.map((r) => r.name).join(' ')}`,
     `Ringe ${rotors.map((r) => ringNumber(r.ringSetting)).join(' ')}`,
     `Grund ${startLetters(setting)}`,
   ];
+  const ukw = { ring: reflector.ringSetting ?? 0, start: windowLetter(reflector) };
+  if (ukw.ring || ukw.start !== 'A') {
+    parts.push(`UKW Ring ${ringNumber(ukw.ring)} Grund ${ukw.start}`);
+  }
   if (plugboard?.length) {
     parts.push(`Stecker ${plugboard.join(' ')}`);
   }

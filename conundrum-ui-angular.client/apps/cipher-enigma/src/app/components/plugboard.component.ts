@@ -6,25 +6,21 @@ interface Point {
   y: number;
 }
 
-/** The board is drawn on a fixed grid, so a cable's ends don't have to be measured. */
-const WIDTH = 900;
+/** The board is drawn on a fixed grid, 100 wide per socket, so a cable's ends don't have to be measured. */
 const HEIGHT = 400;
 const CABLES = ['#ff6b6b', '#4cc9f0', '#ffb547', '#3ddc97', '#b07cff', '#f78fb3', '#7c9cff', '#f9f871', '#63cdda', '#e77f67', '#cf6a87', '#a3cb38', '#d1ccc0'];
 
-const SOCKETS = QWERTZ.flatMap((row, r) =>
-  [...row].map((letter, c) => ({ letter, x: (c + 0.5 + (9 - row.length) / 2) * 100, y: 65 + r * 110 })),
-);
-const HOLES = new Map<string, Point>(SOCKETS.map(({ letter, x, y }) => [letter, { x, y: y + 12 }]));
-
 /**
- * The plugboard (Steckerbrett). Drag from one socket to another, or pick two, to connect them; pick a connected one to
- * pull its cable out. A text field with the pairs is the alternative for anyone who can't use it.
+ * A board with a socket per letter: the plugboard (Steckerbrett), or the wiring side of the UKW-D. Drag from one
+ * socket to another, or pick two, to connect them; pick a connected one to pull its cable out. A text field with the
+ * pairs is the alternative for anyone who can't use it.
  */
 @Component({
   selector: 'enigma-plugboard',
   host: {
     role: 'group',
-    'aria-label': 'Plugboard',
+    '[attr.aria-label]': 'label()',
+    '[style.aspect-ratio]': "width() + ' / ' + height",
     '(document:pointermove)': 'dragTo($event)',
     '(document:pointerup)': 'drop($event)',
     '(document:pointercancel)': 'from.set(null)',
@@ -36,19 +32,22 @@ const HOLES = new Map<string, Point>(SOCKETS.map(({ letter, x, y }) => [letter, 
         [attr.data-socket]="socket.letter"
         [class.plugged]="socket.partner"
         [class.picked]="picked() === socket.letter"
-        [style.left.%]="socket.x / 9"
-        [style.top.%]="socket.y / 4"
+        [style.left.%]="(socket.x / width()) * 100"
+        [style.top.%]="(socket.y / height) * 100"
         [style.--cable]="socket.color"
-        [attr.aria-label]="socket.partner ? socket.letter + ', connected to ' + socket.partner : socket.letter + ', free'"
+        [attr.aria-label]="socket.letter + (socket.plug ? ', plug ' + socket.plug : '') + (socket.partner ? ', connected to ' + socket.partner : ', free')"
         [attr.aria-pressed]="picked() === socket.letter"
         [disabled]="disabled()"
         (pointerdown)="grab($event, socket.letter)"
         (click)="pick(socket.letter)"
       >
         {{ socket.letter }}<i></i>
+        @if (socket.plug) {
+          <b>{{ socket.plug }}</b>
+        }
       </button>
     }
-    <svg [attr.viewBox]="viewBox" aria-hidden="true">
+    <svg [attr.viewBox]="viewBox()" aria-hidden="true">
       @for (cable of cables(); track cable.pair) {
         <path class="shadow" [attr.d]="cable.path" />
         <path [attr.d]="cable.path" [attr.stroke]="cable.color" />
@@ -59,12 +58,13 @@ const HOLES = new Map<string, Point>(SOCKETS.map(({ letter, x, y }) => [letter, 
     </svg>
   `,
   styles: `
-    :host { display: block; position: relative; aspect-ratio: 900 / 400; max-width: 640px; background: var(--well); border: 1px solid var(--line); border-radius: 12px; }
+    :host { display: block; position: relative; max-width: 640px; background: var(--well); border: 1px solid var(--line); border-radius: 12px; }
     button {
       position: absolute; transform: translate(-50%, -50%); width: 8%; padding: 2px 0 5px; display: flex; flex-direction: column;
       align-items: center; gap: 3px; font: 700 13px var(--mono); background: var(--panel-2); border-radius: 10px; touch-action: none;
     }
     i { width: 18px; height: 18px; border: 2px solid var(--faint); border-radius: 50%; background: #000; }
+    b { position: absolute; top: -8px; right: -6px; padding: 0 4px; font-size: 9px; background: var(--text); color: var(--bg); border-radius: 5px; }
     .plugged, .plugged i { border-color: var(--cable); }
     .plugged i { background: var(--cable); }
     .picked { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow); }
@@ -82,13 +82,28 @@ export class PlugboardComponent {
   /** The connected letters, e.g. `["AB", "CD"]`. */
   readonly pairs = input.required<readonly string[]>();
   readonly max = input(13);
+  /** The sockets, row by row. */
+  readonly rows = input<readonly string[]>(QWERTZ);
+  readonly label = input('Plugboard');
+  /** Numbers the plugs by cable, 1a to 1b, as the Uhr needs them. */
+  readonly numbered = input(false);
   readonly disabled = input(false);
 
   readonly pairsChange = output<string[]>();
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly viewBox = `0 0 ${WIDTH} ${HEIGHT}`;
+  protected readonly height = HEIGHT;
+  protected readonly width = computed(() => Math.max(...this.rows().map((row) => row.length)) * 100);
+  protected readonly viewBox = computed(() => `0 0 ${this.width()} ${HEIGHT}`);
+  private readonly places = computed(() =>
+    this.rows().flatMap((row, r) =>
+      [...row].map((letter, c) => ({ letter, x: (c + 0.5) * 100 + (this.width() - row.length * 100) / 2, y: 65 + r * 110 })),
+    ),
+  );
+  /** Where a cable goes in, below the letter. */
+  private readonly holes = computed(() => new Map<string, Point>(this.places().map(({ letter, x, y }) => [letter, { x, y: y + 12 }])));
+
   /** The socket picked first, waiting for a second. */
   protected readonly picked = signal<string | null>(null);
   /** The socket a drag started at, and where it is now. */
@@ -96,24 +111,26 @@ export class PlugboardComponent {
   private readonly pointer = signal<Point | null>(null);
 
   protected readonly cables = computed(() =>
-    plugged(this.pairs()).map(({ pair, index }) => ({
-      pair,
-      color: CABLES[index % CABLES.length],
-      path: cablePath(holeOf(pair[0]), holeOf(pair[1])),
-    })),
+    plugged(this.pairs()).flatMap(({ pair, index }) => {
+      const a = this.holes().get(pair[0]);
+      const b = this.holes().get(pair[1]);
+      // While someone types, a pair can have a letter without a socket.
+      return a && b ? [{ pair, index, color: CABLES[index % CABLES.length], path: cablePath(a, b) }] : [];
+    }),
   );
 
   protected readonly sockets = computed(() =>
-    SOCKETS.map((socket) => {
+    this.places().map((socket) => {
       const cable = this.cables().find(({ pair }) => pair.includes(socket.letter));
-      return { ...socket, color: cable?.color, partner: cable?.pair.replace(socket.letter, '') };
+      const plug = cable && this.numbered() ? `${cable.index + 1}${cable.pair[0] === socket.letter ? 'a' : 'b'}` : undefined;
+      return { ...socket, plug, color: cable?.color, partner: cable?.pair.replace(socket.letter, '') };
     }),
   );
 
   protected readonly loose = computed(() => {
-    const from = this.from();
+    const from = this.holes().get(this.from() ?? '');
     const pointer = this.pointer();
-    return from && pointer ? cablePath(holeOf(from), pointer) : null;
+    return from && pointer ? cablePath(from, pointer) : null;
   });
 
   protected grab(event: PointerEvent, letter: string): void {
@@ -129,7 +146,7 @@ export class PlugboardComponent {
   protected dragTo(event: PointerEvent): void {
     if (this.from()) {
       const board = this.element.nativeElement.getBoundingClientRect();
-      const scale = WIDTH / board.width;
+      const scale = this.width() / board.width;
       this.pointer.set({ x: (event.clientX - board.left) * scale, y: (event.clientY - board.top) * scale });
     }
   }
@@ -167,10 +184,6 @@ export class PlugboardComponent {
       this.pairsChange.emit([...pairs]);
     }
   }
-}
-
-function holeOf(letter: string): Point {
-  return HOLES.get(letter) as Point;
 }
 
 /** A cable hangs lower the further it reaches. */

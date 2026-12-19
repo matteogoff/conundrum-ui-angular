@@ -15,3 +15,4 @@ export * from './lib/ui/alphabet';
 export * from './lib/ui/kept-text';
 export * from './lib/ui/keyboard.component';
 export * from './lib/ui/letter-wheel.component';
+export * from './lib/ui/segmented.component';

@@ -1,3 +1,5 @@
+import { shuffled } from '@conundrum/cipher-kit';
+
 /** The letters as the Enigma's keyboard, lampboard and plugboard have them. */
 export const QWERTZ = ['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'];
 
@@ -24,6 +26,12 @@ export function plugged(pairs: readonly string[]): { pair: string; index: number
       }
       return fits;
     });
+}
+
+/** Connects `count` pairs of these letters at random. */
+export function randomPairs(letters: string, count: number): string[] {
+  const order = shuffled(letters);
+  return Array.from({ length: count }, (_, i) => order[2 * i] + order[2 * i + 1]);
 }
 
 /** Pulls the cable out of `letter`, if it has one. */

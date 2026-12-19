@@ -9,7 +9,7 @@ the federated remote that exposes its plug-in.
 | `CipherRegistry` | Loads `GET /api/v2/ciphers`, then each type's plug-in on demand. A type it can't load is `unsupported`. |
 | `CipherGateway` | `catalog(type)` (loaded once) and `keys(type, body)`. `HttpCipherGateway` calls the API. |
 | `CipherConfiguratorHostComponent`, `CipherMachineHostComponent` | Render a plug-in's component for a setting or message of any type |
-| `LetterWheelComponent`, `KeyboardComponent` | Building blocks more than one cipher uses |
+| `LetterWheelComponent`, `KeyboardComponent`, `SegmentedComponent` | Building blocks more than one cipher uses |
 | `styles/theme.css` | Design tokens and base styles, listed in every project's `styles` |
 
 An app sets it up with `provideCipherKit({ loadRemoteModule })`, passing in its own copy of the federation runtime's

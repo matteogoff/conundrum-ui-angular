@@ -25,6 +25,10 @@ namespace Conundrum.E2E.Ui.Pages
 
         public ILocator PlugboardPairs => _page.GetByLabel("Plugboard pairs");
 
+        public ILocator TestInput => _page.GetByLabel("Type a few letters");
+
+        public ILocator TestOutput => _page.Locator("output");
+
         public ILocator SaveButton => _page.GetByRole(AriaRole.Button, new() { Name = "Save setting" });
 
         public ILocator Confirmation => _page.Locator(".ok");
@@ -50,6 +54,27 @@ namespace Conundrum.E2E.Ui.Pages
             await _page.GotoAsync("/settings-config");
             await Expect(_page.GetByRole(AriaRole.Heading, new() { Name = "Cipher Settings Config" })).ToBeVisibleAsync();
         }
+
+        /// <summary>
+        /// Picks an Enigma model by the name on its card.
+        /// </summary>
+        public Task ChooseModelAsync(string name) =>
+            _page.Locator("enigma-model-picker").GetByRole(AriaRole.Button).Filter(new() { HasText = name }).ClickAsync();
+
+        /// <summary>
+        /// Picks a slot of the machine, then the rotor that goes in it.
+        /// </summary>
+        public async Task PutRotorAsync(string rotor, string slot)
+        {
+            await _page.GetByRole(AriaRole.Button, new() { Name = $"{slot}: " }).ClickAsync();
+            await _page.GetByRole(AriaRole.Group, new() { Name = "Rotor box" }).GetByText(rotor, new() { Exact = true }).ClickAsync();
+        }
+
+        /// <summary>
+        /// Clicks New message in the row for <paramref name="name"/>.
+        /// </summary>
+        public Task NewMessageAsync(string name) =>
+            SavedSetting(name).GetByRole(AriaRole.Button, new() { Name = "New message" }).ClickAsync();
 
         /// <summary>
         /// Clicks Delete in the row for <paramref name="name"/>.

@@ -31,14 +31,13 @@ serves the built client in production.
   - `encryptDecrypt` — pick a stored setting (or the server preset), encode text.
     Enigma is reciprocal, so encoding the output again decodes it. Enigma only,
     until the Messages page of the [UI plan](../docs/ui/enigma-ui-plan.md) replaces it.
-  - `settingsConfig` — create, edit and delete settings of any cipher type. The
-    page owns the name, the summary and saving; the rest of the form comes from
-    the type's plug-in.
+  - `settingsConfig` — create, edit, test and delete settings of any cipher type.
+    The page owns the name, the summary, saving and the Test panel; the rest of the
+    form comes from the type's plug-in. Unsaved work survives a reload.
 - **Cipher remotes** — one plug-in per cipher type: how to edit its settings, draw
   its machine, summarize a setting and talk to its `keys` route.
-  - `cipherEnigma` — wheels, plugboard with cables, lampboard, signal path. New
-    settings are an Enigma I with rotors I-II-III and reflector B; choosing other
-    parts comes with phase 4 of the plan.
+  - `cipherEnigma` — every model in the catalog with its rotors, reflector (the
+    UKW-D too), plugboard and Uhr; lampboard and signal path.
   - `cipherCaesar` — the substitution map with presets, and an Encrypt / Decrypt
     switch.
 - **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
@@ -46,7 +45,9 @@ serves the built client in production.
   that host a plug-in, and the design tokens. Details: its
   [README](libs/cipher-kit/README.md).
 - **`shared-domain`** (`@conundrum/shared-domain`) — the fields every setting has,
-  `CipherApiService`, `describeApiError`, and the `CiphersRepository` Elf store.
+  `CipherApiService`, `describeApiError`, and the Elf stores behind
+  `CiphersRepository` (saved settings) and `SettingDraftRepository` (the Settings
+  page's unsaved form).
 
 ## Architecture
 

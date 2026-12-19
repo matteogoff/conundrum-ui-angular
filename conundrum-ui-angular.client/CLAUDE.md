@@ -29,11 +29,11 @@ reimplement it here.
   defaults and keys body. Everything about one cipher lives here, models included.
 - **Library** `cipher-kit` (`@conundrum/cipher-kit`) — `libs/cipher-kit/`. The
   plug-in contract, `CipherRegistry`, `CipherGateway`, the two host components,
-  the letter wheel and keyboard, and the design tokens. See its
+  the letter wheel, keyboard and segmented buttons, and the design tokens. See its
   [README](libs/cipher-kit/README.md).
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
-  `CipherSettingBase`, `CipherApiService`, `describeApiError`, and the Elf store
-  (`CiphersRepository`). Re-exported from `src/index.ts`.
+  `CipherSettingBase`, `CipherApiService`, `describeApiError`, and the Elf stores
+  (`CiphersRepository`, `SettingDraftRepository`). Re-exported from `src/index.ts`.
 
 **Only a cipher's own remote knows that cipher.** The host, the pages and both
 libraries see a `type` string and a `CipherSettingBase`; they get the rest from
@@ -123,7 +123,11 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
   `enigma` / `caesar` for the cipher remotes.
 - **State:** local UI state in `signal(...)`; cross-app state goes through the Elf
   store in `shared-domain` (`CiphersRepository`: entities + active id + request
-  status/cache; only `activeId` is persisted to localStorage).
+  status/cache; only `activeId` is persisted to localStorage). The Settings page's
+  unsaved form is `SettingDraftRepository`, in sessionStorage: one per browser tab.
+- **Enigma parts:** change a setting's model, reflector or rotors through
+  `models/machine-parts.ts` in `apps/cipher-enigma`, which keeps it valid and leaves
+  out the wirings; the server takes those from the model and refuses stale ones.
 - **HTTP:** never call `HttpClient` from a feature — add a method on
   `CipherApiService` (and usually on `CiphersRepository`). Running a cipher goes
   through `CipherGateway`. The API base is the
