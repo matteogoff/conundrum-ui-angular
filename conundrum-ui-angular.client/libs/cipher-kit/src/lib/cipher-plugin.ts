@@ -34,6 +34,8 @@ export interface CipherMachineMessage<TSetting extends CipherSettingBase = Ciphe
   readonly state: TState;
   /** The last answered key, for the lamp and the trace. */
   readonly lastStep?: CipherKeyStep<TState>;
+  /** What the machine view last sent with `procedureChange`. */
+  readonly procedure?: unknown;
 }
 
 /** The component that edits a type's settings. It never saves: it reports each change and the page decides. */
@@ -53,10 +55,14 @@ export interface CipherMachineView<
   readonly catalog: InputSignal<TCatalog>;
   /** Whether the start state can no longer change. */
   readonly locked: InputSignal<boolean>;
+  /** Whether the operator types on the machine. If not, it shows its wheels but no keys, lamps or traces. */
+  readonly typing: InputSignal<boolean>;
   /** A key was pressed. */
   readonly press: OutputEmitterRef<string>;
   /** The operator changed the start state. Never emitted while locked. */
   readonly setStart: OutputEmitterRef<TState>;
+  /** Something to keep with the message, for a view that has steps to go through before the first letter. */
+  readonly procedureChange?: OutputEmitterRef<unknown>;
 }
 
 /**

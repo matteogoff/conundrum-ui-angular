@@ -98,7 +98,7 @@ cd conundrum-ui-angular.client && npm ci && npm start   # https://localhost:5070
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # :50710
 ```
 
-Dev ports: host **50700**, encrypt/decrypt remote **50710**, settings-config
+Dev ports: host **50700**, Messages remote **50710**, Settings
 remote **50720**, Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020**
 (https) / **5080** (http).
 

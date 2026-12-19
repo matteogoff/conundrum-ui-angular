@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CipherMachineMessage } from '@conundrum/cipher-kit';
+import { CipherGateway, CipherMachineMessage } from '@conundrum/cipher-kit';
+import { of, throwError } from 'rxjs';
 import { PlugboardComponent } from './components/plugboard.component';
 import { SignalPathComponent } from './components/signal-path.component';
 import { EnigmaConfiguratorComponent } from './enigma-configurator.component';
@@ -8,6 +9,7 @@ import { EnigmaMachineComponent } from './enigma-machine.component';
 import { EnigmaKeyStep, EnigmaState } from './models/enigma-keys';
 import { EnigmaMachineSetting } from './models/enigma-setting';
 import { FIRST_UKW_D_PAIRS, withModel } from './models/machine-parts';
+import { MessageKeyProcedure } from './models/message-key';
 import { plugin } from './plugin';
 import { sampleCatalog, sampleStep } from './testing/enigma-samples';
 
@@ -53,6 +55,22 @@ describe('Enigma plug-in', () => {
     const [step] = plugin.readKeys({ steps: [sampleStep], positions: 'AAB', reflectorPosition: null }, { positions: 'AAA' });
 
     expect(step).toEqual({ input: 'A', output: 'B', state: { positions: 'AAB', reflectorPosition: undefined }, trace: sampleStep });
+  });
+});
+
+describe('the counter', () => {
+  const odometer = { ...sampleCatalog, models: sampleCatalog.models.map((m) => ({ ...m, stepping: 'CogWheel' as const })) };
+
+  it('counts every letter on a machine that has one, but no bypass characters', () => {
+    const start = plugin.startState(setting, odometer);
+    expect(start).toEqual({ positions: 'AAA', count: 0 });
+
+    const steps = [sampleStep, { ...sampleStep, input: ' ', output: ' ', path: [] }, sampleStep];
+    expect(plugin.readKeys({ steps }, start).map((step) => step.state.count)).toEqual([1, 1, 2]);
+  });
+
+  it('is not something the server hears about', () => {
+    expect(plugin.keysRequest(setting, { positions: 'AAA', count: 3 }, 'A')).toEqual({ setting, positions: 'AAA', input: 'A' });
   });
 });
 
@@ -252,6 +270,13 @@ describe('PlugboardComponent', () => {
 });
 
 describe('EnigmaMachineComponent', () => {
+  const keys = vi.fn();
+
+  beforeEach(() => {
+    keys.mockReset();
+    TestBed.configureTestingModule({ providers: [{ provide: CipherGateway, useValue: { keys } }] });
+  });
+
   const message = (change: Partial<CipherMachineMessage<EnigmaMachineSetting, EnigmaState>> = {}, key = setting) => {
     const startState = plugin.startState(key, sampleCatalog);
     return { key, startState, state: startState, ...change };
@@ -304,6 +329,124 @@ describe('EnigmaMachineComponent', () => {
     find('[aria-label="Reflector position"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
 
     expect(starts).toEqual([{ positions: 'AAA', reflectorPosition: 'N' }]);
+  });
+
+  it('has a counter on a model that counts', () => {
+    const { element, set } = open();
+    expect(element.querySelector('.counter')).toBeNull();
+
+    const state = { positions: 'AAB', count: 12 };
+    set({ message: message({ state }) });
+    expect(element.querySelector('.counter b')?.textContent).toBe('0012');
+  });
+
+  it('only shows its start while a message is pasted', () => {
+    const { element } = open({ typing: false });
+
+    expect(element.querySelector('[aria-label="Left rotor position"]')).not.toBeNull();
+    expect(element.querySelector('cipher-keyboard, enigma-lampboard, enigma-signal-path')).toBeNull();
+  });
+
+  describe('message key procedure', () => {
+    /** As the page does: keeps the procedure and the start, and hands them back. */
+    function procedure(key = setting) {
+      const view = open({ message: message({}, key) });
+      const starts: EnigmaState[] = [];
+      let current: Partial<CipherMachineMessage<EnigmaMachineSetting, EnigmaState>> = {};
+      const keep = (change: typeof current) => {
+        current = { ...current, ...change };
+        view.set({ message: message(current, key) });
+      };
+      view.component.procedureChange.subscribe((changed) => keep({ procedure: changed }));
+      view.component.setStart.subscribe((state) => {
+        starts.push(state);
+        keep({ startState: state, state });
+      });
+      const fill = (index: number, text: string) => {
+        const field = view.element.querySelectorAll<HTMLInputElement>('enigma-message-key input')[index];
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+      };
+      const button = (text: string) => {
+        const found = [...view.element.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text));
+        if (!found) {
+          throw new Error(`No "${text}" button`);
+        }
+        return found;
+      };
+      const answer = (letters: string) =>
+        keys.mockReturnValue(of({ steps: [...letters].map((output) => ({ ...sampleStep, output })) }));
+      return { ...view, starts, fill, button, answer, keep, kept: () => current.procedure as MessageKeyProcedure };
+    }
+
+    it('enciphers the message key for the sender, and sets the rotors to it', () => {
+      const { fill, button, answer, starts, find, kept, set } = procedure();
+      expect(button('Type it').disabled).toBe(true);
+
+      fill(0, 'wxc');
+      button('Set rotors').click();
+      fill(1, 'bla');
+      answer('KCH');
+      button('Type it').click();
+      expect(keys).toHaveBeenCalledExactlyOnceWith('Enigma', { setting, positions: 'WXC', reflectorPosition: undefined, input: 'BLA' });
+      expect(kept()).toEqual({ role: 'sending', base: 'WXC', key: 'BLA', indicator: 'KCH' });
+
+      button('Set rotors to BLA').click();
+      expect(starts).toEqual([{ positions: 'WXC' }, { positions: 'BLA' }]);
+
+      set({ locked: true });
+      expect(find('.header').textContent?.replace(/\s+/g, ' ').trim()).toBe('Send in front of the message: WXC KCH');
+      expect(() => find('details')).toThrow(); // nothing left to do once the message has letters
+    });
+
+    it('deciphers the indicator for the receiver', () => {
+      const { fill, button, answer, kept, starts } = procedure();
+
+      button('Receiving').click();
+      fill(0, 'WXC');
+      fill(1, 'KCH');
+      answer('BLA');
+      button('Type it').click();
+      button('Set rotors to BLA').click();
+
+      expect(keys.mock.lastCall?.[1]).toMatchObject({ positions: 'WXC', input: 'KCH' });
+      expect(kept()).toMatchObject({ key: 'BLA' });
+      expect(starts).toEqual([{ positions: 'BLA' }]);
+    });
+
+    it('forgets the result when the letters it came from change', () => {
+      const { fill, button, answer, kept } = procedure();
+      fill(0, 'WXC');
+      fill(1, 'BLA');
+      answer('KCH');
+      button('Type it').click();
+
+      fill(0, 'WXD');
+
+      expect(kept()).toEqual({ role: 'sending', base: 'WXD', key: 'BLA', indicator: '' });
+    });
+
+    it('takes a letter for the reflector too, if it can be set', () => {
+      const { fill, button, starts } = procedure(settable);
+
+      fill(0, 'QWER');
+      button('Set rotors').click();
+
+      expect(starts).toEqual([{ reflectorPosition: 'Q', positions: 'WER' }]);
+    });
+
+    it('says when the server does not answer', () => {
+      const { fill, button, find, set } = procedure();
+      fill(0, 'WXC');
+      fill(1, 'BLA');
+      keys.mockReturnValue(throwError(() => new Error('offline')));
+
+      button('Type it').click();
+      set({});
+
+      expect(find('[role="alert"]').textContent).toContain("didn't answer");
+      expect(button('Type it').disabled).toBe(false);
+    });
   });
 
   it('points out a turnover and a double step, but not an ordinary step', () => {

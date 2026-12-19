@@ -4,6 +4,7 @@ export * from './lib/cipher-plugin';
 // Finding plug-ins and talking to the server
 export * from './lib/cipher-gateway';
 export * from './lib/cipher-registry';
+export * from './lib/cipher-runner';
 export * from './lib/provide-cipher-kit';
 
 // Rendering a plug-in's components

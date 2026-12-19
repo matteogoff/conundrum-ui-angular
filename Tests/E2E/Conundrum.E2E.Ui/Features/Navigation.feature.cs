@@ -26,8 +26,8 @@ namespace Conundrum.E2E.Ui.Features
         private static string[] featureTags = new string[] {
                 "ui"};
         
-        private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("en-US"), "Features", "Navigation", "  As a user of the Conundrum UI\r\n  I want to move between the encrypt/decrypt and" +
-                " settings pages\r\n  So that I can reach each part of the app", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
+        private static global::Reqnroll.FeatureInfo featureInfo = new global::Reqnroll.FeatureInfo(new global::System.Globalization.CultureInfo("en-US"), "Features", "Navigation", "  As a user of the Conundrum UI\r\n  I want to move between the messages and settin" +
+                "gs pages\r\n  So that I can reach each part of the app", global::Reqnroll.ProgrammingLanguage.CSharp, featureTags, InitializeCucumberMessages());
         
         private global::Xunit.Abstractions.ITestOutputHelper _testOutputHelper;
         
@@ -136,15 +136,15 @@ namespace Conundrum.E2E.Ui.Features
             await this.TestTearDownAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="The home page opens Encrypt / Decrypt")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="The home page opens Messages")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Navigation")]
-        [global::Xunit.TraitAttribute("Description", "The home page opens Encrypt / Decrypt")]
-        public async global::System.Threading.Tasks.Task TheHomePageOpensEncryptDecrypt()
+        [global::Xunit.TraitAttribute("Description", "The home page opens Messages")]
+        public async global::System.Threading.Tasks.Task TheHomePageOpensMessages()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "0";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("The home page opens Encrypt / Decrypt", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("The home page opens Messages", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 7
@@ -164,21 +164,21 @@ namespace Conundrum.E2E.Ui.Features
     await testRunner.ThenAsync("I am on the \"/encrypt-decrypt\" page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 10
-    await testRunner.AndAsync("I see the navigation links \"Encrypt / Decrypt\" and \"Settings Config\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+    await testRunner.AndAsync("I see the navigation links \"Messages\" and \"Settings\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="Navigate to Settings Config")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="Navigate to Settings")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Navigation")]
-        [global::Xunit.TraitAttribute("Description", "Navigate to Settings Config")]
-        public async global::System.Threading.Tasks.Task NavigateToSettingsConfig()
+        [global::Xunit.TraitAttribute("Description", "Navigate to Settings")]
+        public async global::System.Threading.Tasks.Task NavigateToSettings()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "1";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Navigate to Settings Config", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Navigate to Settings", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 12
@@ -195,7 +195,7 @@ namespace Conundrum.E2E.Ui.Features
     await testRunner.GivenAsync("I open the home page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 14
-    await testRunner.WhenAsync("I follow the \"Settings Config\" link", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.WhenAsync("I follow the \"Settings\" link", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 15
     await testRunner.ThenAsync("I am on the \"/settings-config\" page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");

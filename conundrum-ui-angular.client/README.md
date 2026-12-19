@@ -24,20 +24,21 @@ serves the built client in production.
 | `shared-domain` | `libs/shared-domain/` | library | shared singleton | — |
 
 - **Host** — standalone Angular shell. Owns navigation and the router, shows the
-  active cipher from the shared store, and lazy-loads each remote's exposed
+  active message from the shared store, and lazy-loads each remote's exposed
   `./Routes` with `loadRemoteModule`. If a remote is down its route shows a
   "feature unavailable" page instead of breaking the shell.
 - **Page remotes** — feature apps; each can be built/served on its own.
-  - `encryptDecrypt` — pick a stored setting (or the server preset), encode text.
-    Enigma is reciprocal, so encoding the output again decodes it. Enigma only,
-    until the Messages page of the [UI plan](../docs/ui/enigma-ui-plan.md) replaces it.
-  - `settingsConfig` — create, edit, test and delete settings of any cipher type.
+  - `encryptDecrypt` — the **Messages** page: a tab per message, each started from a
+    saved setting. Type on its machine or paste a whole text. Works for any cipher
+    type; the machine comes from the type's plug-in. Messages stay in this browser.
+  - `settingsConfig` — the **Settings** page: create, edit, test and delete settings of any cipher type.
     The page owns the name, the summary, saving and the Test panel; the rest of the
     form comes from the type's plug-in. Unsaved work survives a reload.
 - **Cipher remotes** — one plug-in per cipher type: how to edit its settings, draw
   its machine, summarize a setting and talk to its `keys` route.
   - `cipherEnigma` — every model in the catalog with its rotors, reflector (the
-    UKW-D too), plugboard and Uhr; lampboard and signal path.
+    UKW-D too), plugboard and Uhr; lampboard, signal path and the wartime message-key
+    procedure.
   - `cipherCaesar` — the substitution map with presets, and an Encrypt / Decrypt
     switch.
 - **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
@@ -46,8 +47,8 @@ serves the built client in production.
   [README](libs/cipher-kit/README.md).
 - **`shared-domain`** (`@conundrum/shared-domain`) — the fields every setting has,
   `CipherApiService`, `describeApiError`, and the Elf stores behind
-  `CiphersRepository` (saved settings) and `SettingDraftRepository` (the Settings
-  page's unsaved form).
+  `CiphersRepository` (saved settings), `MessagesRepository` (the open messages) and
+  `SettingDraftRepository` (the Settings page's unsaved form).
 
 ## Architecture
 
@@ -91,15 +92,19 @@ serves the built client in production.
 `CiphersRepository` wraps a module-level Elf store with:
 
 - `withEntities` — the cipher settings, keyed by Mongo `id`;
-- `withActiveId` — the setting selected for encoding (persisted to
-  localStorage via `@ngneat/elf-persist-state`, key `conundrum.ciphers`);
 - `withRequestsStatus` / `withRequestsCache` (`@ngneat/elf-requests`) — load
   status for spinners/errors, and caching so `load()` only hits the API once
   (`load(true)` forces a refresh).
 
-Because the store and Elf are federation singletons, a setting saved in
-*Settings Config* appears in *Encrypt / Decrypt* immediately, and selecting a
-setting there updates the host's "Active cipher" badge.
+Because the stores and Elf are federation singletons, a setting saved in *Settings*
+appears in *Messages* immediately, and choosing a message there updates the host's
+"Active message". Other browser tabs hear about saved and deleted settings through a
+`BroadcastChannel`.
+
+`MessagesRepository` wraps a second store with the open messages. `WorkspaceService`
+gives every browser tab its own set of them and keeps it in localStorage, so a reload
+or a browser restart brings them back. The design is in
+[enigma-ui-state.md](../docs/ui/enigma-ui-state.md).
 
 ### API connection
 
@@ -107,7 +112,6 @@ setting there updates the host's "Active cipher" badge.
 
 | Method | Route | Used for |
 | --- | --- | --- |
-| `POST` | `/api/encrypt` | encode (`cipherSettingId` optional) |
 | `GET` | `/api/ciphersettings` | list settings |
 | `GET` | `/api/ciphersettings/{id}` | get one |
 | `POST` | `/api/ciphersettings` | create |
@@ -120,7 +124,7 @@ setting there updates the host's "Active cipher" badge.
 | --- | --- | --- |
 | `GET` | `/api/v2/ciphers` | the types, and each one's remote |
 | `GET` | `/api/v2/ciphers/{type}/catalog` | a type's parts or presets (loaded once) |
-| `POST` | `/api/v2/ciphers/{type}/keys` | press keys (no page uses it yet) |
+| `POST` | `/api/v2/ciphers/{type}/keys` | press keys: messages and the Settings page's Test panel |
 
 In development [src/proxy.conf.js](src/proxy.conf.js) forwards `/api` to the
 .NET server (default `https://localhost:7020`, overridable via

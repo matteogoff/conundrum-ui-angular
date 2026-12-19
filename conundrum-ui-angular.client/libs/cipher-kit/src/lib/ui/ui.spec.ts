@@ -139,17 +139,26 @@ describe('KeyboardComponent', () => {
     expect(rows).toEqual(['QWE', 'ASD', '␣-']);
   });
 
-  it('holds one key at a time from the physical keyboard, ignoring its repeats', () => {
+  it('holds a key of the physical keyboard, ignoring its repeats', () => {
     const { events, type } = keyboard();
 
     type('keydown', 'q');
     type('keydown', 'q', document.body, { repeat: true });
-    type('keydown', 'w');
-    type('keyup', 'w');
     type('keyup', 'q');
     type('keydown', ' ');
 
     expect(events).toEqual(['Q↓', '↑', ' ↓']);
+  });
+
+  it('loses no letter when the next key goes down before the last one is up', () => {
+    const { events, type } = keyboard();
+
+    type('keydown', 'q');
+    type('keydown', 'w');
+    type('keyup', 'q');
+    type('keyup', 'w');
+
+    expect(events).toEqual(['Q↓', '↑', 'W↓', '↑']);
   });
 
   it('holds a key while the pointer is down', () => {

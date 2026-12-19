@@ -62,7 +62,7 @@ cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # one remote :50
 In VS Code, use the configs in `/.vscode/launch.json` (e.g. **Full stack (API +
 Web)**), backed by `/.vscode/tasks.json`.
 
-Ports: host **50700**, encrypt/decrypt **50710**, settings-config **50720**,
+Ports: host **50700**, encrypt-decrypt (Messages) **50710**, settings-config **50720**,
 Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020** (https) /
 **5080** (http).
 

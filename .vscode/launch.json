@@ -71,8 +71,8 @@
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
     },
     {
-      // Encrypt/Decrypt remote served on its own (http, :50710).
-      "name": "Web: Encrypt/Decrypt remote only",
+      // Messages remote served on its own (http, :50710).
+      "name": "Web: Messages remote only",
       "type": "msedge",
       "request": "launch",
       "preLaunchTask": "serve-encrypt-decrypt",
@@ -80,8 +80,8 @@
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/encrypt-decrypt"
     },
     {
-      // Settings Config remote served on its own (http, :50720).
-      "name": "Web: Settings Config remote only",
+      // Settings remote served on its own (http, :50720).
+      "name": "Web: Settings remote only",
       "type": "msedge",
       "request": "launch",
       "preLaunchTask": "serve-settings-config",

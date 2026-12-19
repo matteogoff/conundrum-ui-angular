@@ -1,6 +1,6 @@
 # Cipher UI: state management with Elf (messages)
 
-Status: draft, 2026-12-04; revised 2026-12-18 for several cipher types. Companion to [enigma-ui-plan.md](enigma-ui-plan.md).
+Status: built (Phase 5), 2026-12-19. Companion to [enigma-ui-plan.md](enigma-ui-plan.md).
 
 ## Requirements
 
@@ -8,7 +8,7 @@ Status: draft, 2026-12-04; revised 2026-12-18 for several cipher types. Companio
   setting, with its own cipher state, tape and undo history.
 - **Saved settings only.** A message always starts from a saved setting. The only key change a message allows is its
   start state (Enigma: the window letters; Caesar: the position and direction), and only before the first letter.
-  After that the start state is locked; clearing every letter unlocks it.
+  After that the start state is locked; clearing every letter, or undoing them all, unlocks it.
 - **Independent copies.** Two messages started from the *same* setting are fully independent. Typing in one never moves
   the other's wheels.
 - **Browser tabs and windows are isolated too.** Each one gets its own set of messages and never overwrites another
@@ -19,175 +19,166 @@ Status: draft, 2026-12-04; revised 2026-12-18 for several cipher types. Companio
   shows a banner and the operator chooses whether to re-key.
 - **Cipher-agnostic.** The stores hold settings and states of any type. Only the cipher's plug-in reads inside them.
 
-## The isolation problem in today's code
-
-- `ciphersStore` stores `activeId` under `localStorage['conundrum.ciphers']`. Every browser tab shares that key, so whichever tab wrote last wins on the next reload.
-- The Elf stores are module-level and shared through federation (`federation.shared.mjs`). That is right *within* one browser tab: the host and remotes see one instance. But it means anything that should vary per message cannot be a single "active" value.
-
 ## Stores
 
-The generic stores live in `@conundrum/shared-domain`, under `lib/state/`. Type-specific caches live in their cipher
-remote.
+The generic stores live in `@conundrum/shared-domain`, under `lib/state/`. They are module-level Elf stores, shared
+through federation: within one browser tab the host and every remote see the same instance. Type-specific data stays
+with the cipher's plug-in.
 
 | Store | Lives in | One per | Persisted where | Contents |
 | --- | --- | --- | --- | --- |
-| `ciphers` (existing) | shared-domain | browser tab | **nothing**: drop the persisted `activeId`. The list comes from the API. | Saved settings of every type (`CipherSetting`, with `revision`), request status and cache |
-| `CipherRegistry` (built) | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status (loading, ready, unsupported). Signals in the service, not an Elf store: nothing else writes them. |
-| `HttpCipherGateway` (built) | cipher-kit | browser tab | nothing: in memory, so a new version of the server is never read through an old catalog | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
-| `settingDraft` (built) | shared-domain | browser tab | `sessionStorage['conundrum.settingDraft']` | The setting in the Settings page's form |
-| `workspace` (new) | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Message entities, active message id, tab order and the last-used setting id |
-| `workspaceIndex` (new) | shared-domain | device | `localStorage['conundrum.ws-index']` | `{ wsId, updatedAt, messageCount, titles[] }` for each workspace, so restore and cleanup don't have to parse every workspace |
+| `ciphers` | shared-domain | browser tab | nothing: the list comes from the API | Saved settings of every type, with their `revision`, request status and cache |
+| `workspace` | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Messages in tab order, the active message and the last-used setting id |
+| `settingDraft` | shared-domain | browser tab | `sessionStorage['conundrum.settingDraft']` | The setting in the Settings page's form |
+| `CipherRegistry` | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status. Signals in the service, not an Elf store: nothing else writes them. |
+| `HttpCipherGateway` | cipher-kit | browser tab | nothing: in memory, so a new version of the server is never read through an old catalog | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
 
-**Transient UI state is not stored in Elf.** That covers the held key, the lit lamp, plugboard drag state and the hover highlight. These are component `signal`s inside the plug-in, and none of them should survive a reload.
+**Transient UI state is not stored in Elf.** The held key, the lit lamp, a plugboard drag, the text in Paste mode and the
+closed message that can still be brought back are component `signal`s. None of them should survive a reload.
 
 ## Message entity
 
-```ts
-/** The fields every cipher setting has. Each plug-in extends it with its own. */
-export interface CipherSettingBase {
-  id?: string;
-  type: string;                         // "Enigma", "Caesar", …
-  name: string;
-  summary?: string;
-  revision?: number;
-  date: string;                         // last used
-}
+[`message.ts`](../../conundrum-ui-angular.client/libs/shared-domain/src/lib/models/message.ts) has the comments.
 
+```ts
 export interface Message {
   id: string;                           // crypto.randomUUID()
   title: string;                        // "Shark net", "Shark net #2"
-  color: string;                        // tab accent colour
-  source: { settingId: string; revision: number };
-  type: string;                         // copied from the key, for resolving the plug-in
-  key: CipherSettingBase;               // frozen snapshot of the whole setting: the message's own copy
-  startState: unknown;                  // plug-in owned; editable only while `tape.input` is empty
+  color: number;                        // which of the tab colours
+  source: { settingId: string; name: string; revision?: number };
+  key: CipherSettingBase;               // the message's own copy of the whole setting, its type included
+  startState: unknown;                  // plug-in owned; editable only while the message has no letters
   state: unknown;                       // plug-in owned; the state after the last answered key
-  tape: { input: string; output: string; marks: TapeMark[] };   // marks: reset, re-key, procedure step
-  history: unknown[];                   // states before each key; capped
+  tape: { input: string; output: string; marks: TapeMark[] };   // marks: reset, re-key, trimmed
+  history: unknown[];                   // the state before each key that can be undone; capped
   pending: string;                      // typed, not yet answered by the API
-  epoch: number;                        // +1 on reset / undo / start change / re-key
-  procedure?: unknown;                  // plug-in owned, e.g. the Enigma message-key helper's step
-  lastTrace?: unknown;                  // plug-in owned, e.g. the Enigma signal path
-  createdAt: string;
-  updatedAt: string;
+  epoch: number;                        // +1 whenever the machine is moved by anything but a key
+  lastStep?: MessageStep;               // the last answered key, with the plug-in's trace
+  procedure?: unknown;                  // plug-in owned, e.g. the Enigma message-key helper's letters
+  keptRevision?: number;                // "Keep my copy": the revision the user chose not to take over
 }
-
-export const workspaceStore = createStore(
-  { name: 'workspace' },
-  withProps<{ wsId: string; order: string[]; lastSettingId: string | null }>(
-    { wsId: '', order: [], lastSettingId: null }),
-  withEntities<Message>(),
-  withActiveId(),
-);
 ```
 
-`locked` is derived, not stored: a message is locked when `tape.input` or `pending` is non-empty.
+- The tab order is the order of the entities.
+- `isLocked(message)` is derived, not stored: a message is locked when `tape.input` or `pending` is non-empty.
+- Start state, state, trace and procedure are `unknown` here. Only the plug-in reads inside them.
 
 ## Repository
 
-`MessagesRepository` lives in shared-domain as a root singleton. Every method takes an **explicit message id**.
+`MessagesRepository` is a root singleton. Every method that changes a message takes an **explicit message id**.
 
-```ts
-readonly messages: Signal<Message[]>;          // ordered by `order`
-readonly active: Signal<Message | undefined>;
-readonly stale: Signal<StaleNotice[]>;         // messages whose source revision is behind, or whose setting was deleted
-readonly lastSettingId: Signal<string | null>; // preselected in "New message"
+| Member | What it does |
+| --- | --- |
+| `messages`, `active`, `lastSettingId` | Signals |
+| `stale` | Signal: the messages whose setting was edited or deleted since they took their copy |
+| `open(setting, startState)` | Opens a message on a saved setting and returns its id |
+| `close(id)`, `restore(closed)` | Closing hands back what `restore` needs to undo it |
+| `setActive`, `rename`, `setProcedure` | |
+| `setStart(id, startState)` | Ignored while the message is locked |
+| `type(id, letters)`, `answer(id, epoch, steps)` | Letters wait in `pending` until their answers come. An answer for an older `epoch` is dropped. |
+| `undo(id)` | Takes back one letter, whether it was answered or not |
+| `reset(id)` | Back to the start, with a mark; the tape stays, so the start stays locked |
+| `clear(id)` | Empties the tape, which unlocks the start |
+| `rekey(id, setting, startState)`, `keepKey(id)` | See [Snapshot plus notice](#snapshot-plus-notice) |
 
-open(setting: CipherSettingBase, startState: unknown, title?: string): string;   // saved settings only
-close(id: string): void;                       // with an undo toast
-rename(id: string, title: string): void;
-reorder(ids: string[]): void;
-setActive(id: string): void;
-setStart(id: string, startState: unknown): boolean;   // refused (false) while locked; bumps epoch
-reset(id: string): void;                       // back to the start state; adds a tape mark
-undo(id: string): void;                        // drops pending keys first, then pops history
-clear(id: string): void;                       // empties the tape and history, which unlocks the start state
-rekey(id: string, startState: unknown): void;  // takes the latest revision of the source setting
-popOut(id: string): string;                    // moves the message to a new workspace; returns a URL to open
-applySteps(id: string, epoch: number, steps: { output: string; state: unknown; trace?: unknown }[]): void;  // MessageSession only
-```
+The repository can't work out a start state, because that takes a plug-in. `MessageStarter` in `cipher-kit` does both:
+`open(setting)` and `rekey(message, latest)`. The Settings page uses it too, for its **New message** action.
 
-The repository never reads inside `key`, `startState`, `state` or `lastTrace`. The page asks the plug-in for a new
-message's start state (`plugin.startState(setting)`) and passes it in.
+## Keystrokes: `KeyQueue`
 
-## Keystrokes: `MessageSession`
+`KeyQueue` is one root service in the Messages remote. It watches the messages and sends whatever is pending.
 
-`MessageSession` is provided **at the `MessageComponent` level** (`providers: [MessageSession]`). Each open tab therefore gets its own instance, which owns:
+- **One request at a time per message**, because each answer is where the next one starts. Letters typed meanwhile go
+  out together in the next request. Different messages don't wait for each other.
+- **Nothing is lost by looking away.** The queue isn't tied to a component, so switching tabs or pages doesn't cancel
+  anything, and letters that were pending when the page was reloaded go out after it.
+- **The plug-in's part** goes through `CipherRunner` in `cipher-kit`: it has the plug-in build the body, sends it through
+  `CipherGateway.keys()`, has the plug-in read the answer, and splits more than 500 keys over several requests. Paste mode
+  and the Test panel use the same service.
+- **An epoch guard.** If the operator undoes, resets, clears or re-keys while a request is under way, the request is
+  cancelled, and an answer that still arrives is dropped.
+- **Failures.** The letters stay on the tape, greyed out, and a banner says why, with **Try again**. Typing or undoing a
+  letter tries again too.
+- **Lamp timing.** The lamp lights when the answer to the held key arrives and goes out when the key comes up. That is in
+  the plug-in's machine view.
 
-- **A keystroke queue.** Letters are appended to `pending` straight away, so the tape shows them greyed out. A
-  `concatMap` sends whatever is pending in one keys request, with at most one request in flight per message. Different
-  messages run in parallel.
-- **The plug-in calls.** The session builds the body with `plugin.keysRequest(key, state, pending)`, sends it with
-  `CipherGateway.keys(type, body)` (`POST /api/v2/ciphers/{type}/keys`), and turns the answer into steps with
-  `plugin.readKeys(response)`. It knows nothing else about the cipher.
-- **An epoch guard.** Each request captures `(messageId, epoch)`. If the operator resets, undoes, clears or re-keys while
-  a request is in flight, the epoch has moved on, so the late response is dropped and the pending keys are cleared.
-- **Lamp timing.** The lamp lights when the response arrives, for the most recent key that is still held down.
-
-The server is stateless: the request carries the setting id plus revision (or the key inline) and the state. The server
-keeps nothing about a message, so two messages on the same setting cannot affect each other there either.
+The server is stateless: a request carries the whole key and the state, so two messages on the same setting cannot affect
+each other there either.
 
 ## Browser-tab isolation: workspaces
 
 ```text
 sessionStorage['conundrum.wsId'] ──► wsId         (survives a reload of *this* tab only)
 navigator.locks  'conundrum.ws.<wsId>'            (held for the tab's lifetime)
-localStorage    'conundrum.ws.<wsId>'             (that workspace's Elf state)
+localStorage    'conundrum.ws.<wsId>'             (that workspace's messages, owner and time of last use)
 ```
 
-`initWorkspace()` runs once per tab. The host calls it from `provideAppInitializer`, and each remote calls it from its standalone bootstrap. Repeat calls do nothing.
+The host calls `WorkspaceService.open(homeAccountId)` as soon as it knows who signed in. A workspace belongs to that
+account: another account on the same browser never sees it, and it is still there when its owner signs in again. The
+service looks for a workspace in this order:
 
-1. **Reload** (wsId is in sessionStorage and the lock is free): take the lock, then `persistState(workspaceStore, { key: 'conundrum.ws.' + wsId })` to rehydrate.
-2. **Duplicated browser tab** (wsId is in sessionStorage but **another tab already holds the lock**): **fork**. Create a new wsId and deep-copy the messages with new ids, so both tabs start out the same and then diverge.
-3. **Fresh tab** (no wsId): use `navigator.locks.query()` to find workspaces whose lock nobody holds, for example after a browser restart. **Adopt** the most recently used one; if there is none, create a new workspace.
-4. A **Restore messages…** menu lists the other unclaimed workspaces from `workspaceIndex`. The operator can merge their messages into the current workspace, or open them in a new window (`?ws=<wsId>`).
-5. **Pop out**: `popOut(id)` moves the message into a new workspace and opens `?ws=<newId>` in a new window, which adopts it.
-6. **Cleanup**: on startup, delete unclaimed workspaces that are empty or older than 30 days.
+1. **The one this tab had** (a reload). It waits up to half a second for its former self to let go of the lock. If the lock
+   stays taken, this is a **duplicated tab**, which gets a copy under a new id.
+2. **The one in the address**, `?ws=<wsId>`, for a popped-out window.
+3. **The one used last** whose lock nobody holds, for example after a browser restart.
+4. **A new one.**
 
-`persistState` writes but never listens for `storage` events. Since each workspace has its own key, one tab's writes can never land in another tab's state.
+Then:
 
-**Fallback.** Without `navigator.locks` (very old browsers), use a heartbeat on `BroadcastChannel`: a tab answers "who owns wsId X?" within 100 ms.
+- **Restore messages…** lists the account's other workspaces that no tab has open. Their messages can be brought into this
+  tab or opened in a new window.
+- **Pop out** moves a message into a new workspace and opens `?ws=<newId>` in a new window.
+- **Cleanup**: each start deletes unclaimed workspaces that are empty, unreadable, or older than 30 days.
+- A browser without `navigator.locks` can open one workspace in two tabs. Every browser that runs the rest of the app has
+  them, on HTTPS and on localhost, so there is no fallback.
 
 ## Shared data across tabs
 
-- **Saved settings** are server data that every tab sees. After a create, update or delete, the tab that made the change posts to `BroadcastChannel('conundrum')`: `{ type: 'setting-changed', id, revision }` or `{ type: 'setting-deleted', id }`. Every other tab then updates its `ciphers` store, either with `load(true)` or by upserting that one setting.
-- **The catalog** is read-only and loaded per browser tab, so it needs no sync.
+**Saved settings** are server data that every tab sees. After a create, update or delete, `CiphersRepository` posts the
+setting (`setting-saved`) or its id (`setting-deleted`) to `BroadcastChannel('conundrum')`, and the other tabs update their
+`ciphers` store with it.
 
 ## Snapshot plus notice
 
-- **Revisions on the server.** Settings carry an integer `revision` that starts at 1 and goes up by 1 on every PUT. A PUT carrying a stale revision returns **409** (optimistic concurrency). The `date` field (last used) stays separate, so encoding with a setting does *not* bump its revision.
-- **`stale`** is computed from two places: the message's `source.revision`, compared with `ciphers` entity `revision`. A deleted setting also counts as stale.
+- **Revisions on the server.** Settings carry an integer `revision` that starts at 1 and goes up by 1 on every PUT. A PUT
+  carrying a stale revision returns **409** (optimistic concurrency).
+- **`stale`** compares the message's `source.revision` with the setting in `ciphers`. A setting that isn't there any more
+  was deleted; one that hasn't loaded yet counts as neither.
 - **Banners:**
-  - Edited: "“Shark net” was edited (rev 4 → 5). **Re-key this message** · Keep my copy"
+  - Edited: "“Shark net” was edited after this message took its copy. **Re-key this message** · **Keep my copy**"
   - Deleted: "“Shark net” was deleted. This message keeps its copy."
-- **Re-key** replaces `key`, resets the state to the new setting's start state, and adds a tape mark. Choosing "Keep my copy" hides the banner until the next revision.
+- **Re-key** replaces the key, starts the machine at the new setting's start, and marks the tape. **Keep my copy** hides
+  the banner until the next revision.
 
 ## Persistence budget
 
 `localStorage` holds about 5 MB per origin, so:
 
-- Debounce writes: `persistState(..., { source: (s) => s.pipe(debounceTime(250)) })`.
-- Cap each message's tape at 20,000 characters, trimming the oldest and adding a mark. Cap `history` at 2,000 entries.
-- If that is still not enough, swap `localStorageStrategy` for an IndexedDB strategy (`persistState` accepts async storage). Nothing else would change.
+- Writes wait for a pause of 250 ms in the typing, and happen at once when the page goes away.
+- A tape keeps its last 20,000 characters, with a mark where older ones were removed. Undo goes back 2,000 letters.
+- If the browser has no room left, the page says so.
+
+The service writes the workspace itself rather than through Elf's `persistState`, because the key isn't known until the
+user has signed in.
 
 ## Settings draft
 
-**Built.** The working copy in the Settings page lives in the `settingDraft` store, behind `SettingDraftRepository`. It is
+The working copy in the Settings page lives in the `settingDraft` store, behind `SettingDraftRepository`. It is
 kept in `sessionStorage`, so it survives navigation and reloads, and every browser tab has its own draft.
 
 - A draft with an `id` is an edit of that saved setting. If the setting was deleted in the meantime, the draft loses its
   `id` and `revision`, and saving creates the setting again.
 - Signing out clears the draft.
-
 - The **Test panel** types on the draft inline through the gateway. Its tape is component state, not a message, and is
   never persisted.
 - **New message** is offered on saved settings only. A draft must be saved first.
-- The shell's "Active cipher" pill becomes "Active message: ‹title›".
 
 ## Tests (Vitest)
 
-- `MessagesRepository`: open and close; operations on one id never touch another; `setStart` is refused while locked and
-  allowed again after `clear`; the `stale` selector; `lastSettingId`.
-- `MessageSession` with a fake plug-in: batching; ordering within a message; parallel messages; a stale epoch is dropped (driven by `HttpTestingController`).
-- `initWorkspace`, with `navigator.locks` and the two storages faked: reload, fork on a duplicated tab, adopt on a fresh tab, cleanup.
-- `BroadcastChannel` sync: a stub channel; a received `setting-changed` makes the matching message stale.
+- `messages.repository.spec.ts`: opening and closing; changes to one message never touch another; the lock; late answers;
+  undo, reset, clear and re-key; the stale notice.
+- `workspace.service.spec.ts`, with the locks faked: reload, duplicated tab, adopting, restoring, popping out, cleanup,
+  another account, a full storage.
+- `ciphers.repository.spec.ts`: saves and deletes in another tab.
+- `cipher-runner.spec.ts` with a made-up cipher: long texts split over requests, starting and re-keying messages.
+- The Messages page's spec: the key queue through the page, with fast typing, failures and switching tabs.

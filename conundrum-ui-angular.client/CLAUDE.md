@@ -122,15 +122,23 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
 - **Selector prefixes:** `app` for the host and pages, `cipher` for cipher-kit,
   `enigma` / `caesar` for the cipher remotes.
 - **State:** local UI state in `signal(...)`; cross-app state goes through the Elf
-  store in `shared-domain` (`CiphersRepository`: entities + active id + request
-  status/cache; only `activeId` is persisted to localStorage). The Settings page's
-  unsaved form is `SettingDraftRepository`, in sessionStorage: one per browser tab.
+  stores in `shared-domain`: `CiphersRepository` (saved settings, kept in step
+  across browser tabs; not persisted), `MessagesRepository` (the open messages) and
+  `SettingDraftRepository` (the Settings page's unsaved form, in sessionStorage).
+  Design: [enigma-ui-state.md](../docs/ui/enigma-ui-state.md).
+- **Messages:** start or re-key one through `MessageStarter` in `cipher-kit`, never
+  `MessagesRepository.open` directly: the start state comes from the plug-in. Send
+  letters with `MessagesRepository.type`; only the Messages page's `KeyQueue` talks to
+  the server about them. Keep `key`, states, traces and `procedure` opaque outside the
+  plug-in. `WorkspaceService` saves messages to localStorage per browser tab and
+  account; the host opens it after sign-in. If the saved shape changes, raise its
+  `VERSION`: older workspaces are then deleted, unless you convert them.
 - **Enigma parts:** change a setting's model, reflector or rotors through
   `models/machine-parts.ts` in `apps/cipher-enigma`, which keeps it valid and leaves
   out the wirings; the server takes those from the model and refuses stale ones.
 - **HTTP:** never call `HttpClient` from a feature — add a method on
   `CipherApiService` (and usually on `CiphersRepository`). Running a cipher goes
-  through `CipherGateway`. The API base is the
+  through `CipherRunner` (or `CipherGateway`, inside a plug-in). The API base is the
   relative `/api`. Show server validation messages via `describeApiError`.
 - **Imports:** use the `@conundrum/shared-domain` and `@conundrum/cipher-kit`
   aliases; never deep-import into `libs/*/src/...`.

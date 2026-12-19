@@ -2,12 +2,13 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { CipherConfiguratorHostComponent, CipherGateway, CipherRegistry } from '@conundrum/cipher-kit';
+import { CipherConfiguratorHostComponent, CipherGateway, CipherRegistry, MessageStarter } from '@conundrum/cipher-kit';
 import {
   CipherSettingBase,
   CiphersRepository,
   PersistedCipher,
   SettingDraftRepository,
+  WorkspaceService,
   describeApiError,
 } from '@conundrum/shared-domain';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +20,7 @@ import { TestPanelComponent } from './test-panel.component';
  * Creates, edits, tests and deletes the user's cipher settings, of any type. The page owns the name, the summary and
  * saving; everything else in the form comes from the plug-in for the setting's type. The setting in the form is a
  * draft in its own store, so it's still there after visiting another page or reloading this one. Saving goes through
- * the shared ciphers store, so the Encrypt / Decrypt remote sees changes immediately.
+ * the shared ciphers store, so the Messages page sees changes immediately.
  */
 @Component({
   selector: 'app-settings-config-entry',
@@ -92,7 +93,7 @@ import { TestPanelComponent } from './test-panel.component';
                 </div>
                 <div class="actions">
                   <button type="button" (click)="edit(s)" [disabled]="busy() || registry.status(s.type) !== 'ready'">Edit</button>
-                  <button type="button" (click)="newMessage(s)" [disabled]="!canMessage(s)" [title]="messageHint(s)">New message</button>
+                  <button type="button" (click)="newMessage(s)" [disabled]="busy() || !workspace.ready() || registry.status(s.type) !== 'ready'">New message</button>
                   <button type="button" (click)="remove(s.id)" [disabled]="busy()">Delete</button>
                 </div>
               </li>
@@ -141,6 +142,8 @@ export class RemoteEntryComponent {
   protected readonly drafts = inject(SettingDraftRepository);
   private readonly gateway = inject(CipherGateway);
   private readonly router = inject(Router);
+  private readonly starter = inject(MessageStarter);
+  protected readonly workspace = inject(WorkspaceService);
 
   readonly savedName = signal<string | null>(null);
   readonly busy = signal(false);
@@ -238,21 +241,15 @@ export class RemoteEntryComponent {
     return this.registry.plugin(setting.type)?.summarize(setting) ?? '';
   }
 
-  /**
-   * Whether a message can be started from the setting. The Encrypt / Decrypt page can't choose a direction until it
-   * becomes the Messages page (phase 5 of docs/ui/enigma-ui-plan.md), so the cipher has to be reciprocal.
-   */
-  protected canMessage({ type }: PersistedCipher): boolean {
-    return this.registry.status(type) === 'ready' && !!this.registry.descriptor(type)?.reciprocal;
-  }
-
-  protected messageHint(setting: PersistedCipher): string {
-    return this.canMessage(setting) ? 'Open Encrypt / Decrypt with this setting' : "Encrypt / Decrypt can't use this cipher yet";
-  }
-
-  protected newMessage(setting: PersistedCipher): void {
-    this.repo.setActive(setting.id);
-    this.router.navigateByUrl('/encrypt-decrypt');
+  /** Opens a message on a saved setting, on the Messages page. */
+  protected async newMessage(setting: PersistedCipher): Promise<void> {
+    this.clearMessages();
+    try {
+      await this.starter.open(setting);
+      await this.router.navigateByUrl('/encrypt-decrypt');
+    } catch (err) {
+      this.error.set(describeApiError(err, 'Starting the message failed.'));
+    }
   }
 
   saveSetting(): void {

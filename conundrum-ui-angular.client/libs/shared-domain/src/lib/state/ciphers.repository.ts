@@ -1,19 +1,14 @@
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { createStore, select } from '@ngneat/elf';
+import { createStore } from '@ngneat/elf';
 import {
   addEntities,
   deleteEntities,
-  selectActiveEntity,
-  selectActiveId,
   selectAllEntities,
-  setActiveId,
   setEntities,
   upsertEntities,
-  withActiveId,
   withEntities,
 } from '@ngneat/elf-entities';
-import { localStorageStrategy, persistState } from '@ngneat/elf-persist-state';
 import {
   createRequestsCacheOperator,
   createRequestsStatusOperator,
@@ -35,7 +30,6 @@ import { CipherApiService } from '../services/cipher-api.service';
 export const ciphersStore = createStore(
   { name: 'ciphers' },
   withEntities<PersistedCipher>(),
-  withActiveId(),
   withRequestsStatus<'ciphers'>(),
   withRequestsCache<'ciphers'>(),
 );
@@ -43,30 +37,28 @@ export const ciphersStore = createStore(
 const trackRequestStatus = createRequestsStatusOperator(ciphersStore);
 const skipWhileCached = createRequestsCacheOperator(ciphersStore);
 
-// Only the selected setting survives reloads; the list always comes from the API.
-persistState(ciphersStore, {
-  key: 'conundrum.ciphers',
-  storage: localStorageStrategy,
-  source: (store) => store.pipe(select((state) => ({ activeId: state.activeId }))),
-});
+/** What a browser tab tells the others after it saved or deleted a setting. */
+type SettingNotice = { type: 'setting-saved' | 'setting-deleted'; id: string };
 
 /**
- * Facade over {@link ciphersStore} that keeps it in sync with the API.
- * Exposes both observables and signals for templates.
+ * Facade over {@link ciphersStore} that keeps it in sync with the API, and with what the user does in other tabs of
+ * this browser. Exposes both observables and signals for templates.
  */
 @Injectable({ providedIn: 'root' })
 export class CiphersRepository {
   private readonly api = inject(CipherApiService);
+  private readonly tabs = new BroadcastChannel('conundrum');
 
   readonly ciphers$ = ciphersStore.pipe(selectAllEntities());
-  readonly active$ = ciphersStore.pipe(selectActiveEntity());
-  readonly activeId$ = ciphersStore.pipe(selectActiveId());
   readonly status$ = ciphersStore.pipe(selectRequestStatus('ciphers'));
 
   readonly ciphers = toSignal(this.ciphers$, { initialValue: [] as PersistedCipher[] });
-  readonly active = toSignal(this.active$);
-  readonly activeId = toSignal(this.activeId$);
   readonly status = toSignal(this.status$, { requireSync: true });
+
+  constructor() {
+    this.tabs.onmessage = ({ data }: MessageEvent<SettingNotice>) => this.onNotice(data);
+    inject(DestroyRef).onDestroy(() => this.tabs.close());
+  }
 
   /**
    * Loads the settings list. Served from the store once loaded unless `force` is set.
@@ -94,24 +86,44 @@ export class CiphersRepository {
 
   create(setting: CipherSettingBase): Observable<PersistedCipher> {
     return this.api.createSetting(setting).pipe(
-      tap((created) => ciphersStore.update(addEntities(created))),
+      tap((created) => {
+        ciphersStore.update(addEntities(created));
+        this.tell({ type: 'setting-saved', id: created.id });
+      }),
     );
   }
 
   update(setting: PersistedCipher): Observable<PersistedCipher> {
     return this.api.updateSetting(setting).pipe(
-      tap((updated) => ciphersStore.update(upsertEntities(updated))),
+      tap((updated) => {
+        ciphersStore.update(upsertEntities(updated));
+        this.tell({ type: 'setting-saved', id: updated.id });
+      }),
     );
   }
 
   remove(id: string): Observable<void> {
     return this.api.deleteSetting(id).pipe(
-      tap(() => ciphersStore.update(deleteEntities(id))),
+      tap(() => {
+        ciphersStore.update(deleteEntities(id));
+        this.tell({ type: 'setting-deleted', id });
+      }),
     );
   }
 
-  /** Selects the setting used for encoding; `null` means the server preset. */
-  setActive(id: string | null | undefined): void {
-    ciphersStore.update(setActiveId(id ?? null));
+  private tell(notice: SettingNotice): void {
+    this.tabs.postMessage(notice);
+  }
+
+  private onNotice({ type, id }: SettingNotice): void {
+    if (this.status().value !== 'success') {
+      return; // the list will be up to date when it loads
+    }
+    if (type === 'setting-deleted') {
+      ciphersStore.update(deleteEntities(id));
+    } else {
+      // Not found when the other tab is signed in with another account; then it's not for this one.
+      this.refresh(id).subscribe({ error: () => undefined });
+    }
   }
 }

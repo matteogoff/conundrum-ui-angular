@@ -1,104 +1,129 @@
-import { Component, inject, signal } from '@angular/core';
-import { JsonPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { CipherRegistry, MessageStarter } from '@conundrum/cipher-kit';
 import {
-  CipherApiService,
   CiphersRepository,
-  EncodeResponse,
+  ClosedMessage,
+  MessagesRepository,
+  PersistedCipher,
+  WorkspaceService,
   describeApiError,
 } from '@conundrum/shared-domain';
+import { MessageTabsComponent } from '../messages/message-tabs.component';
+import { MessageComponent } from '../messages/message.component';
+import { NewMessageComponent } from '../messages/new-message.component';
+import { RestoreMessagesComponent } from '../messages/restore-messages.component';
+
+/** How long a closed message can be brought back, in milliseconds. */
+const UNDO_TIME = 8000;
 
 /**
- * Module 1 — Encrypt / Decrypt.
+ * Module 1 — Messages.
  *
- * Choose a stored cipher setting, type a message, and encode it via the API.
- * Enigma is reciprocal, so encoding the output again (with the same setting)
- * decodes it. The setting list and selection live in the shared Elf store, so
- * settings saved in the Settings Config remote appear here without a reload.
+ * One tab per message, each started from a saved setting with its own copy of the key. The page is the same for every
+ * cipher: the machine comes from the plug-in for the message's type. Messages live in this browser only.
  */
 @Component({
   selector: 'app-encrypt-decrypt-entry',
-  imports: [FormsModule, JsonPipe],
+  imports: [MessageComponent, MessageTabsComponent, NewMessageComponent, RestoreMessagesComponent],
   template: `
-    <section class="ed">
-      <h2>Encrypt / Decrypt</h2>
-
-      <label>
-        Cipher setting
-        <select [ngModel]="repo.activeId() ?? null" (ngModelChange)="repo.setActive($event)">
-          <option [ngValue]="null">— preset (server default) —</option>
-          @for (s of repo.ciphers(); track s.id) {
-            <option [ngValue]="s.id">{{ s.name }} ({{ s.type }})</option>
-          }
-        </select>
-      </label>
-      @if (repo.status().value === 'pending') {
-        <p class="hint">Loading cipher settings…</p>
+    <h2>Messages</h2>
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    @if (workspace.saveFailed()) {
+      <p class="error" role="alert">This browser has no room to keep your messages. Close some of them.</p>
+    }
+    @if (workspace.ready()) {
+      <app-restore-messages />
+      <app-message-tabs
+        [messages]="messages.messages()"
+        [activeId]="messages.active()?.id"
+        [stale]="messages.stale()"
+        [adding]="choosing()"
+        (choose)="messages.setActive($event)"
+        (closeTab)="close($event)"
+        (add)="choosing.set(!choosing())"
+      />
+      @if (choosing()) {
+        <app-new-message [lastId]="messages.lastSettingId()" (pick)="start($event)" />
       }
-
-      <label>
-        Message
-        <textarea [(ngModel)]="input" rows="4"
-                  placeholder="Type a message to encode (letters, plus the setting's bypass characters)"></textarea>
-      </label>
-
-      <button (click)="encode()" [disabled]="busy() || !input">Encode</button>
-
-      @if (result(); as r) {
-        <div class="result">
-          <strong>Output</strong>
-          <pre>{{ r.output }}</pre>
-          <strong>Final rotor positions</strong>
-          <pre>{{ r.positions | json }}</pre>
-        </div>
+      @for (message of shown(); track message.id) {
+        <app-message [message]="message" />
+      } @empty {
+        @if (!choosing()) {
+          <div class="empty">
+            <p>No messages are open. A message starts from a saved setting and keeps its own copy of the key.</p>
+            <button type="button" (click)="choosing.set(true)">Start a message</button>
+          </div>
+        }
       }
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-    </section>
+    } @else {
+      <p class="hint">Loading your messages…</p>
+    }
+    @if (closed(); as last) {
+      <div class="toast" role="status">
+        Closed “{{ last.message.title }}”. <button type="button" (click)="reopen(last)">Undo</button>
+      </div>
+    }
   `,
-  styles: [
-    `
-      .ed { display: flex; flex-direction: column; gap: 0.75rem; max-width: 40rem; }
-      label { display: flex; flex-direction: column; gap: 0.25rem; }
-      button { align-self: start; }
-      .result { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 0.5rem 1rem; }
-      pre { white-space: pre-wrap; font-family: var(--mono); color: var(--amber); }
-      .hint { color: var(--muted); }
-      .error { color: var(--err); }
-    `,
-  ],
+  styles: `
+    h2 { margin: 0 0 1rem; }
+    app-new-message { display: block; margin: 1rem 0; max-width: 46rem; }
+    .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+    .empty button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+    .hint { color: var(--muted); }
+    .error { color: var(--err); }
+    .toast { position: fixed; left: 50%; bottom: 24px; z-index: 30; transform: translateX(-50%); display: flex; align-items: center; gap: 0.75rem; padding: 10px 16px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 10px; }
+  `,
 })
 export class RemoteEntryComponent {
-  private readonly api = inject(CipherApiService);
-  protected readonly repo = inject(CiphersRepository);
+  protected readonly messages = inject(MessagesRepository);
+  protected readonly workspace = inject(WorkspaceService);
+  private readonly starter = inject(MessageStarter);
 
-  input = '';
+  protected readonly choosing = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly closed = signal<ClosedMessage | null>(null);
 
-  readonly result = signal<EncodeResponse | null>(null);
-  readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
+  /** The active message as a list, so that every message gets a component of its own. */
+  protected readonly shown = computed(() => {
+    const active = this.messages.active();
+    return active ? [active] : [];
+  });
+
+  private undoTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.repo.load().subscribe({
-      error: (err) => this.error.set(describeApiError(err, 'Could not load cipher settings.')),
+    const ciphers = inject(CiphersRepository);
+    const registry = inject(CipherRegistry);
+    ciphers.load().subscribe({ error: (err) => this.error.set(describeApiError(err, 'Could not load cipher settings.')) });
+    // The list of settings to start from needs their plug-ins, to describe them and to know which can be used.
+    effect(() => {
+      for (const type of new Set(ciphers.ciphers().map((s) => s.type))) {
+        registry.resolve(type).catch((err) => this.error.set(describeApiError(err, 'Could not load the cipher types.')));
+      }
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.undoTimer));
   }
 
-  encode(): void {
-    this.busy.set(true);
+  protected async start(setting: PersistedCipher): Promise<void> {
     this.error.set(null);
-    this.api
-      .encode({ input: this.input, cipherSettingId: this.repo.active()?.id })
-      .subscribe({
-        next: (r) => {
-          this.result.set(r);
-          this.busy.set(false);
-        },
-        error: (err) => {
-          this.error.set(describeApiError(err, 'Encode failed.'));
-          this.busy.set(false);
-        },
-      });
+    try {
+      await this.starter.open(setting);
+      this.choosing.set(false);
+    } catch (err) {
+      this.error.set(describeApiError(err, 'Starting the message failed.'));
+    }
+  }
+
+  protected close(id: string): void {
+    this.closed.set(this.messages.close(id));
+    clearTimeout(this.undoTimer);
+    this.undoTimer = setTimeout(() => this.closed.set(null), UNDO_TIME);
+  }
+
+  protected reopen(closed: ClosedMessage): void {
+    this.messages.restore(closed);
+    this.closed.set(null);
   }
 }

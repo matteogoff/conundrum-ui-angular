@@ -81,17 +81,17 @@ still builds, tests and versions separately.</p>
 
 <!-- ======================================================= JOURNEY -->
 <h2 id="journey">One request, start to finish</h2>
-<p>What happens when someone picks a saved setting, types a message and presses <b>Encrypt</b>:</p>
+<p>What happens when someone types a letter of a message:</p>
 <div class="diagram">
   <span class="cap">fig 2 · a request</span>
   <div class="seq">
-    <div class="node fe"><b>Screen</b><small>The encrypt feature collects the message and the chosen setting.</small></div>
-    <div class="node fe"><b>Shared data layer</b><small>One service makes every API call, adding the person's sign-in token.</small></div>
+    <div class="node fe"><b>Screen</b><small>The Messages page shows the letter at once, greyed out. The message has its own copy of the setting.</small></div>
+    <div class="node fe"><b>Plug-in and gateway</b><small>The cipher's plug-in writes the request: the setting, where the machine stands, and the letter. The gateway sends it, with the person's sign-in token.</small></div>
     <div class="node be"><b>Gatekeeping</b><small>The API checks the token. On someone's first visit it sets up their starter settings.</small></div>
     <div class="node be"><b>Controller</b><small>Translates the HTTP request into a plain call. No rules live here.</small></div>
-    <div class="node db"><b>Repository</b><small>Loads the setting, but only if this person owns it.</small></div>
-    <div class="node be"><b>Engine</b><small>Builds a machine from the setting and runs the message through it.</small></div>
-    <div class="node fe"><b>Screen again</b><small>The result comes back as JSON and appears on screen.</small></div>
+    <div class="node be"><b>Handler</b><small>The one for this cipher type checks the setting.</small></div>
+    <div class="node be"><b>Engine</b><small>Builds a machine from the setting, turns it to where it stood, and presses the key.</small></div>
+    <div class="node fe"><b>Screen again</b><small>The answer comes back as JSON: the lamp lights, the wheels turn and the tape grows.</small></div>
   </div>
 </div>
 <p>Each step only knows about the one next to it. That's what lets the database be swapped for an in-memory fake in tests,
@@ -162,7 +162,7 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
   <div class="card"><h4>Container and presentational components <span class="badge partly">partly</span></h4>
     <p class="why">Split screens into “smart” parts that fetch and decide, and “dumb” parts that only display what they're given.</p>
     <p>The waiter decides what to bring; the plate just shows the food.</p>
-    <p class="eg"><b>In Conundrum:</b> the Settings page owns saving, and each cipher plug-in holds display-only machine parts. Planned: a Messages page that owns the tabs and the start-state lock. <a href="ux.html#components-planned">Details</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> the Settings page owns saving, the Messages page owns the tabs and the start-state lock, and each cipher plug-in holds display-only machine parts. <a href="ux.html#components-planned">Details</a></p></div>
 </div>
 
 <!-- ======================================================= SOLID -->
@@ -202,7 +202,7 @@ for each, including where today's code falls short.</p>
     <tr><td><b>Engine</b></td><td>A historically accurate Enigma built from swappable parts and a catalog of models, with traced encoding. A progressive Caesar cipher that encodes and decodes. Validators and test vectors for both.</td><td>A factory as the only way to build a machine.</td></tr>
     <tr><td><b>API</b></td><td>Settings CRUD, an encrypt endpoint, and routes per cipher type (<code>/api/v2/ciphers/{type}/…</code>) for the catalog and key-by-key typing. A list of the supported types, one keyed handler set per type, and one polymorphic setting shape. Enigma and Caesar are registered; <code>/api/encrypt</code> is Enigma-only.</td><td>Use cases moved out of the controllers. See the <a href="api.html">API page</a>.</td></tr>
     <tr><td><b>Storage</b></td><td>One document shape per setting type, scoped by owner, with a revision number that refuses stale saves.</td><td>Versioned documents that upgrade older shapes as they're read.</td></tr>
-    <tr><td><b>UI</b></td><td>A shell, a Settings page that builds, tries and saves settings of any type, and a message box. One plug-in per cipher type supplies the configurator; its machine view is built but not on a page yet.</td><td>A Messages page where each tab is a message started from a saved setting and kept on this device. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
+    <tr><td><b>UI</b></td><td>A shell, a Settings page that builds, tries and saves settings of any type, and a Messages page where each tab is a message started from a saved setting and kept on this device. One plug-in per cipher type supplies the configurator and the machine.</td><td>More end-to-end and accessibility tests. See the <a href="../ui/enigma-ui-plan.md">UI plan</a>.</td></tr>
     <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
   </tbody>
 </table></div>

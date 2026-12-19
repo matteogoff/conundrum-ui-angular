@@ -110,11 +110,11 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         [Then("the name field shows {string}")]
         public Task ThenTheNameFieldShows(string name) => Expect(_settings.Name).ToHaveValueAsync(_names[name]);
 
-        [Then("a new message opens with {string} as the active cipher")]
-        public async Task ThenTheActiveCipherIs(string name)
+        [Then("a new message opens from {string}")]
+        public async Task ThenANewMessageOpensFrom(string name)
         {
             await Expect(_page).ToHaveURLAsync(new Regex("/encrypt-decrypt$"));
-            await Expect(_page.GetByText($"Active cipher: {_names[name]}")).ToBeVisibleAsync();
+            await Expect(_page.GetByText($"Active message: {_names[name]}")).ToBeVisibleAsync();
         }
 
         [Then("the name and summary fields are cleared")]

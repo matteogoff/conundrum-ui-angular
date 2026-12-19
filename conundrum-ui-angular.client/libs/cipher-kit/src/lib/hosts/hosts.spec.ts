@@ -27,15 +27,29 @@ class FakeConfiguratorComponent {
 @Component({
   selector: 'cipher-fake-machine',
   template: `
-    <output>{{ message().state }} {{ catalog() }} {{ locked() }}</output>
+    <output>{{ message().state }} {{ catalog() }} {{ locked() }}{{ typing() ? '' : ' quiet' }}</output>
     <button class="key" (click)="press.emit('K')">K</button>
     <button class="start" (click)="setStart.emit('B')">B</button>
+    <button class="procedure" (click)="procedureChange.emit('step 1')">1</button>
   `,
 })
 class FakeMachineComponent {
   readonly message = input.required<CipherMachineMessage<FakeSetting, string>>();
   readonly catalog = input.required<string>();
   readonly locked = input.required<boolean>();
+  readonly typing = input.required<boolean>();
+  readonly press = output<string>();
+  readonly setStart = output<string>();
+  readonly procedureChange = output<unknown>();
+}
+
+/** Has no procedure to go through, as most machines. */
+@Component({ selector: 'cipher-plain-machine', template: `<output>plain {{ message().state }}</output>` })
+class PlainMachineComponent {
+  readonly message = input.required<CipherMachineMessage<FakeSetting, string>>();
+  readonly catalog = input.required<string>();
+  readonly locked = input.required<boolean>();
+  readonly typing = input.required<boolean>();
   readonly press = output<string>();
   readonly setStart = output<string>();
 }
@@ -49,8 +63,10 @@ class FakeMachineComponent {
       <cipher-machine-host
         [message]="{ key: setting(), startState: state(), state: state() }"
         [locked]="locked()"
+        [typing]="typing()"
         (press)="pressed.set($event)"
         (setStart)="state.set($event)"
+        (procedureChange)="procedure.set($event)"
       />
     }
   `,
@@ -60,15 +76,18 @@ class PageComponent {
   readonly setting = signal<CipherSettingBase>({ type: 'Fake', name: 'n', date: '2026-12-18', secret: 'abc' } as FakeSetting);
   readonly state = signal<unknown>('A');
   readonly locked = signal(false);
+  readonly typing = signal(true);
+  readonly procedure = signal<unknown>(undefined);
   readonly pressed = signal('');
 }
 
 describe('plug-in hosts', () => {
   const catalog = vi.fn();
+  let plugin: { type: string; configurator: unknown; machine: unknown };
 
   beforeEach(() => {
     catalog.mockReset().mockReturnValue(of('parts'));
-    const plugin = { type: 'Fake', configurator: FakeConfiguratorComponent, machine: FakeMachineComponent };
+    plugin = { type: 'Fake', configurator: FakeConfiguratorComponent, machine: FakeMachineComponent };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -114,6 +133,22 @@ describe('plug-in hosts', () => {
 
     expect(page.pressed()).toBe('K');
     expect(text(fixture)).toBe('B parts false');
+  });
+
+  it('tells the machine view not to take typing, and relays its procedure', async () => {
+    const { fixture, page } = await open('machine');
+    page.typing.set(false);
+    fixture.nativeElement.querySelector('.procedure').click();
+    await fixture.whenStable();
+
+    expect(text(fixture)).toBe('A parts false quiet');
+    expect(page.procedure()).toBe('step 1');
+  });
+
+  it('renders a machine view without a procedure', async () => {
+    plugin.machine = PlainMachineComponent;
+    const { fixture } = await open('machine');
+    expect(text(fixture)).toBe('plain A');
   });
 
   it('drops a start change while locked, even if the plug-in sends one', async () => {

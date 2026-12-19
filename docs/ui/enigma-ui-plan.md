@@ -86,12 +86,12 @@ also listed under [Resolved questions](#resolved-questions).
     2026-12-18; the persisted type was always `"Caesar"`.)
 - **Server**:
   - Phases 2 to 2c are built: routes, handlers and setting shapes for Enigma and Caesar. The client uses the type list,
-    the catalogs, and `keys` for the Settings page's Test panel.
+    the catalogs, and `keys` for messages and the Settings page's Test panel. It no longer calls `/api/encrypt`, which
+    stays for other callers.
 - **Client**:
   - Phases 3 and 4 are built: the plug-in contract, both cipher remotes, and a settings-config page that creates, edits
     and tests settings of any type through them. The Enigma configurator sets every part of every model in the catalog.
-  - encrypt-decrypt is still a single Paste-mode form over `/api/encrypt`. It lists Caesar settings, but the server
-    refuses to encrypt with one. No page shows a machine view yet, only the cipher remotes' own previews (Phase 5).
+  - Phase 5 is built: the Messages page, with the machine views on it. What is left is the rest of Phase 6.
 
 ## Plan by layer
 
@@ -228,7 +228,7 @@ manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
   export interface CipherPlugin<TSetting extends CipherSettingBase = CipherSettingBase, TState = unknown, TCatalog = unknown> {
     readonly type: string;                                  // matches the server's discriminator
     readonly configurator: Type<CipherConfigurator<TSetting, TCatalog>>;   // inputs: setting, catalog; output: settingChange
-    readonly machine: Type<CipherMachineView<TSetting, TState, TCatalog>>; // inputs: message, catalog, locked; outputs: press, setStart
+    readonly machine: Type<CipherMachineView<TSetting, TState, TCatalog>>; // inputs: message, catalog, locked, typing; outputs: press, setStart
     summarize(setting: TSetting): string;                   // the one-line key-sheet summary
     newSetting(catalog: TCatalog): TSetting;                // defaults for "New setting"
     startState(setting: TSetting, catalog: TCatalog): TState; // e.g. the window letters, or the Caesar position
@@ -251,8 +251,8 @@ manifests, the Dockerfile and deploy script, `npm start`, and the VS Code tasks.
 
 **`libs/shared-domain`** becomes type-agnostic (Q21):
 
-- Keeps only `CipherSettingBase` (`id`, `type`, `name`, `summary`, `revision`, `date`), the generic settings CRUD in
-  `CipherApiService`, and the Elf stores (`ciphers`, `workspace`, `workspaceIndex`; see the state design).
+- Keeps only `CipherSettingBase` (`id`, `type`, `name`, `summary`, `revision`, `date`, `bypassCharacters`), the generic
+  settings CRUD in `CipherApiService`, and the Elf stores (`ciphers`, `settingDraft`, `workspace`; see the state design).
 - `EnigmaMachineSetting`, the Enigma catalog types and the settings-config factory move into `apps/cipher-enigma`.
 
 **Enigma UI components** (inside `apps/cipher-enigma`): presentational, standalone, OnPush, with signal inputs and outputs.
@@ -321,6 +321,29 @@ setting" / "Save changes" / "Cancel"; `.ok` showing `Saved “…”.`; and the 
 
 ### Phase 5: Messages (encrypt-decrypt remote)
 
+**Status: built.** What changed from the plan while building it (the [state design](enigma-ui-state.md) describes the
+stores as built):
+
+- **One `KeyQueue` for all messages** instead of a `MessageSession` per open tab, so that switching tabs or pages never
+  drops a letter. Letters the server didn't answer stay on the tape with **Try again**.
+- **No workspace index.** The workspaces are found by their `localStorage` keys, which leaves nothing to get out of step.
+  There is no fallback for browsers without `navigator.locks`.
+- **A workspace belongs to an account.** Signing out keeps the messages, and the next account on that browser doesn't see
+  them. So the host opens the workspace once it knows who signed in, not in an app initializer.
+- **Tabs can't be reordered.** Nobody asked for it; the order is the order of opening.
+- **The plug-in contract grew**: the machine view has a `typing` input (off while pasting, which hides the keys, lamps and
+  trace) and may have a `procedureChange` output for something to keep with the message.
+- **The message-key helper** is a panel that opens under the Enigma windows. It works out the indicator beside the
+  machine, so nothing of it goes on the tape. Afterwards the header to send stays in view. On a model with a settable
+  reflector its letters include the reflector's window.
+- **The counter** shows on the models with a cog-wheel drive. The client counts, because the server has no use for it.
+- **The link to Settings** is in the page's toolbar. A plug-in knows no routes, so its plugboard strip has none.
+- **Pasted spaces and line ends are dropped**, unless the setting lets a space through. A tape with such characters on
+  it isn't written in groups of five, since a space there means something.
+- **Fast typing**: pressing a key before the last one is up no longer loses it.
+- **No "last used" date.** A message sends its own copy of the key, so the server can't tell which setting it came from.
+  The list in **+ New message** puts the last-used one first from what this browser knows.
+
 The generic page. The plug-in's machine view does the drawing; the page owns the message lifecycle.
 
 - **Tab strip** (Q2): one tab per open message, with **+ New message**, **Pop out**, and **Close** with undo. A new
@@ -332,15 +355,15 @@ The generic page. The plug-in's machine view does the drawing; the page owns the
   message-key helper are not message letters and don't lock it. The page enforces the lock (`locked` input), not the plug-in.
 - **Machine view**: the plug-in's component.
   - Enigma: reflector badge and rotor windows, an event line ("Turnover…", "Double step!"), lampboard, keyboard, a
-    read-only plugboard strip that links to Settings, the signal path (forward in amber, return in cyan, chips per
+    read-only plugboard strip, the signal path (forward in amber, return in cyan, chips per
     stage), the message-key helper, a Zählwerk counter for G models, and the settable-UKW window where the model has one.
   - Caesar: the alphabet strip with the current offset highlighted, a keyboard, and an **Encrypt / Decrypt** switch
     (Caesar isn't reciprocal). The switch is part of the start state, so it locks with the wheels.
 - **Tape** (generic): input and output in 5-letter groups, plus Undo (Backspace), Copy output and Clear. Undo pops a
-  client-side history of states; this is state, not cipher logic. Marks show resets and procedure steps.
+  client-side history of states; this is state, not cipher logic. Marks show resets and re-keys.
 - **Stale-key banner**: when the saved setting has a newer revision, or was deleted (see the state design).
-- **Paste mode** (generic): keeps today's `Message` textarea, `Encode` button and `.result pre`, so the existing spec
-  and E2E still pass. It sends the whole message as one keys batch.
+- **Paste mode** (generic): a `Message` box and an `Encode` button. It runs the whole text from the message's start and
+  leaves the tape alone.
 - **Persistence** (Q1): messages live in this browser's `localStorage`, per workspace. Nothing about a message is
   stored on the server.
 
@@ -351,16 +374,17 @@ The generic page. The plug-in's machine view does the drawing; the page owns the
 - **Vitest**:
   - `CipherRegistry`: resolves and caches; an unknown type and a remote that fails to load both give unsupported.
   - Host components render a fake plug-in and relay its outputs.
-  - The start-state lock: locked after one letter, unlocked after Clear.
+  - The start-state lock: locked after one letter, unlocked after Clear (done).
   - Enigma plug-in: wheel keyboard handling and aria values; plugboard rules (no letter reused, max 13, unplug).
-  - Key queue and batching against `HttpTestingController`; workspace init (reload / fork / adopt); BroadcastChannel sync.
-  - Update the existing entry specs.
+  - Key queue and batching; workspace init (reload / fork / adopt); BroadcastChannel sync (done).
+  - Update the existing entry specs (done).
 - **Federation sharing**: no check needed. Every app's config comes from `federation.shared.mjs`, which lists
   `@conundrum/cipher-kit` and `@conundrum/shared-domain`. (A remote that bundled its own copy would get an empty registry
   and find no plug-ins, silently.)
 - **E2E**:
   - `SettingsConfigPage`: a Caesar setting (done); plugboard-click and wheel steps.
-  - an Enigma message that types the 1941 message and checks the decrypt; a Caesar encrypt → decrypt round trip.
+  - `MessagesPage`: an Enigma round trip, the start lock, Paste mode, reload, and closing with undo (done); the 1941
+    message; a Caesar encrypt → decrypt round trip.
   - phone viewport.
   - fix the UI suite's sign-in (BrowserHooks currently has no `X-Test-User` or MSAL state).
 - **Accessibility**:

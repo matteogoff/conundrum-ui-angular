@@ -71,3 +71,8 @@ export function modelOf(setting: EnigmaMachineSetting, catalog: EnigmaCatalog): 
 export function hasRewirableReflector(setting: EnigmaMachineSetting, model: EnigmaModel | undefined): boolean {
   return !!model?.reflectors.find((r) => r.name === setting.reflector.name)?.rewirable;
 }
+
+/** Whether the machine counts its keys: the Zählwerk models, which are the ones driven by cog wheels. */
+export function hasCounter(model: EnigmaModel | undefined): boolean {
+  return model?.stepping === 'CogWheel';
+}

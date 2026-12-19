@@ -3,9 +3,16 @@ import { Component, computed, input, output, signal } from '@angular/core';
 /** Elements that take typing themselves, so the machine mustn't. */
 const TAKES_TYPING = 'input, textarea, select, [contenteditable], [role="spinbutton"]';
 
+/** Whether a key press is for the machine: not a shortcut, not handled already, and not typed into a field. */
+export function isForMachine(event: KeyboardEvent): boolean {
+  const taken = event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey;
+  return !taken && !(event.target instanceof Element && event.target.closest(TAKES_TYPING));
+}
+
 /**
  * A machine's keys, for the pointer and the physical keyboard. One key is down at a time, as on the real machines:
- * `press` fires when it goes down and `release` when it comes up.
+ * `press` fires when it goes down and `release` when it comes up. Someone who types fast presses the next key before
+ * letting go of the last, which lets go of the last here too.
  */
 @Component({
   selector: 'cipher-keyboard',
@@ -84,16 +91,14 @@ export class KeyboardComponent {
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    if (event.target instanceof Element && event.target.closest(TAKES_TYPING)) {
+    if (!isForMachine(event)) {
       return;
     }
     const key = event.key.toUpperCase();
     if (this.keys().some((row) => row.includes(key))) {
       event.preventDefault(); // Space would scroll the page, or click the focused button
       if (!event.repeat) {
+        this.up();
         this.down(key);
       }
     }

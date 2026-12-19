@@ -52,7 +52,7 @@ Feature: Settings Config
     Given a cipher setting named "E2E For a message" exists
     And I am on the Settings Config page
     When I start a new message with "E2E For a message"
-    Then a new message opens with "E2E For a message" as the active cipher
+    Then a new message opens from "E2E For a message"
 
   Scenario: Save is disabled until a name is entered
     Given I am on the Settings Config page
