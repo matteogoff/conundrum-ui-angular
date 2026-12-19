@@ -59,9 +59,11 @@ are stable: cite them, add new ones at the end, and never renumber.
   `<cipher-configurator-host>` / `<cipher-machine-host>`. *Violation:*
   `if (type === 'Enigma')` outside `apps/cipher-enigma`; a cipher's model in a
   library; a page importing a cipher remote.
-- **U-3 Opaque cipher data.** Keys, states, traces, catalogs, keys bodies and
-  `procedure` are `unknown` outside the plug-in. *Violation:* a page or store
-  reading inside a state or trace.
+- **U-3 Opaque cipher data.** Outside the plug-in, a setting or a message's
+  key is a `CipherSettingBase`, and only its base fields are read. States,
+  traces, catalogs, keys bodies and `procedure` are `unknown`. *Violation:* a
+  page or store reading inside a state or trace, or casting a key to a
+  cipher's own model.
 - **U-4 No cipher maths** (X-2), cipher remotes included. `CipherGateway`
   stays abstract so a browser engine could sit behind it one day; until then
   every transformation is a server call.
@@ -96,12 +98,13 @@ are stable: cite them, add new ones at the end, and never renumber.
   localStorage per browser tab and account, and `SettingDraftRepository` keeps
   the unsaved Settings form in sessionStorage. A changed saved shape raises
   `VERSION` in `workspace.service.ts`. *Violation:* browser storage used
-  anywhere else (MSAL's own cache aside); a changed `Message` shape with the
-  same `VERSION`.
-- **U-12 Container and presentational.** Pages fetch, hold state and decide.
-  Plug-in parts and `cipher-kit` components take narrow signal inputs and emit
-  events. *Violation:* a presentational part injecting a repository; a whole
-  store object passed as an input.
+  anywhere else (MSAL's own cache aside); a changed `Message` shape, or a
+  changed plug-in state, trace or procedure shape, with the same `VERSION`.
+- **U-12 Container and presentational.** A page and its own components fetch,
+  hold state and decide. Plug-in parts and `cipher-kit` components take signal
+  inputs and emit events; the one service a plug-in part may inject is
+  `CipherGateway` (U-10). *Violation:* a plug-in part or `cipher-kit`
+  component injecting a repository; a store or repository passed as an input.
 - **U-13 Standalone, OnPush, signals.** Standalone components, the default
   OnPush, async state in signals, built-in control flow (`@if`, `@for` with
   `track`). *Violation:* `standalone: false`, `ChangeDetectionStrategy.Default`,
@@ -120,15 +123,17 @@ are stable: cite them, add new ones at the end, and never renumber.
 - **U-17 The plug-in contract is a breaking surface.** A change to
   `CipherPlugin` or its component interfaces updates both cipher remotes and
   the made-up plug-ins in the specs in the same change.
-- **U-18 Specs use a made-up cipher.** Page and library specs never import a
-  real cipher remote.
+- **U-18 Specs use a made-up cipher.** Host, page and library specs never
+  import a real cipher remote, and they register made-up plug-ins. A real
+  type name in test data (`type: 'Enigma'`) is tolerated; new specs use a
+  made-up one.
 
 ### Experience
 
 - **U-19 Explicit states.** Every screen has loading, empty, error and success
   views, and buttons are disabled while a request runs. Results use
   `role="status"` and errors `role="alert"`. *Violation:* an `@if` on data
-  with no loading or error branch; a double-submit path.
+  that lacks a loading branch or an error branch; a double-submit path.
 - **U-20 Plain-language errors.** Problem details become one sentence through
   `describeApiError`, with a fallback per action. *Violation:* a status code
   or a raw error object in a template.
@@ -142,10 +147,12 @@ are stable: cite them, add new ones at the end, and never renumber.
   starts from a saved setting and keeps its own frozen copy. *Violation:* a
   key edit on the Messages page; a message that reads the live setting.
 - **U-23 Start state, then locked.** A message's start state changes only
-  before its first letter. `locked` is derived from the tape, never stored,
-  and the page, the host component and the plug-in each refuse a change while
-  it is set. *Violation:* a stored `locked` flag; a path that moves the
-  wheels mid-message.
+  before its first letter. `isLocked` derives it from the tape and the
+  letters still pending; it is never stored. `MessagesRepository.setStart`
+  and the host component refuse a change while it is set, and the plug-in
+  disables its controls. Re-keying is the one way to replace the start state
+  of a message that has letters. *Violation:* a stored `locked` flag; any
+  other path that changes the start state of a locked message.
 - **U-24 Nothing is lost, nothing leaves the device.** The unsaved Settings
   form survives a reload, and open messages survive closing the browser. No
   message text is stored on the server. New persisted state fits the
@@ -155,15 +162,21 @@ are stable: cite them, add new ones at the end, and never renumber.
   `BroadcastChannel('conundrum')` and raise a re-key notice. *Violation:*
   message state shared between tabs; a silent re-key.
 - **U-26 Keyboard and screen reader.** Every pointer interaction has a
-  keyboard path; clicks land only on buttons and links; wheels are
-  spinbuttons; the tape is an `aria-live` region. *Violation:* a drag-only
-  control; a clickable `div`.
+  keyboard path; clicks land only on native controls (buttons, links,
+  `summary`); wheels are spinbuttons; the tape speaks through an `aria-live`
+  region. *Violation:* a drag-only control; a clickable `div`.
 - **U-27 Phones and motion.** Layouts fall to one column under 760 px, and
   motion honours `prefers-reduced-motion` (`theme.css` switches it off).
   *Violation:* a fixed width that breaks under 760 px; an animation that
   ignores the setting.
 
 ### Documented exceptions
+
+Accepted:
+
+- The Enigma remote keeps the Zählwerk key counter itself, and shows it on
+  the models with cog-wheel stepping (U-4). The server has no use for the
+  count; see phase 5 of the [UI plan](../docs/ui/enigma-ui-plan.md).
 
 Gaps to fix, not to copy:
 
@@ -220,8 +233,8 @@ Not rules yet, so don't flag their absence.
   workspace libraries as singletons. A remote with its own copy of `cipher-kit`
   or `shared-domain` gets an empty registry or store, with no error.
   `ignoreUnusedDeps` is on, so a package is only shared by an app that imports
-  it — the host imports `CiphersRepository` and `provideCipherKit`, so it
-  publishes both libraries.
+  it — the host imports from both libraries (`WorkspaceService` and the
+  repositories; `provideCipherKit`), so it publishes both.
 - **`loadRemoteModule` reaches `cipher-kit` through DI**
   (`provideCipherKit({ loadRemoteModule })` in the app config). The federation
   runtime keeps its state per copy, so the library mustn't import its own.

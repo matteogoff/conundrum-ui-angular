@@ -67,7 +67,9 @@ requests to `main`.
 
 - **Why:** a reviewer that misses real drift or flags designed behaviour
   costs more than it saves.
-- **Still to do:** the agent file and `REVIEW.md`.
+- **Still to do:** the calibration. The agent is
+  `.claude/agents/architecture-reviewer.md`, and it shares `REVIEW.md` with
+  the built-in code review.
 
 ## D-6 Decisions are logged in this file (2026-12-19)
 

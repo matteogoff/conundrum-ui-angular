@@ -47,6 +47,7 @@ and incomplete elsewhere. Check every change for these:
   Core's `main`, so the pull request must say which Core change it waits for.
 - **A pattern changed** with no update to its rule in the guide, or to the
   today / partly / planned badges on the pages in `docs/architecture/`.
+  Report it as a concern against the rule whose text is now out of date.
 
 ## Exceptions and planned work
 
@@ -59,9 +60,14 @@ and incomplete elsewhere. Check every change for these:
 
 ## Severity
 
-- **Blocker:** breaks a numbered rule. Owner scoping (X-5) and secrets in
-  source (X-9) come first.
-- **Concern:** erodes a rule or makes planned work harder.
+Judge by how hard the break is to undo once it has merged.
+
+- **Blocker:** breaks a rule in a way that spreads or sticks: a dependency
+  direction, a seam, owner scoping, a secret, a stored shape or a released
+  route. Owner scoping (X-5) and secrets in source (X-9) come first.
+- **Concern:** breaks a rule in one place, where the fix stays in that place;
+  erodes a rule; or makes planned work harder. Most experience rules (U-19
+  to U-27) land here.
 
 ## Not findings
 
@@ -79,6 +85,7 @@ and incomplete elsewhere. Check every change for these:
   - `HttpClient` in `HttpCipherGateway` and `CipherRegistry` (U-8).
   - Paste mode and the Test panel calling the keys route outside `KeyQueue`
     (U-10).
+  - A real type name such as `'Enigma'` in a spec's test data (U-18).
 
 ## Before comparing
 
