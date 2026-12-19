@@ -1,7 +1,7 @@
 /**
  * Enigma machine configuration models, shared across the host and remotes.
  *
- * These mirror the server's `CipherSettingDto` (conundrum-ui-angular.Server/Models),
+ * These mirror the server's `EnigmaSettingDto` (conundrum-ui-angular.Server/Models),
  * which maps to `EnigmaMachineSetting` in Conundrum.Core. JSON is camelCase.
  */
 
@@ -58,7 +58,7 @@ export interface CipherSettingBase {
 
 export interface EnigmaMachineSetting extends CipherSettingBase {
   /**
-   * Model id from `GET /api/v2/enigma/catalog` (e.g. "EnigmaI", "M4") or "Custom".
+   * Model id from `GET /api/v2/ciphers/enigma/catalog` (e.g. "EnigmaI", "M4") or "Custom".
    * The API always returns it. When it is omitted on save, the rotors are read
    * in the legacy right-to-left order and stored as "Custom".
    */

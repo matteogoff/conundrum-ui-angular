@@ -85,10 +85,9 @@ also listed under [Resolved questions](#resolved-questions).
   - Caesar: `CaesarMachine` encodes only (no `Decode`) and has no validator or test vectors. (Its identifiers were
     renamed from `Ceasar` on 2026-12-18; the persisted type was always `"Caesar"`.)
 - **Server**:
-  - Phase 2 is built, but its routes are Enigma-only (`/api/v2/enigma/catalog`, `/api/v2/enigma/keys`). No client uses them yet.
-  - `CipherSettingDto` is the Enigma shape. MongoDB already maps both `Enigma` and `Caesar` documents, but the API
-    refuses any type other than `"Enigma"`.
-  - There is no list of supported cipher types.
+  - Phases 2, 2a and 2b are built: routes, handlers and setting shapes per cipher type. No client uses the v2 routes yet.
+  - Enigma is the only registered type. MongoDB already maps `Caesar` documents, but the API hides them and refuses
+    Caesar settings until Phase 2c.
 - **Client**:
   - settings-config only edits name, summary, start positions and plugboard text. Rotors are always I-II-III with reflector B.
   - encrypt-decrypt is a single Paste-mode form bound to the Enigma DTO.
@@ -113,9 +112,9 @@ wheel positions, and the response returns each step with its trace. Details: the
 
 ### Phase 2a: Generic routes
 
-Rename while no client uses the routes (Q22):
+**Status: built**, together with 2b. Renamed while no client used the routes (Q22):
 
-| Today | Becomes |
+| Was | Is now |
 | --- | --- |
 | `GET /api/v2/enigma/catalog` | `GET /api/v2/ciphers/{type}/catalog` |
 | `POST /api/v2/enigma/keys` | `POST /api/v2/ciphers/{type}/keys` |
@@ -126,7 +125,11 @@ Rename while no client uses the routes (Q22):
 
 ### Phase 2b: Cipher registry (server)
 
-- **`GET /api/v2/ciphers`** lists the supported types:
+**Status: built**, in the server's `Ciphers/` folder. How to add a type: the server
+[CLAUDE.md](../../conundrum-ui-angular.Server/CLAUDE.md).
+
+- **`GET /api/v2/ciphers`** lists the supported types. `Caesar` joins the list in Phase 2c, so the API never advertises a
+  type it can't handle:
 
   ```json
   [
@@ -140,22 +143,26 @@ Rename while no client uses the routes (Q22):
 - **Keyed handlers** (Q23), registered once per type and resolved by the route's `{type}`:
   - `ICipherCatalogProvider`: the type's reference data (Enigma: models, rotors, reflectors, Uhr table; Caesar: presets).
   - `ICipherKeysHandler`: runs a batch of key presses through Core and returns the steps.
-  - `ICipherSettingValidator`: validates a setting of that type before save or use, by calling Core's validator for
-    that type and turning its errors into ProblemDetails.
-  - `services.AddKeyedScoped<ICipherKeysHandler, EnigmaKeysHandler>("Enigma")`, and so on. A `CipherTypeRegistry`
+  - `ICipherSettingMapper`: converts a setting of that type between its JSON and domain shapes, and validates it before
+    save or use with Core's validator for that type. (Planned as a separate `ICipherSettingValidator`; mapping and
+    validating turned out to be one step.)
+  - `CipherKeysHandler<…>` is the shared base of the keys handlers: it finds the setting, checks its revision and records
+    its use, so a type only writes the code that runs its machine.
+  - One `AddCipher<…>("Enigma", …)` call registers a type's descriptor and services. A `CipherTypeRegistry`
     builds the `GET /api/v2/ciphers` list from the registered descriptors. It also turns the route's `{type}`, matched
     case-insensitively, into the canonical key (`enigma` → `Enigma`) before resolving a keyed handler, because keyed DI
     keys are exact strings.
-- **Polymorphic setting DTOs**: `CipherSettingDto` becomes an abstract base (`id`, `type`, `name`, `summary`, `date`,
-  `revision`, `bypassCharacters`) with `EnigmaSettingDto` (today's fields, unchanged on the wire) and `CaesarSettingDto`.
+- **Polymorphic setting DTOs**: `CipherSettingDto` is an abstract base (`id`, `type`, `name`, `summary`, `date`,
+  `revision`, `bypassCharacters`) with `EnigmaSettingDto` (the same fields as before on the wire) and, in 2c, `CaesarSettingDto`.
   `type` is the JSON discriminator. Today's Enigma JSON already carries `"type": "Enigma"`, so existing clients keep
   working.
-  - **Watch out:** in .NET 8, System.Text.Json's `[JsonPolymorphic]` requires the discriminator to be the *first*
-    property in the request. Either use a small custom converter that reads `type` first, or require clients to send it
-    first. The custom converter is safer.
+  - A custom converter (`CipherSettingDtoConverter`) finds `type` wherever it is in the object. .NET 8's
+    `[JsonPolymorphic]` needs it to be the *first* property.
   - A missing `type` reads as `Enigma`, as today.
 - **Keys request/response** stay per type: the route picks the handler, and the handler owns its body shape. The
   client's gateway passes the body through untyped; the plug-in builds and reads it.
+- **The settings repository** stores any registered type. Stored documents of other types are hidden rather than failing
+  the list.
 
 ### Phase 2c: Caesar in Core and the API
 
@@ -163,13 +170,17 @@ Rename while no client uses the routes (Q22):
   1. ~~Rename `Ceasar` to `Caesar`~~: **done** 2026-12-18 (Core `dev` 2d168c6, PR #13 to `main`; app `main` 98e8e0a).
   2. Add `Decode`, which steps the offset the same way and inverts the map.
   3. Add a validator: `map` is a permutation of A–Z; `startingPosition` is a letter A–Z.
-  4. Add test vectors, including encode → decode round trips and bypass characters.
+  4. Add `BypassCharacters` to `CaesarMachineSetting` and honour them in `CaesarMachine`. The API's shared setting fields
+     include them, but only the Enigma setting has them today.
+  5. Add test vectors, including encode → decode round trips and bypass characters.
 - **Server**:
   - `CaesarSettingDto` (`map`, `startingPosition`), its Mongo mapping (already present) and conversions.
   - `CaesarCatalogProvider`: presets such as the identity alphabet.
   - `CaesarKeysHandler`: request `{ cipherSettingId? | setting?, revision?, position?, direction: "encrypt" | "decrypt", input }`;
     response `{ steps: [{ input, output, position }], position }`, where `position` is the current offset letter.
   - `/api/ciphersettings` accepts and returns Caesar settings. `/api/encrypt` stays Enigma-only (R2).
+  - A PUT that would change a stored setting's type answers 400. Messages keep state that only fits the type they were
+    started with. (With one type registered it can't happen yet.)
   - Unit and integration tests for both types on every v2 route, plus a 404 for an unknown type.
 
 ### Phase 3: Client foundations

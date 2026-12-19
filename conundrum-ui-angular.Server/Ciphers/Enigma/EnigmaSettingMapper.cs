@@ -1,25 +1,38 @@
+using System.Diagnostics.CodeAnalysis;
+using conundrum_ui_angular.Server.Models;
 using Conundrum.Enigma;
 using Conundrum.Model;
 
-namespace conundrum_ui_angular.Server.Models
+namespace conundrum_ui_angular.Server.Ciphers.Enigma
 {
     /// <summary>
-    /// Maps between <see cref="CipherSettingDto"/> and the Core <see cref="EnigmaMachineSetting"/>.
+    /// Maps between <see cref="EnigmaSettingDto"/> and the Core <see cref="EnigmaMachineSetting"/>.
     /// </summary>
     /// <remarks>
     /// Both directions produce the current shape (model set, rotors left to right): settings stored in the legacy
     /// shape are upgraded when they are read, and a request without a model is upgraded before it is stored.
     /// </remarks>
-    public static class CipherSettingMapper
+    public sealed class EnigmaSettingMapper : ICipherSettingMapper
     {
+        CipherSettingDto ICipherSettingMapper.ToDto(CipherSetting setting) => ToDto((EnigmaMachineSetting)setting);
+
+        bool ICipherSettingMapper.TryToDomain(CipherSettingDto dto, [NotNullWhen(true)] out CipherSetting? setting, out IReadOnlyList<string> errors)
+        {
+            var valid = TryToDomain((EnigmaSettingDto)dto, out var enigma, out errors);
+            setting = enigma;
+            return valid;
+        }
+
+        CipherSetting ICipherSettingMapper.Upgrade(CipherSetting setting) => EnigmaSettingUpgrader.Upgrade((EnigmaMachineSetting)setting);
+
         /// <summary>
         /// Maps a domain setting to its wire shape, upgrading a legacy setting first.
         /// </summary>
-        public static CipherSettingDto ToDto(EnigmaMachineSetting setting)
+        public static EnigmaSettingDto ToDto(EnigmaMachineSetting setting)
         {
             var current = EnigmaSettingUpgrader.Upgrade(setting);
             var reflector = current.Reflector ?? new ReflectorSetting();
-            return new CipherSettingDto(
+            return new EnigmaSettingDto(
                 current.Id,
                 current.Date,
                 current.Type,
@@ -54,7 +67,7 @@ namespace conundrum_ui_angular.Server.Models
         /// <param name="setting">The mapped setting, or <see langword="null"/> when there are errors.</param>
         /// <param name="errors">Validation errors; empty when <paramref name="setting"/> is valid.</param>
         /// <returns><see langword="true"/> if the setting is valid.</returns>
-        public static bool TryToDomain(CipherSettingDto dto, out EnigmaMachineSetting? setting, out IReadOnlyList<string> errors)
+        public static bool TryToDomain(EnigmaSettingDto dto, [NotNullWhen(true)] out EnigmaMachineSetting? setting, out IReadOnlyList<string> errors)
         {
             var shapeErrors = new List<string>();
             var rotors = new List<RotorSetting>();
@@ -99,7 +112,7 @@ namespace conundrum_ui_angular.Server.Models
             {
                 Id = dto.Id,
                 Date = dto.Date,
-                Type = string.IsNullOrEmpty(dto.Type) ? EnigmaMachineSetting.MachineType : dto.Type,
+                Type = IsEnigma(dto.Type) ? EnigmaMachineSetting.MachineType : dto.Type!,
                 Name = dto.Name,
                 Summary = dto.Summary,
                 Revision = dto.Revision ?? 1,
@@ -115,5 +128,9 @@ namespace conundrum_ui_angular.Server.Models
             setting = errors.Count == 0 ? EnigmaSettingUpgrader.Upgrade(candidate) : null;
             return setting != null;
         }
+
+        // A type matches in any case but is stored in the canonical one. Anything else is left for the validator to refuse.
+        private static bool IsEnigma(string? type)
+            => string.IsNullOrEmpty(type) || type.Equals(EnigmaMachineSetting.MachineType, StringComparison.OrdinalIgnoreCase);
     }
 }

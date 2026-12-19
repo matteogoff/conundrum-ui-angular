@@ -1,4 +1,5 @@
 using Conundrum.Model;
+using conundrum_ui_angular.Server.Ciphers.Enigma;
 using conundrum_ui_angular.Server.Controllers;
 using conundrum_ui_angular.Server.Factories;
 using conundrum_ui_angular.Server.Models;
@@ -16,9 +17,9 @@ namespace Conundrum.Server.Tests.Unit
         private readonly InMemoryCipherSettingsRepository _repository = new();
 
         private CipherSettingsController CreateTarget(string userId = UserA)
-            => new(_repository, new FakeCurrentUser(userId), Options.Create(new CipherSettingsOptions()));
+            => new(_repository, TestCiphers.Mapper, new FakeCurrentUser(userId), Options.Create(new CipherSettingsOptions()));
 
-        private async Task<EnigmaMachineSetting> SeedAsync(string? ownerUserId, string name = "Seeded", EnigmaPreset preset = EnigmaPreset.OneRotor)
+        private async Task<CipherSetting> SeedAsync(string? ownerUserId, string name = "Seeded", EnigmaPreset preset = EnigmaPreset.OneRotor)
         {
             var setting = EnigmaMachineFactory.CreateSetting(preset);
             setting.Name = name;
@@ -30,14 +31,14 @@ namespace Conundrum.Server.Tests.Unit
         public async Task Create_ValidSetting_ReturnsCreatedWithId()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
 
             // Act
             var result = await CreateTarget().Create(dto, CancellationToken.None);
 
             // Assert
             var created = Assert.IsType<CreatedAtActionResult>(result.Result);
-            var body = Assert.IsType<CipherSettingDto>(created.Value);
+            var body = Assert.IsType<EnigmaSettingDto>(created.Value);
             Assert.False(string.IsNullOrEmpty(body.Id));
         }
 
@@ -46,13 +47,13 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange
             var other = await SeedAsync(UserB);
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Id = other.Id };
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Id = other.Id };
 
             // Act
             var result = await CreateTarget(UserA).Create(dto, CancellationToken.None);
 
             // Assert
-            var body = Assert.IsType<CipherSettingDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
+            var body = Assert.IsType<EnigmaSettingDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
             Assert.NotEqual(other.Id, body.Id);
             Assert.Equal(UserA, _repository.All.Single(s => s.Id == body.Id).OwnerUserId);
             Assert.Equal(UserB, _repository.All.Single(s => s.Id == other.Id).OwnerUserId);
@@ -62,7 +63,7 @@ namespace Conundrum.Server.Tests.Unit
         public async Task Create_InvalidSetting_ReturnsValidationProblem()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Plugboard = new List<string> { "AA" } };
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Plugboard = new List<string> { "AA" } };
 
             // Act
             var result = await CreateTarget().Create(dto, CancellationToken.None);
@@ -83,7 +84,7 @@ namespace Conundrum.Server.Tests.Unit
             }
             await SeedAsync(UserB);
             await SeedAsync(null);
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
 
             // Act
             var result = await CreateTarget(UserA).Create(dto, CancellationToken.None);
@@ -101,7 +102,7 @@ namespace Conundrum.Server.Tests.Unit
             {
                 await SeedAsync(UserA);
             }
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
 
             // Act
             var result = await CreateTarget(UserA).Create(dto, CancellationToken.None);
@@ -148,7 +149,7 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange
             var stored = await SeedAsync(UserA, "Before");
-            var dto = CipherSettingMapper.ToDto(stored) with { Name = "After" };
+            var dto = TestCiphers.Mapper.ToDto(stored) with { Name = "After" };
 
             // Act
             var result = await CreateTarget(UserA).Update(stored.Id!, dto, CancellationToken.None);
@@ -164,13 +165,13 @@ namespace Conundrum.Server.Tests.Unit
         public async Task Create_IgnoresTheRevisionInTheBody()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with { Revision = 9 };
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with { Revision = 9 };
 
             // Act
             var result = await CreateTarget().Create(dto, CancellationToken.None);
 
             // Assert
-            var body = Assert.IsType<CipherSettingDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
+            var body = Assert.IsType<EnigmaSettingDto>(Assert.IsType<CreatedAtActionResult>(result.Result).Value);
             Assert.Equal(1, body.Revision);
             Assert.Equal(1, _repository.All.Single().Revision);
         }
@@ -183,7 +184,7 @@ namespace Conundrum.Server.Tests.Unit
             var target = CreateTarget(UserA);
 
             // Act
-            var first = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Once" }, CancellationToken.None);
+            var first = await target.Update(stored.Id!, TestCiphers.Mapper.ToDto(stored) with { Name = "Once" }, CancellationToken.None);
             var second = await target.Update(stored.Id!, first.Value! with { Name = "Twice" }, CancellationToken.None);
 
             // Assert
@@ -198,10 +199,10 @@ namespace Conundrum.Server.Tests.Unit
             // Arrange: two copies loaded at revision 1; the first one is saved.
             var stored = await SeedAsync(UserA, "Before");
             var target = CreateTarget(UserA);
-            await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
+            await target.Update(stored.Id!, TestCiphers.Mapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
 
             // Act
-            var result = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Second" }, CancellationToken.None);
+            var result = await target.Update(stored.Id!, TestCiphers.Mapper.ToDto(stored) with { Name = "Second" }, CancellationToken.None);
 
             // Assert
             var problem = Assert.IsType<ProblemDetails>(Assert.IsType<ConflictObjectResult>(result.Result).Value);
@@ -215,10 +216,10 @@ namespace Conundrum.Server.Tests.Unit
             // Arrange
             var stored = await SeedAsync(UserA, "Before");
             var target = CreateTarget(UserA);
-            await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
+            await target.Update(stored.Id!, TestCiphers.Mapper.ToDto(stored) with { Name = "First" }, CancellationToken.None);
 
             // Act
-            var result = await target.Update(stored.Id!, CipherSettingMapper.ToDto(stored) with { Name = "Second", Revision = null }, CancellationToken.None);
+            var result = await target.Update(stored.Id!, TestCiphers.Mapper.ToDto(stored) with { Name = "Second", Revision = null }, CancellationToken.None);
 
             // Assert
             Assert.Equal(3, result.Value!.Revision);
@@ -230,7 +231,7 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange
             var stored = await SeedAsync(UserA, "Valid");
-            var dto = CipherSettingMapper.ToDto(stored) with { Name = "Invalid", Plugboard = new List<string> { "AA" } };
+            var dto = (EnigmaSettingDto)TestCiphers.Mapper.ToDto(stored) with { Name = "Invalid", Plugboard = new List<string> { "AA" } };
 
             // Act
             var result = await CreateTarget(UserA).Update(stored.Id!, dto, CancellationToken.None);
@@ -245,7 +246,7 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange
             var created = await SeedAsync(UserA);
-            var dto = CipherSettingMapper.ToDto(created) with { Id = "ffffffffffffffffffffffff" };
+            var dto = TestCiphers.Mapper.ToDto(created) with { Id = "ffffffffffffffffffffffff" };
 
             // Act
             var result = await CreateTarget().Update(created.Id!, dto, CancellationToken.None);
@@ -259,7 +260,7 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange
             var target = CreateTarget();
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
 
             // Act & Assert
             Assert.IsType<NotFoundResult>((await target.Get("missing", CancellationToken.None)).Result);
@@ -275,7 +276,7 @@ namespace Conundrum.Server.Tests.Unit
             // Arrange: another user's setting, or a preset template (no owner)
             var stored = await SeedAsync(ownerUserId, "Not mine");
             var target = CreateTarget(UserA);
-            var dto = CipherSettingMapper.ToDto(stored) with { Name = "Hijacked" };
+            var dto = TestCiphers.Mapper.ToDto(stored) with { Name = "Hijacked" };
 
             // Act & Assert
             Assert.IsType<NotFoundResult>((await target.Get(stored.Id!, CancellationToken.None)).Result);
@@ -298,7 +299,7 @@ namespace Conundrum.Server.Tests.Unit
         private EncryptController CreateTarget(string userId = UserA)
             => new(NullLogger<EncryptController>.Instance, _repository, new FakeCurrentUser(userId), new FixedTimeProvider(Now));
 
-        private async Task<EnigmaMachineSetting> SeedAsync(string? ownerUserId, EnigmaPreset preset = EnigmaPreset.ThreeRotor)
+        private async Task<CipherSetting> SeedAsync(string? ownerUserId, EnigmaPreset preset = EnigmaPreset.ThreeRotor)
         {
             var setting = EnigmaMachineFactory.CreateSetting(preset);
             setting.OwnerUserId = ownerUserId;
@@ -368,6 +369,21 @@ namespace Conundrum.Server.Tests.Unit
 
             // Assert
             Assert.IsType<NotFoundResult>(result.Result);
+            Assert.Equal(0, _repository.TouchWrites);
+        }
+
+        [Fact]
+        public async Task Encode_SettingOfAnotherType_ReturnsValidationProblem()
+        {
+            // Arrange
+            var stored = await _repository.CreateAsync(new CaesarMachineSetting { Name = "Caesar", OwnerUserId = UserA });
+
+            // Act
+            var result = await CreateTarget().Encode(new EncodeRequest { Input = "A", CipherSettingId = stored.Id }, CancellationToken.None);
+
+            // Assert
+            var bad = Assert.IsType<BadRequestObjectResult>(result.Result);
+            Assert.Contains("cipherSettingId", Assert.IsType<ValidationProblemDetails>(bad.Value).Errors.Keys);
             Assert.Equal(0, _repository.TouchWrites);
         }
 

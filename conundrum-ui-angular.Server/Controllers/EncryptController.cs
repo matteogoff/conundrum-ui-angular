@@ -4,12 +4,13 @@ using conundrum_ui_angular.Server.Models;
 using conundrum_ui_angular.Server.Persistence;
 using Conundrum.Crypto;
 using Conundrum.Enigma;
+using Conundrum.Model;
 using Microsoft.AspNetCore.Mvc;
 
 namespace conundrum_ui_angular.Server.Controllers
 {
     /// <summary>
-    /// Encodes messages. Encoding is stateless: every request starts from the setting's starting positions,
+    /// Encodes messages on an Enigma. Encoding is stateless: every request starts from the setting's starting positions,
     /// so decoding is the same call with the ciphertext as input. Stored settings must belong to the signed-in user.
     /// </summary>
     [Route("api/[controller]")]
@@ -48,7 +49,11 @@ namespace conundrum_ui_angular.Server.Controllers
                 {
                     return NotFound();
                 }
-                cipher = new EnigmaMachine(setting);
+                if (setting is not EnigmaMachineSetting enigma)
+                {
+                    return Invalid("cipherSettingId", $"This endpoint only takes Enigma settings, not '{setting.Type}'.");
+                }
+                cipher = new EnigmaMachine(enigma);
             }
 
             string output;
@@ -58,11 +63,7 @@ namespace conundrum_ui_angular.Server.Controllers
             }
             catch (ArgumentException ex)
             {
-                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
-                {
-                    ["input"] = new[] { ex.Message }
-                })
-                { Status = StatusCodes.Status400BadRequest });
+                return Invalid("input", ex.Message);
             }
 
             if (!string.IsNullOrEmpty(request.CipherSettingId))
@@ -78,6 +79,14 @@ namespace conundrum_ui_angular.Server.Controllers
                 Output = output,
                 Positions = cipher.GetPositions()
             };
+        }
+
+        private ActionResult Invalid(string field, string error)
+        {
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = new[] { error } })
+            {
+                Status = StatusCodes.Status400BadRequest
+            });
         }
     }
 }

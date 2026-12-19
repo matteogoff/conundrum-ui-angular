@@ -1,11 +1,12 @@
 using Conundrum.Enigma.Catalog;
 using Conundrum.Model;
+using conundrum_ui_angular.Server.Ciphers.Enigma;
 using conundrum_ui_angular.Server.Factories;
 using conundrum_ui_angular.Server.Models;
 
 namespace Conundrum.Server.Tests.Unit
 {
-    public class CipherSettingMapperTests
+    public class EnigmaSettingMapperTests
     {
         [Fact]
         public void ToDto_TryToDomain_RoundTrip_PreservesSetting()
@@ -15,8 +16,8 @@ namespace Conundrum.Server.Tests.Unit
             original.Id = "665f1c2e9b1d4a3f2c8e7a10";
 
             // Act
-            var dto = CipherSettingMapper.ToDto(original);
-            var ok = CipherSettingMapper.TryToDomain(dto, out var result, out var errors);
+            var dto = EnigmaSettingMapper.ToDto(original);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out var errors);
 
             // Assert
             Assert.True(ok, string.Join("; ", errors));
@@ -33,10 +34,10 @@ namespace Conundrum.Server.Tests.Unit
         public void TryToDomain_DefaultsMissingTypeToEnigma()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Type = null };
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Type = null };
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out var result, out _);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out _);
 
             // Assert
             Assert.True(ok);
@@ -44,14 +45,42 @@ namespace Conundrum.Server.Tests.Unit
         }
 
         [Fact]
+        public void TryToDomain_TypeInAnotherCase_IsStoredInTheCanonicalCase()
+        {
+            // Arrange
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Type = "enigma" };
+
+            // Act
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out _);
+
+            // Assert
+            Assert.True(ok);
+            Assert.Equal("Enigma", result!.Type);
+        }
+
+        [Fact]
+        public void TryToDomain_AnotherType_ReturnsValidatorError()
+        {
+            // Arrange
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with { Type = "Caesar" };
+
+            // Act
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out _, out var errors);
+
+            // Assert
+            Assert.False(ok);
+            Assert.Contains("Type must be 'Enigma'.", errors);
+        }
+
+        [Fact]
         public void TryToDomain_MultiCharacterStartingPosition_ReturnsError()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
             dto.Rotors[0] = dto.Rotors[0] with { StartingPosition = "AB" };
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out var result, out var errors);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out var errors);
 
             // Assert
             Assert.False(ok);
@@ -63,11 +92,11 @@ namespace Conundrum.Server.Tests.Unit
         public void TryToDomain_InvalidRotorMap_ReturnsValidatorError()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor));
             dto.Rotors[0] = dto.Rotors[0] with { Map = "ABC" };
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out _, out var errors);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out _, out var errors);
 
             // Assert
             Assert.False(ok);
@@ -92,7 +121,7 @@ namespace Conundrum.Server.Tests.Unit
         public void ToDto_LegacySetting_IsUpgradedToCustomLeftToRight()
         {
             // Act
-            var dto = CipherSettingMapper.ToDto(Legacy());
+            var dto = EnigmaSettingMapper.ToDto(Legacy());
 
             // Assert
             Assert.Equal(EnigmaModels.Custom, dto.Model);
@@ -106,11 +135,11 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange: what an older client sends, rotors fast-first and no model.
             var legacy = Legacy();
-            var dto = CipherSettingMapper.ToDto(legacy) with { Model = null };
+            var dto = EnigmaSettingMapper.ToDto(legacy) with { Model = null };
             dto.Rotors.Reverse();
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out var result, out var errors);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out var errors);
 
             // Assert
             Assert.True(ok, string.Join("; ", errors));
@@ -122,22 +151,22 @@ namespace Conundrum.Server.Tests.Unit
         public void TryToDomain_ToDto_RoundTrip_KeepsModelUhrAndReflectorFields()
         {
             // Arrange: an Enigma I with an Uhr (ten cables), and a Zählwerk G with a settable reflector.
-            var withUhr = new CipherSettingDto(null, new DateOnly(2026, 12, 1), "Enigma", "Uhr", null, null,
+            var withUhr = new EnigmaSettingDto(null, new DateOnly(2026, 12, 1), "Enigma", "Uhr", null, null,
                 new List<RotorSettingDto> { new("I", "A", null, 0), new("II", "B", null, 1), new("III", "C", null, 2) },
                 new ReflectorSettingDto(null, "B"),
                 new List<string> { "AD", "CN", "ET", "FL", "GI", "JV", "KZ", "PU", "QY", "WX" },
                 EnigmaModels.EnigmaI, new UhrSettingDto(27), 3);
             var g31 = EnigmaCatalog.Find(EnigmaModels.G31)!;
-            var withReflector = new CipherSettingDto(null, default, "Enigma", "G31", null, null,
+            var withReflector = new EnigmaSettingDto(null, default, "Enigma", "G31", null, null,
                 g31.Rotors.Take(3).Select(r => new RotorSettingDto(r.Name, "A", null, 0)).ToList(),
                 new ReflectorSettingDto(null, g31.Reflectors[0].Name, "Q", 5, 7),
                 null, EnigmaModels.G31);
 
             // Act
-            Assert.True(CipherSettingMapper.TryToDomain(withUhr, out var uhrSetting, out var uhrErrors), string.Join("; ", uhrErrors));
-            Assert.True(CipherSettingMapper.TryToDomain(withReflector, out var gSetting, out var gErrors), string.Join("; ", gErrors));
-            var uhrDto = CipherSettingMapper.ToDto(uhrSetting!);
-            var gDto = CipherSettingMapper.ToDto(gSetting!);
+            Assert.True(EnigmaSettingMapper.TryToDomain(withUhr, out var uhrSetting, out var uhrErrors), string.Join("; ", uhrErrors));
+            Assert.True(EnigmaSettingMapper.TryToDomain(withReflector, out var gSetting, out var gErrors), string.Join("; ", gErrors));
+            var uhrDto = EnigmaSettingMapper.ToDto(uhrSetting!);
+            var gDto = EnigmaSettingMapper.ToDto(gSetting!);
 
             // Assert
             Assert.Equal(EnigmaModels.EnigmaI, uhrDto.Model);
@@ -153,26 +182,26 @@ namespace Conundrum.Server.Tests.Unit
         {
             // Arrange: the GAF key of 11 Mar 1945.
             var pairs = new List<string> { "AV", "BO", "CT", "DM", "EZ", "FN", "GX", "HQ", "IS", "KR", "LU", "PW" };
-            var dto = new CipherSettingDto(null, default, "Enigma", "Dora", null, null,
+            var dto = new EnigmaSettingDto(null, default, "Enigma", "Dora", null, null,
                 new List<RotorSettingDto> { new("I", "A", null, 0), new("II", "A", null, 0), new("III", "A", null, 0) },
                 new ReflectorSettingDto(null, "D", Pairs: pairs), null, EnigmaModels.EnigmaI);
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out var result, out var errors);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out var result, out var errors);
 
             // Assert
             Assert.True(ok, string.Join("; ", errors));
-            Assert.Equal(pairs, CipherSettingMapper.ToDto(result!).Reflector.Pairs);
+            Assert.Equal(pairs, EnigmaSettingMapper.ToDto(result!).Reflector.Pairs);
         }
 
         [Fact]
         public void TryToDomain_UnknownModel_ReturnsValidatorError()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with { Model = "Nope" };
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with { Model = "Nope" };
 
             // Act
-            var ok = CipherSettingMapper.TryToDomain(dto, out _, out var errors);
+            var ok = EnigmaSettingMapper.TryToDomain(dto, out _, out var errors);
 
             // Assert
             Assert.False(ok);

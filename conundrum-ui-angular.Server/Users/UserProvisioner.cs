@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using conundrum_ui_angular.Server.Authentication;
+using conundrum_ui_angular.Server.Ciphers;
 using conundrum_ui_angular.Server.Persistence;
-using Conundrum.Enigma;
 using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Users
@@ -20,16 +20,18 @@ namespace conundrum_ui_angular.Server.Users
         private readonly ConcurrentDictionary<string, Lazy<Task>> _provisioning = new();
         private readonly IUserRepository _users;
         private readonly ICipherSettingsRepository _settings;
+        private readonly CipherSettingMapper _mapper;
         private readonly TimeProvider _time;
         private readonly ILogger<UserProvisioner> _logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="UserProvisioner"/> class.
         /// </summary>
-        public UserProvisioner(IUserRepository users, ICipherSettingsRepository settings, TimeProvider time, ILogger<UserProvisioner> logger)
+        public UserProvisioner(IUserRepository users, ICipherSettingsRepository settings, CipherSettingMapper mapper, TimeProvider time, ILogger<UserProvisioner> logger)
         {
             _users = users;
             _settings = settings;
+            _mapper = mapper;
             _time = time;
             _logger = logger;
         }
@@ -67,7 +69,7 @@ namespace conundrum_ui_angular.Server.Users
             }
 
             // Copies are stored in the current shape, starting a fresh revision history.
-            var copies = (await _settings.ListTemplatesAsync()).Select(EnigmaSettingUpgrader.Upgrade).ToList();
+            var copies = (await _settings.ListTemplatesAsync()).Select(_mapper.Upgrade).ToList();
             foreach (var copy in copies)
             {
                 copy.Id = null;

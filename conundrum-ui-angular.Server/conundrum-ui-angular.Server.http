@@ -77,15 +77,21 @@ Content-Type: application/json
   "plugboard": ["AB", "CD"]
 }
 
+### The supported cipher types
+GET {{host}}/api/v2/ciphers
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Accept: application/json
+
 ### The Enigma catalog: models, rotors, reflectors, Uhr and UKW-D tables
-GET {{host}}/api/v2/enigma/catalog
+GET {{host}}/api/v2/ciphers/enigma/catalog
 Authorization: Bearer {{token}}
 X-Test-User: {{testUser}}
 Accept: application/json
 
 ### Press keys on an inline machine (textbook check: AAAAA -> BDZGO)
 # @name keys
-POST {{host}}/api/v2/enigma/keys
+POST {{host}}/api/v2/ciphers/enigma/keys
 Authorization: Bearer {{token}}
 X-Test-User: {{testUser}}
 Content-Type: application/json
@@ -104,7 +110,7 @@ Content-Type: application/json
 }
 
 ### Press more keys on the stored setting, carrying on from given positions (ADU -> ADV -> AEW -> BFX)
-POST {{host}}/api/v2/enigma/keys
+POST {{host}}/api/v2/ciphers/enigma/keys
 Authorization: Bearer {{token}}
 X-Test-User: {{testUser}}
 Content-Type: application/json

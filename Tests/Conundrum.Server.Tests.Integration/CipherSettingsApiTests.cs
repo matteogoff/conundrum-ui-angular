@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using conundrum_ui_angular.Server.Authentication;
+using conundrum_ui_angular.Server.Ciphers.Enigma;
 using conundrum_ui_angular.Server.Factories;
 using conundrum_ui_angular.Server.Models;
 using conundrum_ui_angular.Server.Persistence;
@@ -81,19 +82,19 @@ namespace Conundrum.Server.Tests.Integration
 
         private static string NewUserId() => Guid.NewGuid().ToString();
 
-        private static CipherSettingDto Draft(string name = "Integration") =>
-            CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with
+        private static EnigmaSettingDto Draft(string name = "Integration") =>
+            EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.ThreeRotor)) with
             {
                 Name = name,
                 Date = new DateOnly(2026, 9, 27),
                 Plugboard = new List<string> { "AB", "CD" },
             };
 
-        private async Task<CipherSettingDto> CreateAsync(HttpClient client, CipherSettingDto dto)
+        private async Task<EnigmaSettingDto> CreateAsync(HttpClient client, EnigmaSettingDto dto)
         {
             var response = await client.PostAsJsonAsync("/api/ciphersettings", dto);
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            return (await response.Content.ReadFromJsonAsync<CipherSettingDto>())!;
+            return (await response.Content.ReadFromJsonAsync<EnigmaSettingDto>())!;
         }
 
         private Task<BsonDocument> RawAsync(string id) =>
@@ -107,7 +108,7 @@ namespace Conundrum.Server.Tests.Integration
 
             // Assert: response
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            var created = (await response.Content.ReadFromJsonAsync<CipherSettingDto>())!;
+            var created = (await response.Content.ReadFromJsonAsync<EnigmaSettingDto>())!;
             Assert.True(ObjectId.TryParse(created.Id, out _));
             Assert.EndsWith($"/api/CipherSettings/{created.Id}", response.Headers.Location!.ToString(), StringComparison.OrdinalIgnoreCase);
 
@@ -128,8 +129,8 @@ namespace Conundrum.Server.Tests.Integration
             var created = await CreateAsync(_client, Draft());
 
             // Act
-            var fetched = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
-            var list = await _client.GetFromJsonAsync<List<CipherSettingDto>>("/api/ciphersettings");
+            var fetched = await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}");
+            var list = await _client.GetFromJsonAsync<List<EnigmaSettingDto>>("/api/ciphersettings");
 
             // Assert
             Assert.Equal(new[] { "AB", "CD" }, fetched!.Plugboard);
@@ -146,7 +147,7 @@ namespace Conundrum.Server.Tests.Integration
             await CreateAsync(_client, Draft("Alpha"));
 
             // Act
-            var names = (await _client.GetFromJsonAsync<List<CipherSettingDto>>("/api/ciphersettings"))!.Select(s => s.Name).ToList();
+            var names = (await _client.GetFromJsonAsync<List<EnigmaSettingDto>>("/api/ciphersettings"))!.Select(s => s.Name).ToList();
 
             // Assert
             Assert.Equal(names.OrderBy(n => n, StringComparer.Ordinal), names);
@@ -165,7 +166,7 @@ namespace Conundrum.Server.Tests.Integration
 
             // Assert
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Equal("Renamed", (await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}"))!.Name);
+            Assert.Equal("Renamed", (await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}"))!.Name);
             Assert.Equal(_userId, (await RawAsync(created.Id!))["ownerUserId"].AsString);
         }
 
@@ -198,7 +199,7 @@ namespace Conundrum.Server.Tests.Integration
             // Assert
             Assert.NotEqual("HELLO WORLD", encoded.Output);
             Assert.Equal("HELLO WORLD", decoded!.Output);
-            var fetched = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+            var fetched = await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}");
             Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), fetched!.Date);
         }
 
@@ -206,7 +207,7 @@ namespace Conundrum.Server.Tests.Integration
         public async Task CipherSettings_InvalidSetting_ReturnsProblemDetails()
         {
             // Arrange
-            var dto = CipherSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with
+            var dto = EnigmaSettingMapper.ToDto(EnigmaMachineFactory.CreateSetting(EnigmaPreset.OneRotor)) with
             {
                 Reflector = new ReflectorSettingDto("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "Identity"),
             };
@@ -246,8 +247,9 @@ namespace Conundrum.Server.Tests.Integration
                 await anonymous.PutAsJsonAsync($"/api/ciphersettings/{id}", dto),
                 await anonymous.DeleteAsync($"/api/ciphersettings/{id}"),
                 await anonymous.PostAsJsonAsync("/api/encrypt", new EncodeRequest { Input = "A" }),
-                await anonymous.GetAsync("/api/v2/enigma/catalog"),
-                await anonymous.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { Setting = dto, Input = "A" }),
+                await anonymous.GetAsync("/api/v2/ciphers"),
+                await anonymous.GetAsync("/api/v2/ciphers/enigma/catalog"),
+                await anonymous.PostAsJsonAsync("/api/v2/ciphers/enigma/keys", new EnigmaKeysRequest { Setting = dto, Input = "A" }),
             };
             var spa = await anonymous.GetAsync("/");
 
@@ -276,7 +278,7 @@ namespace Conundrum.Server.Tests.Integration
             var theirs = await CreateAsync(other, Draft("Theirs"));
 
             // Act
-            var myList = await _client.GetFromJsonAsync<List<CipherSettingDto>>("/api/ciphersettings");
+            var myList = await _client.GetFromJsonAsync<List<EnigmaSettingDto>>("/api/ciphersettings");
             var get = await _client.GetAsync($"/api/ciphersettings/{theirs.Id}");
             var put = await _client.PutAsJsonAsync($"/api/ciphersettings/{theirs.Id}", theirs with { Name = "Hijacked" });
             var delete = await _client.DeleteAsync($"/api/ciphersettings/{theirs.Id}");
@@ -286,7 +288,7 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Contains(myList!, s => s.Id == mine.Id);
             Assert.DoesNotContain(myList!, s => s.Id == theirs.Id);
             Assert.All(new[] { get, put, delete, encrypt }, r => Assert.Equal(HttpStatusCode.NotFound, r.StatusCode));
-            Assert.Equal("Theirs", (await other.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{theirs.Id}"))!.Name);
+            Assert.Equal("Theirs", (await other.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{theirs.Id}"))!.Name);
         }
 
         [Fact]
@@ -297,7 +299,7 @@ namespace Conundrum.Server.Tests.Integration
 
             // Act
             var lists = await Task.WhenAll(Enumerable.Range(0, 10)
-                .Select(_ => client.GetFromJsonAsync<List<CipherSettingDto>>("/api/ciphersettings")));
+                .Select(_ => client.GetFromJsonAsync<List<EnigmaSettingDto>>("/api/ciphersettings")));
 
             // Assert
             Assert.All(lists, list => Assert.Equal(new[] { "One rotor preset", "Three rotor preset" }, list!.Select(s => s.Name)));
@@ -343,9 +345,9 @@ namespace Conundrum.Server.Tests.Integration
             var second = await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", created with { Name = "Second" });
 
             // Assert
-            Assert.Equal(2, (await first.Content.ReadFromJsonAsync<CipherSettingDto>())!.Revision);
+            Assert.Equal(2, (await first.Content.ReadFromJsonAsync<EnigmaSettingDto>())!.Revision);
             Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
-            var stored = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+            var stored = await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}");
             Assert.Equal(("First", 2), (stored!.Name, stored.Revision));
         }
 
@@ -355,7 +357,7 @@ namespace Conundrum.Server.Tests.Integration
             // Arrange: a document written before revisions existed.
             var created = await CreateAsync(_client, Draft());
             await _fixture.Ciphers.UpdateOneAsync(new BsonDocument("_id", ObjectId.Parse(created.Id)), new BsonDocument("$unset", new BsonDocument("revision", "")));
-            var loaded = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+            var loaded = await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}");
 
             // Act
             var response = await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", loaded! with { Name = "Saved" });
@@ -377,7 +379,7 @@ namespace Conundrum.Server.Tests.Integration
             await _fixture.Ciphers.ReplaceOneAsync(new BsonDocument("_id", raw["_id"]), raw);
 
             // Act
-            var fetched = await _client.GetFromJsonAsync<CipherSettingDto>($"/api/ciphersettings/{created.Id}");
+            var fetched = await _client.GetFromJsonAsync<EnigmaSettingDto>($"/api/ciphersettings/{created.Id}");
 
             // Assert
             Assert.Equal("Custom", fetched!.Model);
@@ -388,7 +390,7 @@ namespace Conundrum.Server.Tests.Integration
         public async Task Catalog_ListsTheModels()
         {
             // Act
-            var response = await _client.GetAsync("/api/v2/enigma/catalog");
+            var response = await _client.GetAsync("/api/v2/ciphers/enigma/catalog");
             var catalog = await response.Content.ReadFromJsonAsync<EnigmaCatalogDto>();
 
             // Assert
@@ -405,13 +407,13 @@ namespace Conundrum.Server.Tests.Integration
             var created = await CreateAsync(_client, Draft());
 
             // Act: type a message in two batches, then type the ciphertext from the start.
-            var first = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "HELLO" }))
-                .Content.ReadFromJsonAsync<KeysResponse>();
-            var second = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Positions = first!.Positions, Input = "WORLD" }))
-                .Content.ReadFromJsonAsync<KeysResponse>();
+            var first = await (await _client.PostAsJsonAsync("/api/v2/ciphers/enigma/keys", new EnigmaKeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "HELLO" }))
+                .Content.ReadFromJsonAsync<EnigmaKeysResponse>();
+            var second = await (await _client.PostAsJsonAsync("/api/v2/ciphers/enigma/keys", new EnigmaKeysRequest { CipherSettingId = created.Id, Positions = first!.Positions, Input = "WORLD" }))
+                .Content.ReadFromJsonAsync<EnigmaKeysResponse>();
             var cipher = new string(first.Steps.Concat(second!.Steps).Select(s => s.Output).ToArray());
-            var plain = await (await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Input = cipher }))
-                .Content.ReadFromJsonAsync<KeysResponse>();
+            var plain = await (await _client.PostAsJsonAsync("/api/v2/ciphers/enigma/keys", new EnigmaKeysRequest { CipherSettingId = created.Id, Input = cipher }))
+                .Content.ReadFromJsonAsync<EnigmaKeysResponse>();
 
             // Assert
             Assert.Equal("HELLOWORLD", new string(plain!.Steps.Select(s => s.Output).ToArray()));
@@ -429,7 +431,7 @@ namespace Conundrum.Server.Tests.Integration
             await _client.PutAsJsonAsync($"/api/ciphersettings/{created.Id}", created with { Name = "Changed" });
 
             // Act
-            var response = await _client.PostAsJsonAsync("/api/v2/enigma/keys", new KeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "A" });
+            var response = await _client.PostAsJsonAsync("/api/v2/ciphers/enigma/keys", new EnigmaKeysRequest { CipherSettingId = created.Id, Revision = 1, Input = "A" });
 
             // Assert
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);

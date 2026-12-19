@@ -29,7 +29,7 @@ namespace Conundrum.Server.Tests.Unit
             // Assert
             var templates = await _repository.ListTemplatesAsync();
             Assert.Equal(new[] { "One rotor preset", "Three rotor preset" }, templates.Select(t => t.Name).Order());
-            Assert.Contains(templates, t => t.Model == EnigmaModels.EnigmaI);
+            Assert.Contains(templates.Cast<EnigmaMachineSetting>(), t => t.Model == EnigmaModels.EnigmaI);
         }
 
         [Fact]
