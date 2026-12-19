@@ -5,6 +5,7 @@
     {
       "type": "npm",
       "script": "start",
+      "options": { "env": { "NX_TUI": "false" } },
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",

@@ -22,7 +22,7 @@ Status: draft, 2026-12-04; revised 2026-12-18 for several cipher types. Companio
 ## The isolation problem in today's code
 
 - `ciphersStore` stores `activeId` under `localStorage['conundrum.ciphers']`. Every browser tab shares that key, so whichever tab wrote last wins on the next reload.
-- The Elf stores are module-level and shared through federation (`sharedMappings: ['@conundrum/shared-domain']`). That is right *within* one browser tab: the host and remotes see one instance. But it means anything that should vary per message cannot be a single "active" value.
+- The Elf stores are module-level and shared through federation (`federation.shared.mjs`). That is right *within* one browser tab: the host and remotes see one instance. But it means anything that should vary per message cannot be a single "active" value.
 
 ## Stores
 
@@ -32,8 +32,8 @@ remote.
 | Store | Lives in | One per | Persisted where | Contents |
 | --- | --- | --- | --- | --- |
 | `ciphers` (existing) | shared-domain | browser tab | **nothing**: drop the persisted `activeId`. The list comes from the API. | Saved settings of every type (`CipherSetting`, with `revision`), request status and cache |
-| `cipherTypes` (new) | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status (loading, ready, unsupported) |
-| `catalog` (new) | cipher-kit | browser tab | `localStorage['conundrum.catalog.<type>.v<N>']`. Read-only reference data, so safe to share between tabs. | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
+| `CipherRegistry` (built) | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status (loading, ready, unsupported). Signals in the service, not an Elf store: nothing else writes them. |
+| `HttpCipherGateway` (built) | cipher-kit | browser tab | nothing: in memory, so a new version of the server is never read through an old catalog | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
 | `workspace` (new) | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Message entities, active message id, tab order, the last-used setting id, and the Settings **draft** |
 | `workspaceIndex` (new) | shared-domain | device | `localStorage['conundrum.ws-index']` | `{ wsId, updatedAt, messageCount, titles[] }` for each workspace, so restore and cleanup don't have to parse every workspace |
 
@@ -150,7 +150,7 @@ localStorage    'conundrum.ws.<wsId>'             (that workspace's Elf state)
 ## Shared data across tabs
 
 - **Saved settings** are server data that every tab sees. After a create, update or delete, the tab that made the change posts to `BroadcastChannel('conundrum')`: `{ type: 'setting-changed', id, revision }` or `{ type: 'setting-deleted', id }`. Every other tab then updates its `ciphers` store, either with `load(true)` or by upserting that one setting.
-- **The catalog** is shared through its cache key and needs no sync.
+- **The catalog** is read-only and loaded per browser tab, so it needs no sync.
 
 ## Snapshot plus notice
 

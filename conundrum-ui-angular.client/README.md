@@ -3,8 +3,8 @@
 The Angular front end for **Conundrum**, a cipher-machine simulator. It is an
 **Nx monorepo** built with **Angular 22**, the esbuild/**Vite**-based
 `@angular/build` toolchain and **Native Federation**: a host shell that
-lazy-loads independently deployable micro-frontends (remotes), plus a shared
-domain library. Unit tests run on **Vitest**; shared state lives in an **Elf**
+lazy-loads independently deployable micro-frontends (remotes), plus two shared
+libraries. Each cipher type is a remote of its own, found by the type's name. Unit tests run on **Vitest**; shared state lives in an **Elf**
 store.
 
 The UI talks to the ASP.NET Core API in
@@ -18,18 +18,34 @@ serves the built client in production.
 | `conundrum-ui-angular.client` | `src/` (root) | application | **dynamic host / shell** | 50700 (HTTPS) |
 | `encryptDecrypt` | `apps/encrypt-decrypt/` | application | **remote** | 50710 |
 | `settingsConfig` | `apps/settings-config/` | application | **remote** | 50720 |
+| `cipherEnigma` | `apps/cipher-enigma/` | application | **cipher remote** | 50730 |
+| `cipherCaesar` | `apps/cipher-caesar/` | application | **cipher remote** | 50740 |
+| `cipher-kit` | `libs/cipher-kit/` | library | shared singleton | — |
 | `shared-domain` | `libs/shared-domain/` | library | shared singleton | — |
 
 - **Host** — standalone Angular shell. Owns navigation and the router, shows the
   active cipher from the shared store, and lazy-loads each remote's exposed
   `./Routes` with `loadRemoteModule`. If a remote is down its route shows a
   "feature unavailable" page instead of breaking the shell.
-- **Remotes** — feature apps; each can be built/served on its own.
+- **Page remotes** — feature apps; each can be built/served on its own.
   - `encryptDecrypt` — pick a stored setting (or the server preset), encode text.
-    Enigma is reciprocal, so encoding the output again decodes it.
-  - `settingsConfig` — create Enigma I settings (name, starting positions,
-    plugboard pairs), list and delete saved settings.
-- **`shared-domain`** (`@conundrum/shared-domain`) — API models,
+    Enigma is reciprocal, so encoding the output again decodes it. Enigma only,
+    until the Messages page of the [UI plan](../docs/ui/enigma-ui-plan.md) replaces it.
+  - `settingsConfig` — create, edit and delete settings of any cipher type. The
+    page owns the name, the summary and saving; the rest of the form comes from
+    the type's plug-in.
+- **Cipher remotes** — one plug-in per cipher type: how to edit its settings, draw
+  its machine, summarize a setting and talk to its `keys` route.
+  - `cipherEnigma` — wheels, plugboard with cables, lampboard, signal path. New
+    settings are an Enigma I with rotors I-II-III and reflector B; choosing other
+    parts comes with phase 4 of the plan.
+  - `cipherCaesar` — the substitution map with presets, and an Encrypt / Decrypt
+    switch.
+- **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
+  that finds plug-ins, the gateway that runs ciphers on the server, the components
+  that host a plug-in, and the design tokens. Details: its
+  [README](libs/cipher-kit/README.md).
+- **`shared-domain`** (`@conundrum/shared-domain`) — the fields every setting has,
   `CipherApiService`, `describeApiError`, and the `CiphersRepository` Elf store.
 
 ## Architecture
@@ -45,16 +61,25 @@ serves the built client in production.
  encryptDecrypt (50710)   settingsConfig (50720)
    remoteEntry.json         remoteEntry.json
          └────────┬─────────┘
-                  ▼
-     shared singletons (one copy at runtime):
-     @angular/*, rxjs, @ngneat/elf*, @conundrum/shared-domain
+                  │ CipherRegistry.resolve(type)
+                  │   → loadRemoteModule('<remote>', './Plugin')
+         ┌────────┴─────────┐
+         ▼                  ▼
+ cipherEnigma (50730)     cipherCaesar (50740)
+   remoteEntry.json         remoteEntry.json
+
+     shared singletons (one copy at runtime): @angular/*, rxjs,
+     @ngneat/elf*, @conundrum/shared-domain, @conundrum/cipher-kit
 ```
 
-- Each app has a `federation.config.mjs`. Remotes expose `./Routes`; all apps
-  share npm packages via `shareAll({ singleton: true, strictVersion: true })` and
-  the workspace library via `sharedMappings: ['@conundrum/shared-domain']`.
+- Each app has a `federation.config.mjs`. Page remotes expose `./Routes`, cipher
+  remotes `./Plugin`. What they share is set once, in
+  [federation.shared.mjs](federation.shared.mjs).
+- The server decides which ciphers exist: `GET /api/v2/ciphers` lists the types
+  and names each one's remote. A type whose remote can't be loaded is shown as
+  "Not supported in this version"; the others keep working.
 - The host reads remote locations from a **manifest**:
-  `public/federation.manifest.json` for development (`http://localhost:5071x`),
+  `public/federation.manifest.json` for development (`http://localhost:507x0`),
   `deploy/federation.manifest.json` for production (same-origin
   `/remotes/<name>/remoteEntry.json`).
 - `main.ts` runs `initFederation(...)` and only then imports `bootstrap.ts`, so
@@ -88,6 +113,14 @@ setting there updates the host's "Active cipher" badge.
 | `PUT` | `/api/ciphersettings/{id}` | replace |
 | `DELETE` | `/api/ciphersettings/{id}` | delete |
 
+`CipherGateway` and `CipherRegistry` call the routes per cipher type:
+
+| Method | Route | Used for |
+| --- | --- | --- |
+| `GET` | `/api/v2/ciphers` | the types, and each one's remote |
+| `GET` | `/api/v2/ciphers/{type}/catalog` | a type's parts or presets (loaded once) |
+| `POST` | `/api/v2/ciphers/{type}/keys` | press keys (no page uses it yet) |
+
 In development [src/proxy.conf.js](src/proxy.conf.js) forwards `/api` to the
 .NET server (default `https://localhost:7020`, overridable via
 `ASPNETCORE_HTTPS_PORT` / `ASPNETCORE_URLS`). In production the API serves the
@@ -108,17 +141,28 @@ npm ci
 ### Run
 
 ```bash
-npm start            # host on https://localhost:50700 + both remotes
+npm start            # host on https://localhost:50700 + all remotes
 npm run start:http   # the same without TLS
 npx nx serve encryptDecrypt   # a single remote standalone (no /api proxy)
+npx nx serve cipherEnigma     # a cipher's components with sample data (:50730)
 ```
 
 `prestart` runs `aspnetcore-https.js`, which exports the ASP.NET Core dev
 certificate to `.certs/` (git-ignored) for the host's `serve-original:ssl`
 configuration. It exports on every start, so a renewed dev certificate is
 picked up; if the browser still rejects https://localhost:50700, trust the
-certificate once with `dotnet dev-certs https --trust` and restart `npm start`. Normally the .NET server starts the client
-for you via its SPA proxy (`dotnet run` in `conundrum-ui-angular.Server`).
+certificate once with `dotnet dev-certs https --trust`, then restart `npm start`
+**and the browser** (close every window, or open `edge://restart`): a browser
+that was already open can keep showing "Not secure". Normally the .NET server
+starts the client for you via its SPA proxy (`dotnet run` in
+`conundrum-ui-angular.Server`).
+
+In VS Code, the **Web: shell + remotes** and **Full stack** launches run the
+`web-ready` task first: it starts `npm start` (the `serve-web` terminal, which
+keeps running, because it is the dev server), waits with
+`wait-for-dev-servers.mjs` until the host and every remote answer, then opens the
+browser. If you open the page yourself before that, it says "This feature is
+currently unavailable"; reload it.
 
 ### Build
 
@@ -148,7 +192,9 @@ npx nx run-many -t lint
 
 - Standalone components everywhere, OnPush change detection (Angular 22
   default), CSS styles, modern control flow (`@for`, `@if`).
-- Import shared code via `@conundrum/shared-domain`, never deep paths into
-  `libs/`.
+- Import shared code via `@conundrum/shared-domain` and `@conundrum/cipher-kit`,
+  never deep paths into `libs/`. Lint stops the host, pages and ciphers importing
+  each other.
+- Anything about one cipher lives in that cipher's remote.
 - New cross-cutting models, API calls, or state belong in `shared-domain` and
   must be re-exported from its `src/index.ts`.

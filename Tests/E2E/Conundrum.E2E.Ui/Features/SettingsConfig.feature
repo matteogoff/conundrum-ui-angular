@@ -1,7 +1,7 @@
 @ui
 Feature: Settings Config
   As a cipher operator
-  I want to create and remove Enigma settings on the Settings Config page
+  I want to create and remove cipher settings on the Settings Config page
   So that the settings I need are available for encrypting
 
   Scenario: Saved settings are listed
@@ -22,6 +22,14 @@ Feature: Settings Config
     And the name and summary fields are cleared
     And the saved settings list shows "E2E From the UI" with summary "Typed in the form"
     And "E2E From the UI" is stored with starting positions "QEV" and plugboard pairs "AB CD"
+
+  Scenario: Save a Caesar setting
+    Given I am on the Settings Config page
+    When I choose the cipher type "Caesar"
+    And I enter the name "E2E Caesar"
+    And I save the setting
+    Then I see that "E2E Caesar" was saved
+    And the saved settings list describes "E2E Caesar" as "Map ABCDEFGHIJKLMNOPQRSTUVWXYZ · Start A"
 
   Scenario: Save is disabled until a name is entered
     Given I am on the Settings Config page

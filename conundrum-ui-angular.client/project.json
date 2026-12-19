@@ -27,6 +27,7 @@
           }
         ],
         "styles": [
+          "libs/cipher-kit/styles/theme.css",
           "src/styles.css"
         ],
         "scripts": []
@@ -118,7 +119,9 @@
         {
           "projects": [
             "encryptDecrypt",
-            "settingsConfig"
+            "settingsConfig",
+            "cipherEnigma",
+            "cipherCaesar"
           ],
           "target": "serve"
         }
@@ -142,6 +145,15 @@
         "tsConfig": "tsconfig.spec.json",
         "runner": "vitest"
       }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "options": {
+        "lintFilePatterns": ["src"]
+      }
     }
-  }
+  },
+  "tags": [
+    "type:host"
+  ]
 }

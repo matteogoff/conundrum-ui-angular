@@ -158,6 +158,9 @@ web/hosting/persistence layer.
    calls `AddCipher`.
 4. Call `Add<Type>()` in `Program.cs`. The routes, the type list, settings CRUD
    and Swagger pick it up from there.
+5. The client needs a remote with the name given to `AddCipher`, or it lists the
+   type as unsupported: see its
+   [CLAUDE.md](../conundrum-ui-angular.client/CLAUDE.md).
 
 ### A new Enigma preset
 Add a value to `EnigmaPreset` and a `switch` arm in

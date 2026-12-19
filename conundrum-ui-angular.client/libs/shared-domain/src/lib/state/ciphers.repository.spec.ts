@@ -1,20 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { EnigmaMachineSetting } from '../models/enigma.models';
-import { CiphersRepository, PersistedCipher, ciphersStore } from './ciphers.repository';
+import { CipherSettingBase, PersistedCipher } from '../models/cipher-setting';
+import { CiphersRepository, ciphersStore } from './ciphers.repository';
 
-function setting(id: string, name: string): PersistedCipher {
-  return {
-    id,
-    name,
-    date: '2026-09-27',
-    type: 'Enigma',
-    bypassCharacters: ' ',
-    rotors: [{ name: 'I', startingPosition: 'A', ringSetting: 0, map: 'EKMFLGDQVZNTOWYHXUSPAIBRCJ', notches: 'Q' }],
-    reflector: { name: 'B', map: 'YRUHQSLDPXNGOKMIEBFZCWVJAT' },
-    plugboard: ['AB'],
-  };
+function setting(id: string, name: string, type = 'Enigma'): PersistedCipher {
+  return { id, name, date: '2026-09-27', type };
 }
 
 describe('CiphersRepository', () => {
@@ -43,6 +34,15 @@ describe('CiphersRepository', () => {
     expect(repo.status().value).toBe('success');
   });
 
+  it('keeps settings of any type, with the fields it does not know about', () => {
+    const caesar = { ...setting('c', 'Gamma', 'Caesar'), startingPosition: 'Z' };
+
+    repo.load().subscribe();
+    http.expectOne('/api/ciphersettings').flush([setting('a', 'Alpha'), caesar]);
+
+    expect(repo.ciphers()).toEqual([setting('a', 'Alpha'), caesar]);
+  });
+
   it('load() is served from the store once cached, unless forced', () => {
     repo.load().subscribe();
     http.expectOne('/api/ciphersettings').flush([setting('a', 'Alpha')]);
@@ -63,7 +63,7 @@ describe('CiphersRepository', () => {
   });
 
   it('create() adds the stored setting returned by the API', () => {
-    const draft: EnigmaMachineSetting = { ...setting('ignored', 'New') };
+    const draft: CipherSettingBase = { ...setting('ignored', 'New') };
     delete draft.id;
 
     repo.create(draft).subscribe();

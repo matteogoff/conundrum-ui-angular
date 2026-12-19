@@ -2,7 +2,7 @@ namespace conundrum_ui_angular.Server.Models
 {
     /// <summary>
     /// Wire shape of an Enigma setting. Mirrors <c>EnigmaMachineSetting</c> in the client's
-    /// <c>@conundrum/shared-domain</c> models (JSON is camelCase).
+    /// <c>cipherEnigma</c> remote (JSON is camelCase).
     /// </summary>
     /// <remarks>
     /// The API always answers with the current shape: <see cref="Model"/> set and the rotors left to right. A request

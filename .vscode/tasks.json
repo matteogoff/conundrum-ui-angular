@@ -19,14 +19,19 @@
     },
     {
       // Serves the federation HOST (shell) on https://localhost:50700.
-      // The host's serve target depends on both remotes' serve targets, so this
-      // also starts encryptDecrypt (:50710) and settingsConfig (:50720) via
-      // Native Federation. Uses the SSL cert that the package.json "prestart"
-      // step exports from dotnet dev-certs to .certs/ on every start.
+      // The host's serve target depends on the remotes' serve targets, so this
+      // also starts encryptDecrypt (:50710), settingsConfig (:50720),
+      // cipherEnigma (:50730) and cipherCaesar (:50740) via Native Federation.
+      // Uses the SSL cert that the package.json "prestart" step exports from
+      // dotnet dev-certs to .certs/ on every start.
+      // Keeps running: it is the dev server. "web-ready" below decides when it's usable.
+      // NX_TUI=false: in a VS Code terminal Nx would draw a full-screen UI, and VS Code
+      // can't reliably find the pattern it waits for in that.
       "label": "serve-web",
       "type": "npm",
       "script": "start",
       "path": "conundrum-ui-angular.client",
+      "options": { "env": { "NX_TUI": "false" } },
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",
@@ -34,9 +39,20 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|All remotes started|server ready at|Live Development Server is listening|Watching for file changes)"
+          "endsPattern": "Running target serve"
         }
       },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Starts serve-web, waits until the host and all its remotes answer, then finishes.
+      // The "Web: shell + remotes" launch configurations wait for this one.
+      "label": "web-ready",
+      "type": "process",
+      "command": "node",
+      "args": ["${workspaceFolder}/conundrum-ui-angular.client/wait-for-dev-servers.mjs"],
+      "dependsOn": "serve-web",
+      "problemMatcher": [],
       "presentation": { "group": "web" }
     },
     {
@@ -44,7 +60,7 @@
       "label": "serve-encrypt-decrypt",
       "type": "shell",
       "command": "npx nx serve encryptDecrypt",
-      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client" },
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",
@@ -52,7 +68,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|Watching for file changes)"
+          "endsPattern": "Local:\\s+https?://localhost"
         }
       },
       "presentation": { "group": "web" }
@@ -62,7 +78,7 @@
       "label": "serve-settings-config",
       "type": "shell",
       "command": "npx nx serve settingsConfig",
-      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client" },
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
       "isBackground": true,
       "problemMatcher": {
         "owner": "typescript",
@@ -70,7 +86,43 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "(.*?)",
-          "endsPattern": "(Compiled successfully|compiled successfully|bundle generation complete|Application bundle generation complete|server ready at|Live Development Server is listening|Watching for file changes)"
+          "endsPattern": "Local:\\s+https?://localhost"
+        }
+      },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Serves ONLY the Enigma cipher remote as a standalone app on :50730.
+      "label": "serve-cipher-enigma",
+      "type": "shell",
+      "command": "npx nx serve cipherEnigma",
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "Local:\\s+https?://localhost"
+        }
+      },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Serves ONLY the Caesar cipher remote as a standalone app on :50740.
+      "label": "serve-cipher-caesar",
+      "type": "shell",
+      "command": "npx nx serve cipherCaesar",
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "Local:\\s+https?://localhost"
         }
       },
       "presentation": { "group": "web" }

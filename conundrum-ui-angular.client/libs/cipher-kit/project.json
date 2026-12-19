@@ -1,0 +1,21 @@
+{
+  "name": "cipher-kit",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/cipher-kit/src",
+  "prefix": "cipher",
+  "projectType": "library",
+  "tags": ["type:lib"],
+  "targets": {
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "buildTarget": "settingsConfig:esbuild:development",
+        "tsConfig": "libs/cipher-kit/tsconfig.spec.json",
+        "runner": "vitest"
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    }
+  }
+}

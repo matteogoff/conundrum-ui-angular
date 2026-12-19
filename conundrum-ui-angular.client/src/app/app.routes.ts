@@ -25,9 +25,10 @@ function loadRemoteRoutes(remoteName: string): () => Promise<Route[]> {
 }
 
 /**
- * Host (shell) routes. Each feature is a federated remote; names match
+ * Host (shell) routes. Each page is a federated remote; names match
  * public/federation.manifest.json (`encryptDecrypt`, `settingsConfig`). Both call
  * the API, so MsalGuard signs the user in (full-page redirect) before they load.
+ * The cipher remotes have no route: the pages load them through CipherRegistry.
  */
 export const appRoutes: Routes = [
   { path: 'encrypt-decrypt', canActivate: [MsalGuard], loadChildren: loadRemoteRoutes('encryptDecrypt') },

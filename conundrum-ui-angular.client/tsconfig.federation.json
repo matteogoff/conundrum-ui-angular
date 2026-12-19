@@ -1,7 +1,8 @@
 {
   "extends": "./tsconfig.app.json",
   "files": [
-    "libs/shared-domain/src/index.ts"
+    "libs/shared-domain/src/index.ts",
+    "libs/cipher-kit/src/index.ts"
   ],
   "include": [
     "src/**/*.d.ts"

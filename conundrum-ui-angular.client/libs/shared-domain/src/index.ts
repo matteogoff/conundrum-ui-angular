@@ -1,5 +1,5 @@
 // Models
-export * from './lib/models/enigma.models';
+export * from './lib/models/cipher-setting';
 export * from './lib/models/cipher-assignment';
 export * from './lib/models/encode.models';
 

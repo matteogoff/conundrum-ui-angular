@@ -55,15 +55,16 @@ cd conundrum-ui-angular.Server && dotnet run     # API+Swagger https://localhost
 
 # Or run parts manually:
 docker compose up -d mongo                        # local MongoDB on :27018
-cd conundrum-ui-angular.client && npm start       # host :50700 + remotes :50710/:50720
+cd conundrum-ui-angular.client && npm start       # host :50700 + remotes :50710–:50740
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # one remote :50710
 ```
 
 In VS Code, use the configs in `/.vscode/launch.json` (e.g. **Full stack (API +
 Web)**), backed by `/.vscode/tasks.json`.
 
-Ports: host **50700**, encrypt/decrypt **50710**, settings-config **50720**, API
-**7020** (https) / **5080** (http).
+Ports: host **50700**, encrypt/decrypt **50710**, settings-config **50720**,
+Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020** (https) /
+**5080** (http).
 
 ## Test
 
@@ -116,7 +117,8 @@ the SPA and the API. See [infra/README.md](infra/README.md).
 - **.NET:** net8.0, nullable + implicit usings enabled, XML doc comments on
   public members.
 - **Angular:** Nx-driven, standalone + OnPush; import shared code via
-  `@conundrum/shared-domain`; all API access goes through `CipherApiService` at
+  `@conundrum/shared-domain` and `@conundrum/cipher-kit`; anything about one
+  cipher lives in its own remote (`apps/cipher-*`), which the pages find by type; all API access goes through `CipherApiService` at
   relative `/api`, and shared state through the Elf `CiphersRepository`. Remote
   names are wired in multiple places — see the client `CLAUDE.md` before
   renaming/adding. Use `npm ci` (npm 10.9 `npm install` without a lockfile

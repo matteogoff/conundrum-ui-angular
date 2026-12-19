@@ -7,7 +7,8 @@ architectural overview; this file focuses on conventions and how to add code.
 
 An **Nx 23 monorepo** (Angular 22, esbuild/Vite via `@angular/build`, **Native
 Federation**) that is the UI for Conundrum. A **host shell** lazy-loads two
-**remote** micro-frontends, and all of them share a domain library. It calls the
+**page** remotes, and the pages load one **cipher** remote per cipher type. They
+all share two libraries. It calls the
 .NET API in [`conundrum-ui-angular.Server`](../conundrum-ui-angular.Server/);
 cipher logic itself lives in [`Conundrum.Core`](../Conundrum.Core/) — never
 reimplement it here.
@@ -22,9 +23,23 @@ reimplement it here.
   Dev port **50710**.
 - **Remote** `settingsConfig` — `apps/settings-config/`. Exposes `./Routes`.
   Dev port **50720**.
+- **Cipher remotes** `cipherEnigma` (`apps/cipher-enigma/`, **50730**) and
+  `cipherCaesar` (`apps/cipher-caesar/`, **50740**). Each exposes `./Plugin`:
+  one `CipherPlugin` object with the type's configurator, machine view, summary,
+  defaults and keys body. Everything about one cipher lives here, models included.
+- **Library** `cipher-kit` (`@conundrum/cipher-kit`) — `libs/cipher-kit/`. The
+  plug-in contract, `CipherRegistry`, `CipherGateway`, the two host components,
+  the letter wheel and keyboard, and the design tokens. See its
+  [README](libs/cipher-kit/README.md).
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
-  Models, `CipherApiService`, `describeApiError`, and the Elf store
+  `CipherSettingBase`, `CipherApiService`, `describeApiError`, and the Elf store
   (`CiphersRepository`). Re-exported from `src/index.ts`.
+
+**Only a cipher's own remote knows that cipher.** The host, the pages and both
+libraries see a `type` string and a `CipherSettingBase`; they get the rest from
+`CipherRegistry.resolve(type)` or by rendering `<cipher-configurator-host>` /
+`<cipher-machine-host>`. Don't write `if (type === 'Enigma')` outside
+`apps/cipher-enigma`.
 
 ## Build targets (per app `project.json`)
 
@@ -34,11 +49,13 @@ reimplement it here.
 - `serve-original` — `@angular/build:dev-server` (Vite). Port, proxy and the
   host's `ssl` configuration live here.
 - `serve` — native-federation wrapper around `serve-original`. The host's `serve`
-  depends on both remotes' `serve`, so `nx serve conundrum-ui-angular.client`
-  starts all three.
+  depends on every remote's `serve`, so `nx serve conundrum-ui-angular.client`
+  starts them all.
 - `test` — `@angular/build:unit-test` with the **Vitest** runner (jsdom).
   `buildTarget` must point at an `esbuild` target, never the federation-wrapped
-  `build`. `shared-domain` borrows `encryptDecrypt:esbuild:development`.
+  `build`. The libraries borrow an app's: `shared-domain` uses
+  `encryptDecrypt:esbuild:development`, `cipher-kit` uses
+  `settingsConfig:esbuild:development`.
 
 ## Native Federation rules (read before editing)
 
@@ -46,21 +63,30 @@ reimplement it here.
   1. each remote's `federation.config.mjs` (`name` + `exposes`),
   2. the host's `public/federation.manifest.json` (dev URLs) and
      `deploy/federation.manifest.json` (production, same-origin `/remotes/...`),
-  3. `loadRemoteModule('<name>', './Routes')` in `src/app/app.routes.ts`.
+  3. for a page, `loadRemoteModule('<name>', './Routes')` in
+     `src/app/app.routes.ts`; for a cipher, the `remote` name the server gives
+     its type (`AddCipher`, listed by `GET /api/v2/ciphers`).
 - **Never add a remote to `tsconfig.base.json` paths.** esbuild would bundle the
   remote into the host and federation would silently do nothing. Only workspace
   *libraries* belong there.
 - **Keep the `main.ts` → `bootstrap.ts` indirection.** `initFederation(...)` must
   finish (import map loaded) before Angular is imported. New bootstrap logic goes
   in `bootstrap.ts`.
-- **Shared singletons:** `shareAll({ singleton: true, strictVersion: true })` plus
-  `sharedMappings: ['@conundrum/shared-domain']` in every `federation.config.mjs`.
-  `ignoreUnusedDeps` is on, so a package is only shared by an app that imports
-  it — the host imports `CiphersRepository` so it publishes the store. Keep the
-  three configs' `shared`/`sharedMappings` identical.
-- A remote exposes a feature through `remote-entry/entry.routes.ts`
+- **Shared singletons:** every `federation.config.mjs` calls `federationConfig()`
+  from `federation.shared.mjs`, which shares all packages and both workspace
+  libraries as singletons. Don't give an app its own list: a remote with its own
+  copy of `cipher-kit` or `shared-domain` gets an empty registry or store, with
+  no error. `ignoreUnusedDeps` is on, so a package is only shared by an app that
+  imports it — the host imports `CiphersRepository` and `provideCipherKit`, so it
+  publishes both libraries.
+- **`loadRemoteModule` reaches `cipher-kit` through DI**
+  (`provideCipherKit({ loadRemoteModule })` in the app config). The federation
+  runtime keeps its state per copy, so the library mustn't import its own.
+- A page remote exposes its feature through `remote-entry/entry.routes.ts`
   (`export const remoteRoutes`); the host loads exactly that and falls back to
   `RemoteUnavailableComponent` if the remote is down.
+- A cipher whose remote can't be loaded becomes **unsupported**: its settings are
+  listed but can't be edited, and everything else keeps working.
 
 ## Sign-in (Entra ID / MSAL)
 
@@ -80,7 +106,8 @@ reimplement it here.
 - **`/redirect`** is the sign-in return URI. `bootstrap.ts` bootstraps only
   `RedirectComponent` (MSAL's redirect bridge) there, never the app. Register
   `<origin>/redirect` in the SPA app registration for every origin you run on.
-- Remotes served standalone (:50710/:50720) have no sign-in and no `/api` proxy.
+- Remotes served standalone have no sign-in and no `/api` proxy. The cipher
+  remotes don't need either: standalone, they show a preview with sample data.
 
 ## Conventions
 
@@ -89,15 +116,22 @@ reimplement it here.
   `prefer-on-push-component-change-detection` rejects opting out. Keep async
   state in signals so OnPush re-renders.
 - **Templates:** modern control flow — `@for (x of xs; track x.id)`, `@if (...)`.
-- **Styles:** CSS, not SCSS.
+- **Styles:** CSS, not SCSS. Use the tokens in `libs/cipher-kit/styles/theme.css`
+  (`var(--panel)`, `var(--muted)`…), not literal colours. That file also styles
+  the bare elements and is listed in every project's `styles`.
+- **Selector prefixes:** `app` for the host and pages, `cipher` for cipher-kit,
+  `enigma` / `caesar` for the cipher remotes.
 - **State:** local UI state in `signal(...)`; cross-app state goes through the Elf
   store in `shared-domain` (`CiphersRepository`: entities + active id + request
   status/cache; only `activeId` is persisted to localStorage).
 - **HTTP:** never call `HttpClient` from a feature — add a method on
-  `CipherApiService` (and usually on `CiphersRepository`). The API base is the
+  `CipherApiService` (and usually on `CiphersRepository`). Running a cipher goes
+  through `CipherGateway`. The API base is the
   relative `/api`. Show server validation messages via `describeApiError`.
-- **Imports:** use the `@conundrum/shared-domain` alias; never deep-import into
-  `libs/shared-domain/src/...`.
+- **Imports:** use the `@conundrum/shared-domain` and `@conundrum/cipher-kit`
+  aliases; never deep-import into `libs/*/src/...`.
+- **Boundaries:** every project has a `type:` tag (`host`, `page`, `cipher`,
+  `lib`) and lint lets each of them import only `type:lib` projects.
 
 ## How to add code
 
@@ -105,33 +139,55 @@ reimplement it here.
 Add a component under `apps/<remote>/src/app/` and route to it from that remote's
 `remote-entry/entry.routes.ts`. No host changes needed.
 
-### A new remote (micro-frontend)
+### A new cipher type
+1. On the server, add the type; its `AddCipher` call names the remote (see
+   [its CLAUDE.md](../conundrum-ui-angular.Server/CLAUDE.md)).
+2. Copy `apps/cipher-caesar/`, the smaller plug-in. Give it a unique project
+   name (the `remote` from step 1), port and selector prefix, keep the tag
+   `type:cipher`, and export your `CipherPlugin` from `src/app/plugin.ts`.
+3. Wire it up as a remote: steps 2 and 3 below, without the route and nav entry,
+   plus a serve task and launch entry in `/.vscode`.
+
+The host, the pages and the libraries don't change.
+
+### A new page remote (micro-frontend)
 1. Copy `apps/encrypt-decrypt/` as a template (project.json targets,
    `federation.config.mjs`, `tsconfig.federation.json`, `src/main.ts` calling
    `initFederation({})`, `src/bootstrap.ts`). Give it a unique `name` and port.
 2. Add it to both federation manifests, add a lazy route with
    `loadRemoteRoutes('<name>')` in `src/app/app.routes.ts`, add a nav entry in
    `AppComponent.pageLinks`, and add it to the host `serve` target's `dependsOn`.
-3. Add its `dist/.../browser` copy step to the server `Dockerfile`.
+3. Add it to the build list in the server `Dockerfile`, with its
+   `dist/.../browser` copy step.
 
 ### Shared models / API calls / state
 Put them in `libs/shared-domain/src/lib/{models,services,state}` and re-export
-from `libs/shared-domain/src/index.ts`. Models that mirror the API must match the
-server's `CipherSettingDto` JSON (camelCase; C# `char` → one-character string;
-plugboard → `string[]` of pairs).
+from `libs/shared-domain/src/index.ts`. A cipher's own models go in its remote.
+Models that mirror the API must match the server's DTO JSON (camelCase; C# `char`
+→ one-character string; plugboard → `string[]` of pairs).
 
 ## Commands
 
 ```bash
 npm ci                          # use the lockfile (see note below)
-npm start                       # host (HTTPS :50700) + both remotes, proxied /api
+npm start                       # host (HTTPS :50700) + all remotes, proxied /api
 npm run start:http              # same over HTTP
 npx nx serve encryptDecrypt     # one remote standalone (:50710; no /api proxy)
+npx nx serve cipherEnigma       # a cipher's components with sample data (:50730)
 npx nx run-many -t build        # all apps (native federation)
 npx nx run-many -t test         # Vitest, all projects
 npx nx test shared-domain       # one project
 npx nx run-many -t lint         # ESLint
 ```
+
+- **VS Code tasks set `NX_TUI=false`.** In a VS Code terminal Nx draws a
+  full-screen UI, which hides the output lines a background task's problem
+  matcher waits for. Keep it on any new serve task. Browser launches wait for
+  `web-ready` (`wait-for-dev-servers.mjs`), not for `serve-web`.
+
+> **Windows:** start from a path with a capital drive letter (`C:\src\…`). From
+> `c:\src\…` Vitest loads itself twice and every test file fails with "Vitest
+> failed to find the runner".
 
 > **npm note:** a lockfile-less `npm install` with npm 10.9 crashes in arborist
 > (`Cannot read properties of null (reading 'edgesOut')`) on Vite's optional
@@ -140,9 +196,10 @@ npx nx run-many -t lint         # ESLint
 
 ## Don'ts
 
-- Don't add cipher/encryption logic to the client — it belongs in
-  `Conundrum.Core` behind the API.
+- Don't add cipher/encryption logic to the client, cipher remotes included — it
+  belongs in `Conundrum.Core` behind the API.
 - Don't bypass the proxy with absolute API URLs.
 - Don't point a `test` target at the federation `build` target.
 - Don't rename a remote without updating its config, both manifests, the host
-  route, the host `serve.dependsOn`, and the Dockerfile.
+  route (or, for a cipher, the server's `AddCipher` call), the host
+  `serve.dependsOn`, and the Dockerfile.

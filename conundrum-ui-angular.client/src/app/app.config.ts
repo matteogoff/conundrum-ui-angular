@@ -1,6 +1,7 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { HTTP_INTERCEPTORS, provideHttpClient, withFetch, withInterceptorsFromDi } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { loadRemoteModule } from '@angular-architects/native-federation';
 import {
   MSAL_GUARD_CONFIG,
   MSAL_INSTANCE,
@@ -10,16 +11,18 @@ import {
   MsalInterceptor,
   MsalService,
 } from '@azure/msal-angular';
+import { provideCipherKit } from '@conundrum/cipher-kit';
 import { appRoutes } from './app.routes';
 import { msalGuardConfigFactory, msalInstanceFactory, msalInterceptorConfigFactory } from './auth.config';
 
 // Remotes load as lazy routes inside this app, so they share its HttpClient and
-// the MSAL interceptor: their CipherApiService calls carry the user's token too.
+// the MSAL interceptor: their API calls carry the user's token too.
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(appRoutes),
     provideHttpClient(withFetch(), withInterceptorsFromDi()),
+    provideCipherKit({ loadRemoteModule }),
     { provide: HTTP_INTERCEPTORS, useClass: MsalInterceptor, multi: true },
     { provide: MSAL_INSTANCE, useFactory: msalInstanceFactory },
     { provide: MSAL_GUARD_CONFIG, useFactory: msalGuardConfigFactory },

@@ -21,7 +21,7 @@ covers how the pieces fit together and how to **run and test** the whole stack.
 Browser
    │
    ▼
-conundrum-ui-angular.client  (Angular host :50700 + remotes :50710/:50720)
+conundrum-ui-angular.client  (Angular host :50700 + remotes :50710–:50740)
    │  HTTP /api/*  (dev: proxied · prod: same origin)
    ▼
 conundrum-ui-angular.Server  (ASP.NET Core Web API)
@@ -76,9 +76,10 @@ dotnet run                       # or: dotnet run --launch-profile https
 
 - **API (.NET)** — API only, opens Swagger.
 - **API + SPA proxy (.NET)** — API that auto-launches the Angular app.
-- **Web: shell + remotes (Edge/Chrome)** — the federation host + both remotes on
+- **Web: shell + remotes (Edge/Chrome)** — the federation host + its remotes on
   <https://localhost:50700>.
-- **Web: …remote only** — a single remote standalone (`:50710` / `:50720`).
+- **Web: …only** — a single remote standalone: a page (`:50710` / `:50720`) or a
+  cipher with sample data (`:50730` / `:50740`).
 - **Full stack (API + Web)** — compound that runs the API and web together.
 
 ### Running the parts manually
@@ -91,14 +92,15 @@ docker compose up -d mongo
 cd conundrum-ui-angular.Server && dotnet run
 #   ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
 
-# Client: host shell + both remotes (Native Federation)
+# Client: host shell + its remotes (Native Federation)
 cd conundrum-ui-angular.client && npm ci && npm start   # https://localhost:50700
 # or a single remote
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # :50710
 ```
 
 Dev ports: host **50700**, encrypt/decrypt remote **50710**, settings-config
-remote **50720**, API **7020** (https) / **5080** (http).
+remote **50720**, Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020**
+(https) / **5080** (http).
 
 ## Testing
 

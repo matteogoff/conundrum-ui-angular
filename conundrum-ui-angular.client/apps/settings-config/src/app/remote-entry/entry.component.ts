@@ -1,40 +1,46 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CiphersRepository, PersistedCipher, describeApiError } from '@conundrum/shared-domain';
-import { applyEnigmaSettingForm, buildEnigmaSetting, toEnigmaSettingForm } from './enigma-setting.factory';
+import { CipherConfiguratorHostComponent, CipherGateway, CipherRegistry } from '@conundrum/cipher-kit';
+import { CipherSettingBase, CiphersRepository, PersistedCipher, describeApiError } from '@conundrum/shared-domain';
+import { firstValueFrom } from 'rxjs';
 
 /**
  * Module 2 — Settings Config.
  *
- * Starter UI: define an Enigma I cipher setting (name, starting positions,
- * plugboard), save it to the document store, and manage the saved list: edit a
- * saved setting's name, summary, starting positions and plugboard, or delete it.
- * Writes go through the shared Elf store, so the Encrypt / Decrypt remote sees
- * changes immediately. A full rotor/reflector editor and recipient assignments
- * are planned follow-ups.
+ * Creates, edits and deletes the user's cipher settings, of any type. The page owns the name, the summary and saving;
+ * everything else in the form comes from the plug-in for the setting's type. Writes go through the shared Elf store,
+ * so the Encrypt / Decrypt remote sees changes immediately.
  */
 @Component({
   selector: 'app-settings-config-entry',
-  imports: [FormsModule],
+  imports: [FormsModule, CipherConfiguratorHostComponent],
   template: `
-    <section class="sc">
+    <section>
       <h2>Cipher Settings Config</h2>
 
       <fieldset>
         @if (editing(); as setting) {
           <legend>Edit “{{ setting.name }}”</legend>
         } @else {
-          <legend>New Enigma I setting (rotors I-II-III, reflector B)</legend>
+          <legend>New {{ registry.displayName(type()) }} setting</legend>
+          <label>
+            Cipher type
+            <select [ngModel]="type()" (ngModelChange)="startNew($event)" [disabled]="busy()">
+              @for (t of registry.types(); track t.type) {
+                <option [ngValue]="t.type" [disabled]="registry.status(t.type) === 'unsupported'">{{ t.displayName }}</option>
+              }
+            </select>
+          </label>
         }
-        <label>Name <input [(ngModel)]="name" /></label>
-        <label>Summary <input [(ngModel)]="summary" /></label>
-        <label>
-          Starting positions
-          <input [(ngModel)]="startingPositions" [attr.maxlength]="rotorCount()" [placeholder]="'A'.repeat(rotorCount())" />
-        </label>
-        <label>Plugboard pairs <input [(ngModel)]="plugboard" placeholder="AB CD EF" /></label>
+
+        @if (draft(); as setting) {
+          <label>Name <input [ngModel]="setting.name" (ngModelChange)="patch({ name: $event })" /></label>
+          <label>Summary <input [ngModel]="setting.summary ?? ''" (ngModelChange)="patch({ summary: $event })" /></label>
+          <cipher-configurator-host [setting]="setting" (settingChange)="configure($event)" />
+        }
+
         <div class="actions">
-          <button (click)="saveSetting()" [disabled]="busy() || !name.trim()">
+          <button type="button" (click)="saveSetting()" [disabled]="!canSave()">
             {{ editing() ? 'Save changes' : 'Save setting' }}
           </button>
           @if (editing()) {
@@ -42,7 +48,10 @@ import { applyEnigmaSettingForm, buildEnigmaSetting, toEnigmaSettingForm } from 
           }
         </div>
         @if (savedName()) {
-          <p class="ok">Saved “{{ savedName() }}”.</p>
+          <p class="ok" role="status">Saved “{{ savedName() }}”.</p>
+        }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
         }
       </fieldset>
 
@@ -54,44 +63,46 @@ import { applyEnigmaSettingForm, buildEnigmaSetting, toEnigmaSettingForm } from 
         <ul>
           @for (s of repo.ciphers(); track s.id) {
             <li>
-              <span>{{ s.name }}</span>
-              @if (s.summary) { <small> — {{ s.summary }}</small> }
-              <button (click)="edit(s)" [disabled]="busy()">Edit</button>
-              <button (click)="remove(s.id)" [disabled]="busy()">Delete</button>
+              <div>
+                <span class="type">{{ registry.displayName(s.type) }}</span>
+                <span>{{ s.name }}</span>
+                @if (s.summary) { <small> — {{ s.summary }}</small> }
+                <small class="key-sheet">{{ summarize(s) }}</small>
+              </div>
+              <button type="button" (click)="edit(s)" [disabled]="busy() || registry.status(s.type) !== 'ready'">Edit</button>
+              <button type="button" (click)="remove(s.id)" [disabled]="busy()">Delete</button>
             </li>
           } @empty {
             <li class="hint">No saved settings yet.</li>
           }
         </ul>
       </fieldset>
-
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
     </section>
   `,
-  styles: [
-    `
-      .sc { display: flex; flex-direction: column; gap: 1rem; max-width: 40rem; }
-      fieldset { display: flex; flex-direction: column; gap: 0.5rem; }
-      label { display: flex; flex-direction: column; gap: 0.25rem; }
-      .actions { display: flex; gap: 0.5rem; }
-      ul { list-style: none; padding: 0; margin: 0; }
-      li { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
-      li button:first-of-type { margin-left: auto; }
-      .ok { color: #1b5e20; }
-      .hint { color: #555; }
-      .error { color: #b00020; }
-    `,
-  ],
+  styles: `
+    section { display: flex; flex-direction: column; gap: 1rem; max-width: 60rem; }
+    h2 { margin: 0; }
+    fieldset { display: flex; flex-direction: column; gap: 0.75rem; }
+    label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); }
+    label input, label select { color: var(--text); }
+    .actions { display: flex; gap: 0.5rem; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0; }
+    li + li { border-top: 1px solid var(--line); }
+    li > div { flex: 1; min-width: 0; }
+    small { color: var(--muted); }
+    .type { margin-right: 0.5rem; padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; font: 700 10px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .key-sheet { display: block; font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; }
+    p { margin: 0; }
+    .ok { color: var(--ok); }
+    .hint { color: var(--muted); }
+    .error { color: var(--err); }
+  `,
 })
 export class RemoteEntryComponent {
   protected readonly repo = inject(CiphersRepository);
-
-  name = '';
-  summary = '';
-  startingPositions = 'AAA';
-  plugboard = '';
+  protected readonly registry = inject(CipherRegistry);
+  private readonly gateway = inject(CipherGateway);
 
   readonly savedName = signal<string | null>(null);
   readonly busy = signal(false);
@@ -99,53 +110,105 @@ export class RemoteEntryComponent {
 
   /** The saved setting loaded into the form, or `null` when the form creates a new one. */
   readonly editing = signal<PersistedCipher | null>(null);
+  /** The setting in the form; `null` until the type's plug-in has made one. */
+  readonly draft = signal<CipherSettingBase | null>(null);
+  /** The type of the next new setting. */
+  protected readonly type = signal('');
 
-  /** Starting positions take one letter per rotor: 3 for a new Enigma I. */
-  protected readonly rotorCount = computed(() => this.editing()?.rotors.length ?? 3);
+  protected readonly canSave = computed(() => !this.busy() && !!this.draft()?.name.trim());
+
+  /** Goes up whenever the form moves on, so a new setting that was still loading doesn't replace what came after. */
+  private formVersion = 0;
 
   constructor() {
     this.repo.load().subscribe({
       error: (err) => this.error.set(describeApiError(err, 'Could not load cipher settings.')),
     });
+    this.registry.load().then(
+      ([first]) => {
+        if (first && this.formVersion === 0) {
+          this.startNew(first.type);
+        }
+      },
+      (err) => this.error.set(describeApiError(err, 'Could not load the cipher types.')),
+    );
+    // The list needs each type's plug-in to describe its settings and to know whether they can be edited. If the type
+    // list can't be loaded, the error above says so.
+    effect(() => {
+      for (const type of new Set(this.repo.ciphers().map((s) => s.type))) {
+        this.registry.resolve(type).catch(() => undefined);
+      }
+    });
+  }
+
+  /** Fills the form with a new setting of `type`, as its plug-in makes it. */
+  async startNew(type: string): Promise<void> {
+    const version = ++this.formVersion;
+    this.editing.set(null);
+    this.draft.set(null);
+    this.type.set(type);
+    try {
+      const plugin = await this.registry.resolve(type);
+      const setting = plugin?.newSetting(await firstValueFrom(this.gateway.catalog(type)));
+      if (version === this.formVersion) {
+        this.draft.set(setting ?? null);
+        this.error.set(setting ? null : `${this.registry.displayName(type)} isn't supported in this version.`);
+      }
+    } catch (err) {
+      if (version === this.formVersion) {
+        this.error.set(describeApiError(err, `Could not load ${this.registry.displayName(type)}.`));
+      }
+    }
   }
 
   edit(setting: PersistedCipher): void {
+    this.formVersion++;
     this.editing.set(setting);
+    this.draft.set(setting);
     this.error.set(null);
     this.savedName.set(null);
-    const form = toEnigmaSettingForm(setting);
-    this.name = form.name;
-    this.summary = form.summary;
-    this.startingPositions = form.startingPositions;
-    this.plugboard = form.plugboard;
   }
 
   cancelEdit(): void {
-    this.editing.set(null);
-    this.resetForm();
+    this.startNew(this.type() || (this.editing()?.type ?? ''));
+  }
+
+  protected patch(change: Partial<CipherSettingBase>): void {
+    this.draft.update((draft) => draft && { ...draft, ...change });
+  }
+
+  /** Takes the plug-in's change. The name and summary are the page's, whatever the plug-in sends back. */
+  protected configure(setting: CipherSettingBase): void {
+    this.draft.update((draft) => draft && { ...setting, name: draft.name, summary: draft.summary });
+  }
+
+  /** The setting as its plug-in writes it on a key sheet. */
+  protected summarize(setting: CipherSettingBase): string {
+    if (this.registry.status(setting.type) === 'unsupported') {
+      return 'Not supported in this version';
+    }
+    return this.registry.plugin(setting.type)?.summarize(setting) ?? '';
   }
 
   saveSetting(): void {
+    const draft = this.draft();
+    if (!draft) {
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     this.savedName.set(null);
-    const form = {
-      name: this.name,
-      summary: this.summary,
-      startingPositions: this.startingPositions,
-      plugboard: this.plugboard,
-    };
+    const setting = { ...draft, name: draft.name.trim(), summary: draft.summary?.trim() || undefined };
     const editing = this.editing();
-    const save = editing ? this.repo.update(applyEnigmaSettingForm(editing, form)) : this.repo.create(buildEnigmaSetting(form));
+    const save = editing ? this.repo.update({ ...setting, id: editing.id }) : this.repo.create(setting);
     save.subscribe({
-      next: (s) => {
-        this.savedName.set(s.name);
+      next: (saved) => {
+        this.savedName.set(saved.name);
         if (editing) {
           this.cancelEdit();
         } else {
-          // Keep the rotor positions and plugboard, ready for the next setting.
-          this.name = '';
-          this.summary = '';
+          // Keep the key, ready for the next setting.
+          this.patch({ name: '', summary: undefined });
         }
         this.busy.set(false);
       },
@@ -171,12 +234,5 @@ export class RemoteEntryComponent {
         this.busy.set(false);
       },
     });
-  }
-
-  private resetForm(): void {
-    this.name = '';
-    this.summary = '';
-    this.startingPositions = 'AAA';
-    this.plugboard = '';
   }
 }

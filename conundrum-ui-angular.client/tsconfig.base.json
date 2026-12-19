@@ -11,6 +11,9 @@
     "paths": {
       "@conundrum/shared-domain": [
         "libs/shared-domain/src/index.ts"
+      ],
+      "@conundrum/cipher-kit": [
+        "libs/cipher-kit/src/index.ts"
       ]
     },
     "strict": false,

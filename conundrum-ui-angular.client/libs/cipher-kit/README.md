@@ -1,0 +1,18 @@
+# cipher-kit
+
+What the app and the cipher plug-ins agree on. The pages know a cipher only by its `type`; everything else comes from
+the federated remote that exposes its plug-in.
+
+| Part | What it does |
+| --- | --- |
+| `CipherPlugin` | The contract a cipher remote implements and exports as `plugin` from its `./Plugin` module |
+| `CipherRegistry` | Loads `GET /api/v2/ciphers`, then each type's plug-in on demand. A type it can't load is `unsupported`. |
+| `CipherGateway` | `catalog(type)` (loaded once) and `keys(type, body)`. `HttpCipherGateway` calls the API. |
+| `CipherConfiguratorHostComponent`, `CipherMachineHostComponent` | Render a plug-in's component for a setting or message of any type |
+| `LetterWheelComponent`, `KeyboardComponent` | Building blocks more than one cipher uses |
+| `styles/theme.css` | Design tokens and base styles, listed in every project's `styles` |
+
+An app sets it up with `provideCipherKit({ loadRemoteModule })`, passing in its own copy of the federation runtime's
+`loadRemoteModule`.
+
+Nothing here may mention a particular cipher. Run the tests with `npx nx test cipher-kit`.
