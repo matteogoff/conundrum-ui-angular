@@ -17,8 +17,15 @@ web/hosting/persistence layer.
 - **`Controllers/`** — `[ApiController]` endpoints: `EncryptController`
   (`POST api/encrypt`), `CipherSettingsController` (CRUD on
   `api/ciphersettings`, plus `CipherSettingsOptions` for the per-user cap), and
-  `EnigmaController` (`api/v2/enigma`: `GET catalog`, `POST keys`). Keep them
-  thin: map/validate, delegate, shape the DTO.
+  `CiphersController` (`api/v2/ciphers`: the supported types, and
+  `{type}/catalog` and `{type}/keys`). Keep them thin: map/validate, delegate,
+  shape the DTO.
+- **`Ciphers/`** — what varies by cipher type. `CipherTypeRegistry` (the
+  registered `CipherTypeDescriptor`s), the per-type interfaces
+  (`ICipherCatalogProvider`, `ICipherKeysHandler`, `ICipherSettingMapper`),
+  `CipherSettingMapper` (hands a setting of any type to its type's mapper),
+  `CipherKeysHandler<…>` (the part of key presses every type shares) and
+  `AddCipherTypes`/`AddCipher`. One folder per type: `Ciphers/Enigma/`.
 - **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
   Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
 - **`Users/`** — `UserProvisioner` (copies preset templates into a user's account
@@ -30,9 +37,11 @@ web/hosting/persistence layer.
 - **`Factory/`** — `EnigmaMachineFactory`: preset `EnigmaMachineSetting`s
   (`CreateSetting`, wirings from Core's `EnigmaCatalog`) and machines built from
   them (`Create`).
-- **`Models/`** — web DTOs: `CipherSettingDto` (+ rotor/reflector/Uhr records),
-  `CipherSettingMapper`, `EncodeRequest`/`EncodeResponse`, `EnigmaCatalogDto`,
-  and `KeysRequest`/`KeysResponse` (`KeysModels.cs`).
+- **`Models/`** — web DTOs: the abstract `CipherSettingDto` with
+  `EnigmaSettingDto` (+ rotor/reflector/Uhr records) and
+  `CipherSettingDtoConverter`, `CipherTypeDto`, `EncodeRequest`/`EncodeResponse`,
+  `EnigmaCatalogDto`, and `CipherKeysRequest<T>` with
+  `EnigmaKeysRequest`/`EnigmaKeysResponse` (`EnigmaKeysModels.cs`).
 - **`Program.cs`** — bootstrap, DI, middleware pipeline.
 
 ## Key facts (read before editing)
@@ -80,12 +89,25 @@ web/hosting/persistence layer.
 - **Two model families exist** — web DTOs in `conundrum_ui_angular.Server.Models`
   and domain types in `Conundrum.Model`. Never return `Conundrum.Model` types from
   a controller; map through `CipherSettingMapper`.
+- **Cipher types are keyed services.** The key is the setting discriminator
+  (`"Enigma"`), and keyed DI compares keys exactly, so turn a route's `{type}`
+  into the canonical one with `CipherTypeRegistry.TryFind` (which ignores case)
+  before resolving. Don't branch on the type in controllers, the repository or
+  `UserProvisioner`. Exceptions: `api/encrypt` is Enigma-only by design, and
+  `CipherSettingsInitializer` seeds only Enigma presets.
+- **Setting JSON is polymorphic.** `CipherSettingDtoConverter` reads `type`
+  wherever it is in the object (missing → `Enigma`; unsupported → 400) and
+  creates that type's record. It's added to MVC's `JsonOptions`, so read raw
+  bodies with those options. `CiphersController.Keys` takes a `JsonElement`,
+  because the body's class depends on the route, then validates it as MVC would.
+- **Unregistered types are hidden.** The Mongo repository only matches documents
+  whose `_t` is a registered type, so one it can't read never breaks the list.
 - **Machines are stateful**, so every request builds a fresh machine (from the
   stored setting, an inline one or the preset). `api/encrypt` starts at the
-  setting's positions; `api/v2/enigma/keys` starts at the `positions` the client
-  sends and returns where the wheels end up. The server keeps no session.
+  setting's positions; `api/v2/ciphers/enigma/keys` starts at the `positions` the
+  client sends and returns where the wheels end up. The server keeps no session.
 - **Setting shape.** `Model` set and rotors **left to right**. Documents without
-  a `Model` are legacy (rotors right to left): `CipherSettingMapper.ToDto`
+  a `Model` are legacy (rotors right to left): `EnigmaSettingMapper.ToDto`
   upgrades them on read (via Core's `EnigmaSettingUpgrader`), `TryToDomain`
   upgrades a model-less request before it's stored, and `UserProvisioner`
   upgrades template copies. Never store a new setting without `Model`.
@@ -95,8 +117,8 @@ web/hosting/persistence layer.
   current one and always wins. Documents with no `revision` element count as 1
   (`RevisionIs` in the Mongo repository). `TouchAsync` (last-used date) never
   changes the revision.
-- **Validation** uses `EnigmaSettingValidator` (Core) through
-  `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
+- **Validation** uses Core's validator for the type (`EnigmaSettingValidator`)
+  through `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
   (400). Invalid characters in encode input also return 400.
 - **Cosmos DB for MongoDB:** connection strings need `retryWrites=false`; sorting
   needs an index (the initializer creates `{ownerUserId, name}`); enable server-side
@@ -119,6 +141,17 @@ web/hosting/persistence layer.
 3. Get data through a repository interface registered in `Program.cs`.
 4. Add unit tests (`Tests/Conundrum.Server.Tests.Unit`, fake repository) and, for
    persistence paths, an integration test (`Tests/Conundrum.Server.Tests.Integration`).
+
+### A new cipher type
+1. Core: the machine, a `CipherSetting` subclass with a `MachineType`, and a
+   validator. Register its class map in `MongoMappings.Register()`.
+2. `Models/`: a setting record deriving from `CipherSettingDto`, a request class
+   deriving from `CipherKeysRequest<T>`, and the response.
+3. `Ciphers/<Type>/`: an `ICipherSettingMapper`, an `ICipherCatalogProvider`, a
+   keys handler deriving from `CipherKeysHandler<…>`, and an `Add<Type>()` that
+   calls `AddCipher`.
+4. Call `Add<Type>()` in `Program.cs`. The routes, the type list, settings CRUD
+   and Swagger pick it up from there.
 
 ### A new Enigma preset
 Add a value to `EnigmaPreset` and a `switch` arm in

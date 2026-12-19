@@ -1,4 +1,5 @@
 using conundrum_ui_angular.Server.Authentication;
+using conundrum_ui_angular.Server.Ciphers;
 using conundrum_ui_angular.Server.Models;
 using conundrum_ui_angular.Server.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace conundrum_ui_angular.Server.Controllers
 {
     /// <summary>
-    /// CRUD for the signed-in user's stored Enigma cipher settings.
+    /// CRUD for the signed-in user's stored cipher settings, of every supported type.
     /// </summary>
     /// <remarks>
     /// Every action is scoped to the current user: another user's setting answers 404, as if it did not exist.
@@ -17,12 +18,14 @@ namespace conundrum_ui_angular.Server.Controllers
     public class CipherSettingsController : ControllerBase
     {
         private readonly ICipherSettingsRepository _repository;
+        private readonly CipherSettingMapper _mapper;
         private readonly ICurrentUser _currentUser;
         private readonly CipherSettingsOptions _options;
 
-        public CipherSettingsController(ICipherSettingsRepository repository, ICurrentUser currentUser, IOptions<CipherSettingsOptions> options)
+        public CipherSettingsController(ICipherSettingsRepository repository, CipherSettingMapper mapper, ICurrentUser currentUser, IOptions<CipherSettingsOptions> options)
         {
             _repository = repository;
+            _mapper = mapper;
             _currentUser = currentUser;
             _options = options.Value;
         }
@@ -34,7 +37,7 @@ namespace conundrum_ui_angular.Server.Controllers
         public async Task<IEnumerable<CipherSettingDto>> List(CancellationToken cancellationToken)
         {
             var settings = await _repository.ListAsync(_currentUser.Id, cancellationToken);
-            return settings.Select(CipherSettingMapper.ToDto);
+            return settings.Select(_mapper.ToDto);
         }
 
         /// <summary>
@@ -44,7 +47,7 @@ namespace conundrum_ui_angular.Server.Controllers
         public async Task<ActionResult<CipherSettingDto>> Get(string id, CancellationToken cancellationToken)
         {
             var setting = await _repository.GetAsync(_currentUser.Id, id, cancellationToken);
-            return setting is null ? NotFound() : CipherSettingMapper.ToDto(setting);
+            return setting is null ? NotFound() : _mapper.ToDto(setting);
         }
 
         /// <summary>
@@ -53,7 +56,7 @@ namespace conundrum_ui_angular.Server.Controllers
         [HttpPost]
         public async Task<ActionResult<CipherSettingDto>> Create(CipherSettingDto dto, CancellationToken cancellationToken)
         {
-            if (!CipherSettingMapper.TryToDomain(dto, out var setting, out var errors))
+            if (!_mapper.TryToDomain(dto, out var setting, out var errors))
             {
                 return SettingValidationProblem(errors);
             }
@@ -69,10 +72,10 @@ namespace conundrum_ui_angular.Server.Controllers
                 });
             }
 
-            setting!.OwnerUserId = _currentUser.Id;
+            setting.OwnerUserId = _currentUser.Id;
             setting.Revision = 1;
             var created = await _repository.CreateAsync(setting, cancellationToken);
-            return CreatedAtAction(nameof(Get), new { id = created.Id }, CipherSettingMapper.ToDto(created));
+            return CreatedAtAction(nameof(Get), new { id = created.Id }, _mapper.ToDto(created));
         }
 
         /// <summary>
@@ -87,14 +90,14 @@ namespace conundrum_ui_angular.Server.Controllers
             {
                 return SettingValidationProblem(new[] { "The id in the body does not match the id in the route." });
             }
-            if (!CipherSettingMapper.TryToDomain(dto, out var setting, out var errors))
+            if (!_mapper.TryToDomain(dto, out var setting, out var errors))
             {
                 return SettingValidationProblem(errors);
             }
 
-            return await _repository.ReplaceAsync(_currentUser.Id, id, setting!, dto.Revision, cancellationToken) switch
+            return await _repository.ReplaceAsync(_currentUser.Id, id, setting, dto.Revision, cancellationToken) switch
             {
-                ReplaceResult.Replaced => CipherSettingMapper.ToDto(setting!),
+                ReplaceResult.Replaced => _mapper.ToDto(setting),
                 ReplaceResult.Conflict => Conflict(new ProblemDetails
                 {
                     Title = "Setting changed",

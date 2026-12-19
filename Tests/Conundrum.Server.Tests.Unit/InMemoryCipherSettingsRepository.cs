@@ -10,7 +10,7 @@ namespace Conundrum.Server.Tests.Unit
     /// </summary>
     internal sealed class InMemoryCipherSettingsRepository : ICipherSettingsRepository
     {
-        private readonly Dictionary<string, EnigmaMachineSetting> _items = new();
+        private readonly Dictionary<string, CipherSetting> _items = new();
         private readonly object _lock = new();
         private int _nextId = 1;
 
@@ -22,21 +22,21 @@ namespace Conundrum.Server.Tests.Unit
         /// <summary>
         /// Copies of every stored setting, of every owner, for assertions.
         /// </summary>
-        public IReadOnlyList<EnigmaMachineSetting> All
+        public IReadOnlyList<CipherSetting> All
         {
             get { lock (_lock) { return _items.Values.Select(Clone).ToList(); } }
         }
 
-        public Task<IReadOnlyList<EnigmaMachineSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<CipherSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
-                return Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(
+                return Task.FromResult<IReadOnlyList<CipherSetting>>(
                     _items.Values.Where(s => s.OwnerUserId == ownerUserId).OrderBy(s => s.Name).Select(Clone).ToList());
             }
         }
 
-        public Task<EnigmaMachineSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
+        public Task<CipherSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
@@ -52,7 +52,7 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public Task<EnigmaMachineSetting> CreateAsync(EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
+        public Task<CipherSetting> CreateAsync(CipherSetting setting, CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
@@ -62,7 +62,7 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public async Task CreateManyAsync(IReadOnlyCollection<EnigmaMachineSetting> settings, CancellationToken cancellationToken = default)
+        public async Task CreateManyAsync(IReadOnlyCollection<CipherSetting> settings, CancellationToken cancellationToken = default)
         {
             foreach (var setting in settings)
             {
@@ -70,7 +70,7 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
+        public Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, CipherSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
@@ -112,11 +112,11 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public Task<IReadOnlyList<EnigmaMachineSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default)
+        public Task<IReadOnlyList<CipherSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default)
         {
             lock (_lock)
             {
-                return Task.FromResult<IReadOnlyList<EnigmaMachineSetting>>(
+                return Task.FromResult<IReadOnlyList<CipherSetting>>(
                     _items.Values.Where(s => s.OwnerUserId is null).Select(Clone).ToList());
             }
         }
@@ -133,12 +133,12 @@ namespace Conundrum.Server.Tests.Unit
 
         public Task EnsureIndexesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        private bool TryGetOwned(string ownerUserId, string id, out EnigmaMachineSetting setting)
+        private bool TryGetOwned(string ownerUserId, string id, out CipherSetting setting)
         {
             return _items.TryGetValue(id, out setting!) && setting.OwnerUserId == ownerUserId;
         }
 
-        private static EnigmaMachineSetting Clone(EnigmaMachineSetting setting)
-            => JsonSerializer.Deserialize<EnigmaMachineSetting>(JsonSerializer.Serialize(setting))!;
+        private static CipherSetting Clone(CipherSetting setting)
+            => (CipherSetting)JsonSerializer.Deserialize(JsonSerializer.Serialize(setting, setting.GetType()), setting.GetType())!;
     }
 }

@@ -22,7 +22,7 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        private UserProvisioner CreateTarget() => new(_users, _settings, new FixedTimeProvider(Now), NullLogger<UserProvisioner>.Instance);
+        private UserProvisioner CreateTarget() => new(_users, _settings, TestCiphers.Mapper, new FixedTimeProvider(Now), NullLogger<UserProvisioner>.Instance);
 
         [Fact]
         public async Task EnsureProvisioned_FirstCall_CopiesEveryTemplateWithNewIdsAndOwner()
@@ -131,7 +131,7 @@ namespace Conundrum.Server.Tests.Unit
             await CreateTarget().EnsureProvisionedAsync(new FakeCurrentUser("user-a"));
 
             // Assert
-            var copy = (await _settings.ListAsync("user-a")).Single(s => s.Name == "Zz legacy");
+            var copy = (EnigmaMachineSetting)(await _settings.ListAsync("user-a")).Single(s => s.Name == "Zz legacy");
             Assert.Equal(EnigmaModels.Custom, copy.Model);
             Assert.Equal(new[] { "I", "III" }, copy.Rotors.Select(r => r.Name));
             Assert.Equal(1, copy.Revision);

@@ -3,24 +3,25 @@ using Conundrum.Model;
 namespace conundrum_ui_angular.Server.Persistence
 {
     /// <summary>
-    /// Stores and retrieves Enigma cipher settings.
+    /// Stores and retrieves cipher settings of every supported type.
     /// </summary>
     /// <remarks>
     /// Every user-facing query is scoped to an owner: another user's setting, or a preset template
-    /// (<see cref="CipherSetting.OwnerUserId"/> is <see langword="null"/>), behaves as if it does not exist.
+    /// (<see cref="CipherSetting.OwnerUserId"/> is <see langword="null"/>), behaves as if it does not exist. So does a setting of a type this
+    /// server doesn't support.
     /// </remarks>
     public interface ICipherSettingsRepository
     {
         /// <summary>
-        /// Lists the owner's Enigma settings, ordered by name.
+        /// Lists the owner's settings, ordered by name.
         /// </summary>
-        Task<IReadOnlyList<EnigmaMachineSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<CipherSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Gets one of the owner's settings by id.
         /// </summary>
         /// <returns>The setting, or <see langword="null"/> if the id is unknown, malformed, or belongs to someone else.</returns>
-        Task<EnigmaMachineSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default);
+        Task<CipherSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Counts the owner's settings.
@@ -32,12 +33,12 @@ namespace conundrum_ui_angular.Server.Persistence
         /// <see langword="null"/>); any id on <paramref name="setting"/> is replaced with a generated one.
         /// </summary>
         /// <returns>The stored setting, including its new id.</returns>
-        Task<EnigmaMachineSetting> CreateAsync(EnigmaMachineSetting setting, CancellationToken cancellationToken = default);
+        Task<CipherSetting> CreateAsync(CipherSetting setting, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Inserts several new settings, as <see cref="CreateAsync"/> does for one.
         /// </summary>
-        Task CreateManyAsync(IReadOnlyCollection<EnigmaMachineSetting> settings, CancellationToken cancellationToken = default);
+        Task CreateManyAsync(IReadOnlyCollection<CipherSetting> settings, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Replaces one of the owner's settings, keeping it owned by <paramref name="ownerUserId"/>, if it is still at
@@ -50,7 +51,7 @@ namespace conundrum_ui_angular.Server.Persistence
         /// <param name="expectedRevision">The revision the caller based its change on, or <see langword="null"/> to
         /// replace whatever revision is stored (last write wins).</param>
         /// <param name="cancellationToken">Cancels the operation.</param>
-        Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default);
+        Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, CipherSetting setting, int? expectedRevision, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes one of the owner's settings.
@@ -68,7 +69,7 @@ namespace conundrum_ui_angular.Server.Persistence
         /// <summary>
         /// Lists the preset templates: settings with no owner.
         /// </summary>
-        Task<IReadOnlyList<EnigmaMachineSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<CipherSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Deletes every preset template (settings with no owner). Users' copies are not affected.

@@ -27,7 +27,7 @@ namespace conundrum_ui_angular.Server.Models
     /// <summary>
     /// Wire shape of one Enigma model.
     /// </summary>
-    /// <param name="Id">The id to store in <see cref="CipherSettingDto.Model"/>, e.g. <c>"EnigmaI"</c>.</param>
+    /// <param name="Id">The id to store in <see cref="EnigmaSettingDto.Model"/>, e.g. <c>"EnigmaI"</c>.</param>
     /// <param name="Name">The display name.</param>
     /// <param name="EntryWheel">The entry wheel wiring.</param>
     /// <param name="Stepping">The stepping mechanism: <c>"Lever"</c> (with the double step) or <c>"CogWheel"</c> (odometer).</param>

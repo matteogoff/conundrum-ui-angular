@@ -40,11 +40,11 @@ namespace conundrum_ui_angular.Server.Persistence
                 if (_options.Value.SeedPresets)
                 {
                     var templates = await _repository.ListTemplatesAsync(cancellationToken);
-                    if (templates.Any(EnigmaSettingUpgrader.IsLegacy))
+                    if (templates.OfType<EnigmaMachineSetting>().Any(EnigmaSettingUpgrader.IsLegacy))
                     {
                         var deleted = await _repository.DeleteTemplatesAsync(cancellationToken);
                         _logger.LogInformation("Deleted {Count} preset templates in the legacy shape", deleted);
-                        templates = Array.Empty<EnigmaMachineSetting>();
+                        templates = Array.Empty<CipherSetting>();
                     }
                     if (templates.Count == 0)
                     {

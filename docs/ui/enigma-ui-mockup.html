@@ -1702,7 +1702,7 @@ $('#cBypass').addEventListener('input', (e) => { const v = [...new Set(e.target.
 $('#settingForm').addEventListener('submit', (e) => {
   e.preventDefault(); if (e.submitter && e.submitter !== $('#saveBtn')) return;
   const d = draft(), name = d.name.trim(), p = resolvePlugin(d.type); if (!name || !p) return;
-  const bad = p.validate(d.cfg); if (bad) return showMsg(null, bad);   // ICipherSettingValidator on the server
+  const bad = p.validate(d.cfg); if (bad) return showMsg(null, bad);   // ICipherSettingMapper on the server
   const s = d.editingId && settingById(d.editingId);
   if (s) Object.assign(s, { name, summary: d.summary.trim(), cfg: clone(d.cfg), date: today(), revision: s.revision + 1 });
   else settings.push({ id: 's-' + uid(), type: d.type, name, summary: d.summary.trim(), date: today(), revision: 1, cfg: clone(d.cfg) });

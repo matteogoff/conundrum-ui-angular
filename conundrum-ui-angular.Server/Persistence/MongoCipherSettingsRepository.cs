@@ -1,3 +1,4 @@
+using conundrum_ui_angular.Server.Ciphers;
 using Conundrum.Model;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
@@ -10,54 +11,56 @@ namespace conundrum_ui_angular.Server.Persistence
     /// </summary>
     public class MongoCipherSettingsRepository : ICipherSettingsRepository
     {
-        private static readonly FilterDefinitionBuilder<EnigmaMachineSetting> Filter = Builders<EnigmaMachineSetting>.Filter;
+        private static readonly FilterDefinitionBuilder<CipherSetting> Filter = Builders<CipherSetting>.Filter;
 
         private readonly IMongoCollection<CipherSetting> _collection;
-        private readonly IMongoCollection<EnigmaMachineSetting> _enigma;
+        private readonly FilterDefinition<CipherSetting> _supported;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="MongoCipherSettingsRepository"/> class.
         /// </summary>
-        public MongoCipherSettingsRepository(IMongoDatabase database, IOptions<MongoOptions> options)
+        public MongoCipherSettingsRepository(IMongoDatabase database, IOptions<MongoOptions> options, CipherTypeRegistry types)
         {
             _collection = database.GetCollection<CipherSetting>(options.Value.CiphersCollection);
-            _enigma = _collection.OfType<EnigmaMachineSetting>();
+            // Other types' documents stay hidden: the mapper, and for unmapped classes the driver, can't read them, so one
+            // of them would fail the whole list.
+            _supported = Filter.In("_t", types.Types.Select(t => t.Type));
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<EnigmaMachineSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<CipherSetting>> ListAsync(string ownerUserId, CancellationToken cancellationToken = default)
         {
-            return await _enigma.Find(s => s.OwnerUserId == ownerUserId)
+            return await _collection.Find(OwnedBy(ownerUserId))
                 .SortBy(s => s.Name)
                 .ToListAsync(cancellationToken);
         }
 
         /// <inheritdoc />
-        public async Task<EnigmaMachineSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
+        public async Task<CipherSetting?> GetAsync(string ownerUserId, string id, CancellationToken cancellationToken = default)
         {
             if (!ObjectId.TryParse(id, out _))
             {
                 return null;
             }
-            return await _enigma.Find(s => s.Id == id && s.OwnerUserId == ownerUserId).FirstOrDefaultAsync(cancellationToken);
+            return await _collection.Find(Owned(ownerUserId, id)).FirstOrDefaultAsync(cancellationToken);
         }
 
         /// <inheritdoc />
         public Task<long> CountAsync(string ownerUserId, CancellationToken cancellationToken = default)
         {
-            return _enigma.CountDocumentsAsync(s => s.OwnerUserId == ownerUserId, cancellationToken: cancellationToken);
+            return _collection.CountDocumentsAsync(OwnedBy(ownerUserId), cancellationToken: cancellationToken);
         }
 
         /// <inheritdoc />
-        public async Task<EnigmaMachineSetting> CreateAsync(EnigmaMachineSetting setting, CancellationToken cancellationToken = default)
+        public async Task<CipherSetting> CreateAsync(CipherSetting setting, CancellationToken cancellationToken = default)
         {
             setting.Id = null; // let the StringObjectIdGenerator assign one
-            await _enigma.InsertOneAsync(setting, cancellationToken: cancellationToken);
+            await _collection.InsertOneAsync(setting, cancellationToken: cancellationToken);
             return setting;
         }
 
         /// <inheritdoc />
-        public async Task CreateManyAsync(IReadOnlyCollection<EnigmaMachineSetting> settings, CancellationToken cancellationToken = default)
+        public async Task CreateManyAsync(IReadOnlyCollection<CipherSetting> settings, CancellationToken cancellationToken = default)
         {
             if (settings.Count == 0)
             {
@@ -67,11 +70,11 @@ namespace conundrum_ui_angular.Server.Persistence
             {
                 setting.Id = null;
             }
-            await _enigma.InsertManyAsync(settings, cancellationToken: cancellationToken);
+            await _collection.InsertManyAsync(settings, cancellationToken: cancellationToken);
         }
 
         /// <inheritdoc />
-        public async Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, EnigmaMachineSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
+        public async Task<ReplaceResult> ReplaceAsync(string ownerUserId, string id, CipherSetting setting, int? expectedRevision, CancellationToken cancellationToken = default)
         {
             if (!ObjectId.TryParse(id, out _))
             {
@@ -96,13 +99,13 @@ namespace conundrum_ui_angular.Server.Persistence
             setting.Id = id;
             setting.OwnerUserId = ownerUserId;
             setting.Revision = expected + 1;
-            var owned = Filter.Eq(s => s.Id, id) & Filter.Eq(s => s.OwnerUserId, ownerUserId);
-            var result = await _enigma.ReplaceOneAsync(owned & RevisionIs(expected), setting, cancellationToken: cancellationToken);
+            var owned = Owned(ownerUserId, id);
+            var result = await _collection.ReplaceOneAsync(owned & RevisionIs(expected), setting, cancellationToken: cancellationToken);
             if (result.MatchedCount == 1)
             {
                 return ReplaceResult.Replaced;
             }
-            return await _enigma.Find(owned).AnyAsync(cancellationToken) ? ReplaceResult.Conflict : ReplaceResult.NotFound;
+            return await _collection.Find(owned).AnyAsync(cancellationToken) ? ReplaceResult.Conflict : ReplaceResult.NotFound;
         }
 
         /// <inheritdoc />
@@ -112,7 +115,7 @@ namespace conundrum_ui_angular.Server.Persistence
             {
                 return false;
             }
-            var result = await _enigma.DeleteOneAsync(s => s.Id == id && s.OwnerUserId == ownerUserId, cancellationToken);
+            var result = await _collection.DeleteOneAsync(Owned(ownerUserId, id), cancellationToken);
             return result.DeletedCount == 1;
         }
 
@@ -123,22 +126,22 @@ namespace conundrum_ui_angular.Server.Persistence
             {
                 return false;
             }
-            var filter = Filter.Eq(s => s.Id, id) & Filter.Eq(s => s.OwnerUserId, ownerUserId) & Filter.Lt(s => s.Date, date);
-            var result = await _enigma.UpdateOneAsync(filter, Builders<EnigmaMachineSetting>.Update.Set(s => s.Date, date), cancellationToken: cancellationToken);
+            var filter = Owned(ownerUserId, id) & Filter.Lt(s => s.Date, date);
+            var result = await _collection.UpdateOneAsync(filter, Builders<CipherSetting>.Update.Set(s => s.Date, date), cancellationToken: cancellationToken);
             return result.ModifiedCount == 1;
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<EnigmaMachineSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<CipherSetting>> ListTemplatesAsync(CancellationToken cancellationToken = default)
         {
             // Matches documents whose ownerUserId is null or missing (settings stored before ownership existed).
-            return await _enigma.Find(s => s.OwnerUserId == null).ToListAsync(cancellationToken);
+            return await _collection.Find(OwnedBy(null)).ToListAsync(cancellationToken);
         }
 
         /// <inheritdoc />
         public async Task<long> DeleteTemplatesAsync(CancellationToken cancellationToken = default)
         {
-            var result = await _enigma.DeleteManyAsync(s => s.OwnerUserId == null, cancellationToken);
+            var result = await _collection.DeleteManyAsync(OwnedBy(null), cancellationToken);
             return result.DeletedCount;
         }
 
@@ -153,8 +156,14 @@ namespace conundrum_ui_angular.Server.Persistence
             await _collection.Indexes.CreateOneAsync(byOwnerAndName, cancellationToken: cancellationToken);
         }
 
+        private FilterDefinition<CipherSetting> OwnedBy(string? ownerUserId)
+            => _supported & Filter.Eq(s => s.OwnerUserId, ownerUserId);
+
+        private FilterDefinition<CipherSetting> Owned(string ownerUserId, string id)
+            => OwnedBy(ownerUserId) & Filter.Eq(s => s.Id, id);
+
         // Documents written before revisions existed have no revision element; they count as revision 1.
-        private static FilterDefinition<EnigmaMachineSetting> RevisionIs(int revision)
+        private static FilterDefinition<CipherSetting> RevisionIs(int revision)
         {
             var filter = Filter.Eq(s => s.Revision, revision);
             return revision == 1 ? filter | Filter.Exists(s => s.Revision, false) : filter;

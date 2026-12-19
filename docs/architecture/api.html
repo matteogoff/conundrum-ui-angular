@@ -37,8 +37,8 @@ engine to do the work.</p>
   <div class="row" style="grid-template-columns:repeat(4,1fr); gap:48px 56px">
     <div class="node ext" id="a-client"><span class="tag">caller</span><b>Browser or test</b><small>Sends JSON with a sign-in token. Tests send an <code>X-Test-User</code> header instead.</small></div>
     <div class="node amber" id="a-pipe"><span class="tag">pipeline</span><b>Sign-in and gatekeeping</b><small>Validates the Entra ID token, requires a user id, then runs the first-visit filter.</small></div>
-    <div class="node hi" id="a-ctl"><span class="tag">Controllers/</span><b>Controllers</b><small><code>CipherSettingsController</code> (list, get, create, update, delete), <code>EncryptController</code>, and <code>EnigmaController</code> (<code>/api/v2/enigma</code>: catalog and keys).</small></div>
-    <div class="node cyan" id="a-map"><span class="tag">Models/</span><b>Mapper</b><small><code>CipherSettingMapper</code>: wire shape ⇄ engine model, and validation on the way in.</small></div>
+    <div class="node hi" id="a-ctl"><span class="tag">Controllers/</span><b>Controllers</b><small><code>CipherSettingsController</code> (list, get, create, update, delete), <code>EncryptController</code>, and <code>CiphersController</code> (<code>/api/v2/ciphers</code>: the types, and each one's catalog and keys).</small></div>
+    <div class="node cyan" id="a-map"><span class="tag">Ciphers/</span><b>Cipher types</b><small>A mapper (wire shape ⇄ engine model, with validation), a catalog and a keys handler per type. <a href="#ciphers">Details</a></small></div>
 
     <div class="node" id="a-root"><span class="tag">Program.cs</span><b>Composition root</b><small>The only place that picks concrete classes and wires them together.</small></div>
     <div class="node" id="a-prov"><span class="tag">Users/</span><b>First-visit set-up</b><small><code>UserProvisioner</code> copies the starter settings into a new person's account, once.</small></div>
@@ -78,7 +78,7 @@ engine to do the work.</p>
     <tr><td><b>Mapper</b></td><td>Translating between the JSON shape and the engine's model; reporting what's wrong with bad input.</td><td>Storing or encrypting anything.</td></tr>
     <tr><td><b>Repository</b></td><td>Storing and finding settings, always for one owner.</td><td>Deciding whether a request is allowed.</td></tr>
     <tr><td><b>Engine</b></td><td>Building a machine from a setting and running text through it.</td><td>Anything about people, HTTP or storage.</td></tr>
-    <tr><td><b>Keyed handler</b> <span class="badge planned">planned</span></td><td>Everything specific to one cipher type: its catalog, its key presses, its validation.</td><td>Choosing which type a request is for; knowing about other types.</td></tr>
+    <tr><td><b>Keyed handler</b></td><td>Everything specific to one cipher type: its catalog, its key presses, its validation.</td><td>Choosing which type a request is for; knowing about other types.</td></tr>
     <tr><td><b>Composition root</b></td><td>Choosing which concrete class fills each interface.</td><td>Any work at request time.</td></tr>
   </tbody>
 </table></div>
@@ -104,25 +104,24 @@ a useful message without knowing which endpoint failed. An update carries the re
 setting has been saved since, the answer is 409 and nothing is saved.</p>
 
 <!-- ======================================================= CIPHER TYPES -->
-<h2 id="ciphers">Cipher types and routes <span class="badge planned">planned</span></h2>
-<p>The API serves two cipher types, <b>Enigma</b> and <b>Caesar</b>, and is built so a third is new classes, not edits.
-The client asks the server which types exist, and each route names its type in the URL.</p>
+<h2 id="ciphers">Cipher types and routes <span class="badge partly">partly</span></h2>
+<p>The API is built so a new cipher type is new classes, not edits. The client asks the server which types exist, and
+each route names its type in the URL. <b>Enigma</b> is served today; <b>Caesar</b> is planned as the second type.</p>
 
 <h3>Routes</h3>
-<p>Today's version 2 routes are Enigma-only. Phase 2a renames them while no client uses them yet.</p>
 <div class="table-scroll"><table>
-  <thead><tr><th style="width:34%">Today <span class="badge today">today</span></th><th style="width:34%">Planned <span class="badge planned">planned</span></th><th>Notes</th></tr></thead>
+  <thead><tr><th style="width:38%">Route</th><th>Notes</th></tr></thead>
   <tbody>
-    <tr><td></td><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
-    <tr><td><code>GET /api/v2/enigma/catalog</code></td><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: presets such as the identity alphabet.</td></tr>
-    <tr><td><code>POST /api/v2/enigma/keys</code></td><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
-    <tr><td><code>/api/ciphersettings</code></td><td><code>/api/ciphersettings</code></td><td>Same route. Accepts and returns settings of every supported type.</td></tr>
-    <tr><td><code>POST /api/encrypt</code></td><td><code>POST /api/encrypt</code></td><td>Same route, and stays Enigma-only.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar (planned): presets such as the identity alphabet.</td></tr>
+    <tr><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
+    <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type.</td></tr>
+    <tr><td><code>POST /api/encrypt</code></td><td>Enigma-only.</td></tr>
   </tbody>
 </table></div>
 <p><code>{type}</code> is the setting discriminator (<code>Enigma</code>, <code>Caesar</code>), matched case-insensitively.
 An unknown type answers 404 with a problem details body.</p>
-<pre><code><span class="c">// GET /api/v2/ciphers</span>
+<pre><code><span class="c">// GET /api/v2/ciphers. The Caesar entry is planned: a type is listed once the server can handle it.</span>
 [
   { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>, <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> },
   { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
@@ -136,31 +135,31 @@ same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (
   <p>A row of labelled hooks. Each cipher type hangs its three tools on its own hook. The waiter reads the label on the
   order and takes the tools from that hook. A new cipher is a new hook; nobody rearranges the old ones.</p>
 </div>
-<p>Each type registers three handlers under its name. The route's <code>{type}</code> picks them. A
+<p>Each type registers three services under its name. The route's <code>{type}</code> picks them. A
 <code>CipherTypeRegistry</code> holds the registered descriptors and builds the <code>GET /api/v2/ciphers</code> list.</p>
 
 <div class="diagram" id="d-keyed">
-  <svg class="edges"></svg><span class="cap">fig 3 · planned keyed handlers</span>
+  <svg class="edges"></svg><span class="cap">fig 3 · keyed services per cipher type</span>
   <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
     <div class="node ext" id="k-call"><span class="tag">caller</span><b>A v2 request</b><small><code>POST /api/v2/ciphers/Caesar/keys</code>, or <code>…/catalog</code>.</small></div>
     <div class="arr" data-type="flow" data-label="{type}"></div>
-    <div class="node hi" id="k-ctl"><span class="tag">Controllers/</span><b>v2 ciphers controller</b><small>Translates HTTP only. Asks the registry for the type, then resolves that type's handler.</small></div>
+    <div class="node hi" id="k-ctl"><span class="tag">Controllers/</span><b>CiphersController</b><small>Translates HTTP only. Asks the registry for the type, then resolves that type's handler.</small></div>
     <div class="arr" data-dir="r" data-label="known type?"></div>
-    <div class="node planned" id="k-reg"><span class="tag">CipherTypeRegistry</span><b>Type registry</b><small>The registered descriptors. Unknown type → 404. Also answers <code>GET /api/v2/ciphers</code>.</small></div>
+    <div class="node" id="k-reg"><span class="tag">CipherTypeRegistry</span><b>Type registry</b><small>The registered descriptors. Unknown type → 404. Also answers <code>GET /api/v2/ciphers</code>.</small></div>
   </div>
   <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px; margin-top:44px">
     <div class="node group" id="k-enigma"><b>key "Enigma"</b>
       <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
-        <div class="node planned"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small>Models, rotors, reflectors, Uhr table.</small></div>
-        <div class="node planned"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>EnigmaKeysHandler</code>: today's keys logic.</small></div>
-        <div class="node planned"><span class="tag">ICipherSettingValidator</span><b>Validator</b><small>Wraps Core's Enigma validator.</small></div>
+        <div class="node"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small>Models, rotors, reflectors, Uhr table.</small></div>
+        <div class="node"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>EnigmaKeysHandler</code>: types on the machine.</small></div>
+        <div class="node"><span class="tag">ICipherSettingMapper</span><b>Mapper</b><small>Wire ⇄ domain, with Core's Enigma validator.</small></div>
       </div>
     </div>
     <div class="node group" id="k-caesar"><b>key "Caesar"</b>
       <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
         <div class="node planned"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small><code>CaesarCatalogProvider</code>: presets.</small></div>
         <div class="node planned"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>CaesarKeysHandler</code>: encrypt or decrypt.</small></div>
-        <div class="node planned"><span class="tag">ICipherSettingValidator</span><b>Validator</b><small><code>map</code> is a permutation of A–Z.</small></div>
+        <div class="node planned"><span class="tag">ICipherSettingMapper</span><b>Mapper</b><small>Checks <code>map</code> is a permutation of A–Z.</small></div>
       </div>
     </div>
   </div>
@@ -177,24 +176,27 @@ same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (
 </div>
 <div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="load"></i>resolved by key from DI</span><span><i class="box"></i>planned</span></div>
 
-<pre><code><span class="c">// Program.cs: planned. One registration per type and interface, keyed by the setting discriminator.</span>
-services.AddKeyedScoped&lt;<span class="t">ICipherCatalogProvider</span>, <span class="t">EnigmaCatalogProvider</span>&gt;(<span class="s">"Enigma"</span>);
-services.AddKeyedScoped&lt;<span class="t">ICipherKeysHandler</span>, <span class="t">EnigmaKeysHandler</span>&gt;(<span class="s">"Enigma"</span>);
-services.AddKeyedScoped&lt;<span class="t">ICipherCatalogProvider</span>, <span class="t">CaesarCatalogProvider</span>&gt;(<span class="s">"Caesar"</span>);
-services.AddKeyedScoped&lt;<span class="t">ICipherKeysHandler</span>, <span class="t">CaesarKeysHandler</span>&gt;(<span class="s">"Caesar"</span>);
-<span class="c">// …and an ICipherSettingValidator for each type.</span>
+<pre><code><span class="c">// Program.cs</span>
+builder.Services.AddCipherTypes();   <span class="c">// the registry and what every type shares</span>
+builder.Services.AddEnigma();        <span class="c">// a new type adds one line here</span>
+
+<span class="c">// AddEnigma(): one call registers the descriptor and the three keyed services.</span>
+services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">EnigmaSettingDto</span>, <span class="t">EnigmaSettingMapper</span>, <span class="t">EnigmaCatalogProvider</span>, <span class="t">EnigmaKeysHandler</span>&gt;(
+    <span class="s">"Enigma"</span>, <span class="s">"Enigma"</span>, remote: <span class="s">"cipherEnigma"</span>, reciprocal: <span class="k">true</span>);
 
 <span class="c">// In the controller (shortened): no switch on the type, just a lookup by key.</span>
-<span class="k">var</span> handler = provider.GetRequiredKeyedService&lt;<span class="t">ICipherKeysHandler</span>&gt;(canonicalType);</code></pre>
+<span class="k">var</span> handler = provider.GetRequiredKeyedService&lt;<span class="t">ICipherKeysHandler</span>&gt;(cipher.Type);</code></pre>
 <ul>
-  <li><b>Each handler owns its body.</b> The keys request and response stay per type. Enigma's is today's: positions in,
-  steps with the signal path out. Caesar's request is <code>{ cipherSettingId? | setting?, revision?, position?,
+  <li><b>Each handler owns its body.</b> The keys request and response are per type. Enigma's: positions in,
+  steps with the signal path out. Caesar's planned request is <code>{ cipherSettingId? | setting?, revision?, position?,
   direction: "encrypt" | "decrypt", input }</code>, and its response is <code>{ steps: [{ input, output, position }],
   position }</code>, where <code>position</code> is the current offset letter.</li>
+  <li><b>The common part is written once.</b> <code>CipherKeysHandler&lt;…&gt;</code> finds the setting, checks its revision
+  and records that it was used. A type only writes the code that runs its machine.</li>
   <li><b>The client passes bodies through.</b> Its gateway sends the body untyped; the cipher's plug-in builds and reads
   it. See the <a href="ux.html#plugins">UX page</a>.</li>
   <li><b>Validation before save or use.</b> <code>/api/ciphersettings</code> and an inline setting on <code>…/keys</code>
-  both go through the type's <code>ICipherSettingValidator</code>.</li>
+  both go through the type's <code>ICipherSettingMapper</code>, which validates as it maps.</li>
   <li><b>All encryption runs here.</b> Every key press goes through Core on the server. The client has no engine of its
   own.</li>
 </ul>
@@ -212,19 +214,18 @@ a second variant arrives.</p>
 <p>Each principle with a real example from the code, where the code doesn't yet follow it, and what the plan changes.</p>
 
 <h3><span class="letter">S</span>Single responsibility <span class="badge partly">partly</span></h3>
-<p><b>Today:</b> the jobs are split as in the table above. Controllers translate HTTP, <code>CipherSettingMapper</code>
-translates data, repositories store, and <code>UserProvisioner</code> handles first visits and nothing else.</p>
-<p><b>Gap:</b> <code>EncryptController</code> also decides <em>which</em> machine to build and builds it.
-<code>EnigmaController</code> does the same for key presses, and also checks revisions and applies positions. Those are
-second jobs. <b>Planned:</b> the keys logic moves into <code>EnigmaKeysHandler</code>, and the v2 controller goes back to
-translating HTTP and picking the handler by <code>{type}</code>. <code>/api/encrypt</code> keeps its controller and stays
-Enigma-only.</p>
+<p><b>Today:</b> the jobs are split as in the table above. Controllers translate HTTP, mappers translate data,
+keys handlers run machines, repositories store, and <code>UserProvisioner</code> handles first visits and nothing else.</p>
+<p><b>Gap:</b> <code>EncryptController</code> also decides <em>which</em> machine to build and builds it. That's a second
+job. <code>CiphersController</code> shows the alternative: it picks a handler by <code>{type}</code>, and the handler
+returns a result that knows nothing about HTTP.</p>
 
 <h3><span class="letter">O</span>Open / closed <span class="badge partly">partly</span></h3>
 <p><b>Today:</b> Enigma machine models are data. Core's <code>EnigmaCatalog</code> lists each model and the parts it
-uses, so a new model is a new catalog entry.</p>
-<p><b>Gap:</b> adding a preset or a cipher type means editing existing code. Three places branch on the kind of
-setting:</p>
+uses, so a new model is a new catalog entry. A new cipher type is new classes and one registration: a setting record,
+a mapper, a catalog provider and a keys handler. The controllers, the repository and the JSON converter follow the
+registry. See <a href="#ciphers">Cipher types</a> and <a href="#models">Data models</a>.</p>
+<p><b>Gap:</b> two places still branch on the kind of setting:</p>
 <pre><code><span class="c">// Factory/EnigmaMachineFactory.cs: every new preset is another case</span>
 <span class="k">return</span> preset <span class="k">switch</span>
 {
@@ -233,16 +234,10 @@ setting:</p>
     _ =&gt; <span class="k">throw new</span> <span class="t">ArgumentException</span>(<span class="s">$"Unknown preset: {preset}"</span>),
 };
 
-<span class="c">// Controllers/EncryptController.cs: only knows how to build an Enigma</span>
-cipher = <span class="k">string</span>.IsNullOrEmpty(request.CipherSettingId)
-    ? EnigmaMachineFactory.Create(EnigmaPreset.OneRotor)
-    : <span class="k">new</span> <span class="t">EnigmaMachine</span>(setting);
-
-<span class="c">// Models/CipherSettingMapper.cs: CipherSettingDto is the Enigma shape, and any other type is refused</span>
-<span class="k">public static bool</span> TryToDomain(<span class="t">CipherSettingDto</span> dto, <span class="k">out</span> <span class="t">EnigmaMachineSetting</span>? setting, …)</code></pre>
-<p><b>Planned:</b> a new cipher type is new classes only: a setting DTO subtype, three keyed handlers, a descriptor, and a
-client remote. Its presets come from its catalog provider. Nothing in the controllers changes. See
-<a href="#ciphers">Cipher types</a> and <a href="#models">Data models</a>.</p>
+<span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
+<span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
+cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
+<p><b>Planned:</b> presets for a new type come from its catalog provider, and a client remote supplies its screens.</p>
 
 <h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>
 <p><b>Today:</b> the unit tests swap MongoDB for <code>InMemoryCipherSettingsRepository</code>, and the controllers can't
@@ -271,6 +266,7 @@ a type can be given each one on its own.</p>
 repository” means MongoDB, or that “current user” means the signed-in token:</p>
 <pre><code><span class="k">public class</span> <span class="t">CipherSettingsController</span>(
     <span class="t">ICipherSettingsRepository</span> repository,   <span class="c">// not MongoDB</span>
+    <span class="t">CipherSettingMapper</span> mapper,             <span class="c">// finds the mapper for each setting's type</span>
     <span class="t">ICurrentUser</span> currentUser,                <span class="c">// not HttpContext</span>
     <span class="t">IOptions</span>&lt;<span class="t">CipherSettingsOptions</span>&gt; options) : <span class="t">ControllerBase</span>
 {
@@ -278,7 +274,7 @@ repository” means MongoDB, or that “current user” means the signed-in toke
     <span class="k">public async</span> <span class="t">Task</span>&lt;<span class="t">IEnumerable</span>&lt;<span class="t">CipherSettingDto</span>&gt;&gt; List(<span class="t">CancellationToken</span> ct)
     {
         <span class="k">var</span> settings = <span class="k">await</span> repository.ListAsync(currentUser.Id, ct);
-        <span class="k">return</span> settings.Select(<span class="t">CipherSettingMapper</span>.ToDto);
+        <span class="k">return</span> settings.Select(mapper.ToDto);
     }
 }
 
@@ -287,7 +283,8 @@ builder.Services.AddScoped&lt;<span class="t">ICurrentUser</span>, <span class="
 builder.Services.AddSingleton&lt;<span class="t">ICipherSettingsRepository</span>, <span class="t">MongoCipherSettingsRepository</span>&gt;();
 builder.Services.AddSingleton(<span class="t">TimeProvider</span>.System);</code></pre>
 <p class="muted" style="font-size:13px">The real controller uses a classic constructor; it's shown in short form here.</p>
-<p><b>Planned:</b> the v2 controller depends on the handler interfaces and never on a concrete cipher. Later, an
+<p><code>CiphersController</code> likewise depends on the handler interfaces and never on a concrete cipher.
+<b>Planned:</b> an
 Application layer owns these interfaces (“ports”), so the rules depend on nothing but themselves, and the web and
 database projects plug in from outside.</p>
 
@@ -370,7 +367,7 @@ services.AddSingleton&lt;<span class="t">IMachineFactory</span>&lt;<span class="
 <h3>Why it's worth it</h3>
 <div class="cols">
   <div class="card"><h4>New models are data <span class="badge today">today</span></h4><p>Supporting another historical model is usually one catalog entry, and at most one new part class.</p></div>
-  <div class="card"><h4>New cipher types are classes <span class="badge planned">planned</span></h4><p>A new type registers its own catalog, keys and validator handlers. The controllers and the other types don't change.</p></div>
+  <div class="card"><h4>New cipher types are classes <span class="badge today">today</span></h4><p>A new type registers its own mapper, catalog and keys handler. The controllers and the other types don't change.</p></div>
   <div class="card"><h4>Each part is tested alone</h4><p>Known-good test messages for each model run in Core today. Planned: every part also passes a shared contract test, so a bug is pinned to one small class.</p></div>
   <div class="card"><h4>Nobody can skip the factory <span class="badge planned">planned</span></h4><p>Machine constructors become <code>internal</code>, so code outside the engine can't build a half-configured machine.</p></div>
 </div>
@@ -383,7 +380,7 @@ change it, and a mapper translates between them.</p>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
   <tbody>
-    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td><code>CipherSettingDto</code> (the Enigma shape, with a <code>revision</code>), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below). Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
+    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
     <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
     <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
   </tbody>
@@ -393,26 +390,26 @@ change it, and a mapper translates between them.</p>
   how settings are stored could break every client. Mapping at each edge keeps those changes local.</p>
 </div>
 
-<h3>Polymorphic settings <span class="badge planned">planned</span></h3>
-<p><code>CipherSettingDto</code> becomes an abstract base with the fields every setting has. Each type adds its own
+<h3>Polymorphic settings <span class="badge today">today</span></h3>
+<p><code>CipherSettingDto</code> is an abstract base with the fields every setting has. Each type adds its own
 fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
-<pre><code><span class="c">// Models/: planned, shortened.</span>
+<pre><code><span class="c">// Models/: shortened.</span>
 <span class="k">public abstract record</span> <span class="t">CipherSettingDto</span>(<span class="k">string</span>? Id, <span class="k">string</span> Type, <span class="k">string</span> Name, <span class="k">string</span>? Summary,
     <span class="t">DateOnly</span> Date, <span class="k">int</span>? Revision, <span class="k">string</span>? BypassCharacters);
 
-<span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);   <span class="c">// today's fields, unchanged on the wire</span>
-<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);</code></pre>
+<span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);
+<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);   <span class="c">// planned</span></code></pre>
 <ul>
-  <li><b>Existing clients keep working.</b> Today's Enigma JSON already carries <code>"type": "Enigma"</code>. A missing
-  <code>type</code> reads as <code>Enigma</code>, as it does today.</li>
+  <li><b>Existing clients keep working.</b> The Enigma's fields didn't change on the wire, and a missing
+  <code>type</code> still reads as <code>Enigma</code>. An unsupported one answers 400.</li>
   <li><b>One mapper per type.</b> Each subtype has its own conversion to and from its domain setting, next to its
   handlers.</li>
 </ul>
 <div class="plain"><b>Watch out: discriminator order</b>
   <p>In .NET 8, System.Text.Json's <code>[JsonPolymorphic]</code> requires the discriminator to be the <em>first</em>
-  property in the request body. Clients can't be relied on to send it first, so a small custom converter reads
-  <code>type</code> wherever it appears and then deserialises the right subtype. Phase 6 tests round trips with the
-  discriminator anywhere in the body.</p>
+  property in the request body. Clients can't be relied on to send it first, so a small custom converter,
+  <code>CipherSettingDtoConverter</code>, reads <code>type</code> wherever it appears and then deserialises the right
+  subtype. The tests send the discriminator first, last and not at all.</p>
 </div>
 
 <!-- ======================================================= CROSS-CUTTING -->
@@ -433,7 +430,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
   <tbody>
     <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Cipher types</b></td><td>Unit and integration tests for both types on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic DTO round trips, Caesar keys in both directions, and 404 for an unknown type.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, hidden documents of unsupported types, and 404 for an unknown type. Planned: the same for Caesar, with keys in both directions.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Architecture rules</b></td><td>ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge planned">planned</span></td></tr>
@@ -454,8 +451,8 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 └─ Tests/ unit · vectors · <em>contract suites</em><br>
 <br>
 <b>Conundrum.Api/</b> (today: conundrum-ui-angular.Server)<br>
-├─ Contracts/ V1 · V2 · <em>polymorphic settings</em> · Mapping<br>
-├─ <em>Ciphers/</em> <em>Enigma</em> · <em>Caesar</em> (catalog provider, keys handler, validator) · <em>CipherTypeRegistry</em><br>
+├─ Contracts/ V1 · V2 · polymorphic settings<br>
+├─ Ciphers/ CipherTypeRegistry · Enigma (mapper, catalog provider, keys handler) · <em>Caesar</em><br>
 ├─ Endpoints/ V1 · V2<br>
 ├─ Authentication/ · Users/ · Program.cs<br>
 <em>Conundrum.Infrastructure.Mongo/</em><br>
