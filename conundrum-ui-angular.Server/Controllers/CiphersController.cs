@@ -34,8 +34,8 @@ namespace conundrum_ui_angular.Server.Controllers
 
         /// <summary>
         /// Gets a type's reference data, in the type's own shape. For Enigma: every model with its rotors, Greek wheels
-        /// and reflectors, plus the Enigma-Uhr and UKW-D tables. The data only changes with a new server version, so
-        /// clients may cache it.
+        /// and reflectors, plus the Enigma-Uhr and UKW-D tables. For Caesar: ready-made alphabets. The data only changes
+        /// with a new server version, so clients may cache it.
         /// </summary>
         /// <param name="type">The cipher type, in any case.</param>
         /// <response code="404">The cipher type isn't supported.</response>
@@ -62,7 +62,8 @@ namespace conundrum_ui_angular.Server.Controllers
         /// <remarks>
         /// The body and the response are the type's own. Every type takes <c>input</c>, and either <c>setting</c> or
         /// <c>cipherSettingId</c> with an optional <c>revision</c>; Enigma adds <c>positions</c> and
-        /// <c>reflectorPosition</c>. Typing on a stored setting records today as its last-used date, but doesn't change
+        /// <c>reflectorPosition</c>; Caesar adds <c>position</c> and the required <c>direction</c>, <c>encrypt</c> or
+        /// <c>decrypt</c>. Typing on a stored setting records today as its last-used date, but doesn't change
         /// its revision.
         /// </remarks>
         /// <param name="type">The cipher type, in any case.</param>

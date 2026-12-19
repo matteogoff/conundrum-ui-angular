@@ -19,6 +19,7 @@ namespace conundrum_ui_angular.Server.Models
         /// For a model with a settable reflector: its window letter before the first key. Omit to start from the
         /// setting's own reflector position.
         /// </summary>
+        [StringLength(1, MinimumLength = 1, ErrorMessage = "The reflector position must be a single letter A-Z.")]
         [RegularExpression("^[A-Za-z]$", ErrorMessage = "The reflector position must be a single letter A-Z.")]
         public string? ReflectorPosition { get; set; }
     }

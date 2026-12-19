@@ -117,6 +117,27 @@ Content-Type: application/json
 
 { "cipherSettingId": "{{create.response.body.$.id}}", "positions": "ADU", "input": "HEL" }
 
+### The Caesar catalog: ready-made alphabets
+GET {{host}}/api/v2/ciphers/caesar/catalog
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Accept: application/json
+
+### Press keys on an inline Caesar machine (HELLO -> IGOPT; "decrypt" turns IGOPT back into HELLO)
+POST {{host}}/api/v2/ciphers/caesar/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "type": "Caesar", "date": "2026-12-18", "name": "Draft", "bypassCharacters": " ",
+    "map": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "startingPosition": "A"
+  },
+  "direction": "encrypt",
+  "input": "HELLO"
+}
+
 ### Delete the created setting
 DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}
 Authorization: Bearer {{token}}
