@@ -82,8 +82,8 @@ also listed under [Resolved questions](#resolved-questions).
 
 - **Core**:
   - Enigma: Phase 1 is built (accurate stepping, rings, catalog, strategies, traced encoding).
-  - Caesar: `CeasarMachine` encodes only (no `Decode`), has no validator or test vectors, and is spelt `Ceasar` in
-    every identifier. The persisted type is already `"Caesar"`.
+  - Caesar: `CaesarMachine` encodes only (no `Decode`) and has no validator or test vectors. (Its identifiers were
+    renamed from `Ceasar` on 2026-12-18; the persisted type was always `"Caesar"`.)
 - **Server**:
   - Phase 2 is built, but its routes are Enigma-only (`/api/v2/enigma/catalog`, `/api/v2/enigma/keys`). No client uses them yet.
   - `CipherSettingDto` is the Enigma shape. MongoDB already maps both `Enigma` and `Caesar` documents, but the API
@@ -160,8 +160,7 @@ Rename while no client uses the routes (Q22):
 ### Phase 2c: Caesar in Core and the API
 
 - **Core** (Core PR):
-  1. Rename `Ceasar` to `Caesar` in every identifier (project, namespace, classes) before more code depends on it (Q15).
-     Stored data doesn't change. Update Core's CLAUDE.md, which currently says not to fix the spelling.
+  1. ~~Rename `Ceasar` to `Caesar`~~: **done** 2026-12-18 (Core `dev` 2d168c6, PR #13 to `main`; app `main` 98e8e0a).
   2. Add `Decode`, which steps the offset the same way and inverts the map.
   3. Add a validator: `map` is a permutation of A–Z; `startingPosition` is a letter A–Z.
   4. Add test vectors, including encode → decode round trips and bypass characters.
@@ -344,11 +343,11 @@ From the [review doc](https://claude.ai/artifact/Ra7aRMxPNfH5sDYLVQXzaY), 2026-1
 16. Q13 Caesar variants → Core's progressive variant only, for now, with a `Decode`; the design stays open to more variants.
 17. Q17 Plug-ins → one federated remote per cipher type, named by `GET /api/v2/ciphers`. The app is a demo of complex software design.
 18. Q22 Routes → rename to `/api/v2/ciphers/{type}/…` now.
+19. Q15 Spelling → rename `Ceasar` to `Caesar` in Core; done 2026-12-18.
 
 Suggested answers in use until changed (the review doc lists them too):
 
-19. Q14 Other classical ciphers → none named; the contracts don't assume one letter in, one letter out.
-20. Q15 Spelling → rename `Ceasar` to `Caesar` in Core before the Caesar work.
+20. Q14 Other classical ciphers → none named; the contracts don't assume one letter in, one letter out.
 21. Q16 Caesar settings → `map` and `startingPosition`; a `variant` field arrives with the second variant.
 22. Q18 Where plug-ins live → settled by Q17; `cipher-kit` and `shared-domain` are federation singletons.
 23. Q19 Generic JSON Schema form → no; every type supplies its own components.
@@ -358,7 +357,7 @@ Suggested answers in use until changed (the review doc lists them too):
 
 ## Open questions
 
-None blocking. Change any of answers 19–26 in the review doc before the phase that uses it starts.
+None blocking. Change any of answers 20–26 in the review doc before the phase that uses it starts.
 
 ## Sources
 

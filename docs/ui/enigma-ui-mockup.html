@@ -790,7 +790,7 @@ function normaliseCfg(cfg) {
 if (typeof module !== 'undefined') module.exports = { uhrCode, uhrDecode, A, SETS, UKWS, ETW, MODELS, encodeChar, encodeMessage, stepState, startState, windowsOf, posString, startString, normaliseCfg, ukwDWiring, plugMaps, hasGreek, getWin, setWin, mod };
 </script>
 <script id="engine-caesar">
-// ===== Demo-only Caesar engine: Conundrum.Core's progressive CeasarMachine, plus the planned Decode. =====
+// ===== Demo-only Caesar engine: Conundrum.Core's progressive CaesarMachine, plus the planned Decode. =====
 // A setting is a 26-letter map, a starting position (a letter; A = offset 0) and bypass characters.
 // Before every letter the offset advances by one. Encrypt: out = map[(i + offset) mod 26].
 // Decrypt, after the same advance: i = (map.indexOf(c) - offset) mod 26. Bypass characters pass

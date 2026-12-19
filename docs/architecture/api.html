@@ -202,8 +202,8 @@ services.AddKeyedScoped&lt;<span class="t">ICipherKeysHandler</span>, <span clas
 <h3>Caesar, as Core implements it</h3>
 <p>A Caesar setting is a 26-letter substitution <code>map</code> and a <code>startingPosition</code> (A is offset 0). The
 offset advances by one before every letter, so the same plaintext letter encrypts differently each time. It is not
-reciprocal, so decrypting needs its own direction. Phase 2c adds to Core, in this order: rename <code>Ceasar</code> to
-<code>Caesar</code> in every identifier (stored data doesn't change), add <code>Decode</code>, add a validator, and add
+reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
+<code>Caesar</code> on 2026-12-18 (stored data didn't change). Phase 2c adds to Core: <code>Decode</code>, a validator, and
 test vectors including encode → decode round trips. The setting shape leaves room for a <code>variant</code> field when
 a second variant arrives.</p>
 
@@ -384,7 +384,7 @@ change it, and a mapper translates between them.</p>
   <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
   <tbody>
     <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td><code>CipherSettingDto</code> (the Enigma shape, with a <code>revision</code>), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below). Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
-    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CeasarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td><code>Ceasar</code> renamed <code>Caesar</code>. Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
+    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
     <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
   </tbody>
 </table></div>
