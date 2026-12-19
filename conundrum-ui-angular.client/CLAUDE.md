@@ -1,7 +1,8 @@
 # CLAUDE.md — conundrum-ui-angular.client
 
 Guidance for working in the Angular front end. See [README.md](README.md) for the
-architectural overview; this file focuses on conventions and how to add code.
+architectural overview; this file focuses on rules, conventions and how to add
+code.
 
 ## What this is
 
@@ -17,29 +18,169 @@ reimplement it here.
 
 - **Host** `conundrum-ui-angular.client` — root `src/`, `project.json`,
   `federation.config.mjs`, `public/federation.manifest.json`. Standalone
-  bootstrap (`src/bootstrap.ts` + `src/app/app.config.ts`). Owns navigation and
-  the root router; lazy-loads remotes. Dev port **50700** (HTTPS).
-- **Remote** `encryptDecrypt` — `apps/encrypt-decrypt/`. Exposes `./Routes`.
-  Dev port **50710**.
-- **Remote** `settingsConfig` — `apps/settings-config/`. Exposes `./Routes`.
-  Dev port **50720**.
+  bootstrap (`src/bootstrap.ts` + `src/app/app.config.ts`). Owns sign-in,
+  navigation and the root router; lazy-loads remotes. Dev port **50700** (HTTPS).
+- **Page remote** `encryptDecrypt` — `apps/encrypt-decrypt/`, the **Messages**
+  page (tabs, tape, `KeyQueue`, Paste mode). Exposes `./Routes`. Dev port
+  **50710**.
+- **Page remote** `settingsConfig` — `apps/settings-config/`, the **Settings**
+  page (saved settings, configurator, Test panel). Exposes `./Routes`. Dev port
+  **50720**.
 - **Cipher remotes** `cipherEnigma` (`apps/cipher-enigma/`, **50730**) and
   `cipherCaesar` (`apps/cipher-caesar/`, **50740**). Each exposes `./Plugin`:
   one `CipherPlugin` object with the type's configurator, machine view, summary,
-  defaults and keys body. Everything about one cipher lives here, models included.
+  defaults, start state and keys body. Everything about one cipher lives here,
+  models included.
 - **Library** `cipher-kit` (`@conundrum/cipher-kit`) — `libs/cipher-kit/`. The
-  plug-in contract, `CipherRegistry`, `CipherGateway`, the two host components,
-  the letter wheel, keyboard and segmented buttons, and the design tokens. See its
+  plug-in contract, `CipherRegistry`, `CipherGateway` / `HttpCipherGateway`,
+  `CipherRunner`, `MessageStarter`, the two host components, the letter wheel,
+  keyboard and segmented buttons, and the design tokens. See its
   [README](libs/cipher-kit/README.md).
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
-  `CipherSettingBase`, `CipherApiService`, `describeApiError`, and the Elf stores
-  (`CiphersRepository`, `SettingDraftRepository`). Re-exported from `src/index.ts`.
+  `CipherSettingBase`, the `Message` model, `CipherApiService`,
+  `describeApiError`, and the Elf stores behind `CiphersRepository`,
+  `MessagesRepository`, `SettingDraftRepository` and `WorkspaceService`.
+  Re-exported from `src/index.ts`.
 
-**Only a cipher's own remote knows that cipher.** The host, the pages and both
-libraries see a `type` string and a `CipherSettingBase`; they get the rest from
-`CipherRegistry.resolve(type)` or by rendering `<cipher-configurator-host>` /
-`<cipher-machine-host>`. Don't write `if (type === 'Enigma')` outside
-`apps/cipher-enigma`.
+## Architecture rules
+
+The cross-layer rules `X-1` to `X-10` are in the [root guide](../CLAUDE.md).
+These add to them; the sections below have the detail behind several. The ids
+are stable: cite them, add new ones at the end, and never renumber.
+
+### Structure
+
+- **U-1 Micro-frontends.** The host lazy-loads page remotes by name, and a
+  remote that fails to load is replaced by a fallback. *Violation:* a page
+  imported statically by the host; a remote in `tsconfig.base.json` paths.
+- **U-2 Only a cipher's own remote knows that cipher.** The host, the pages and
+  both libraries see a `type` string and a `CipherSettingBase`; they get the
+  rest from `CipherRegistry.resolve(type)` or by rendering
+  `<cipher-configurator-host>` / `<cipher-machine-host>`. *Violation:*
+  `if (type === 'Enigma')` outside `apps/cipher-enigma`; a cipher's model in a
+  library; a page importing a cipher remote.
+- **U-3 Opaque cipher data.** Keys, states, traces, catalogs, keys bodies and
+  `procedure` are `unknown` outside the plug-in. *Violation:* a page or store
+  reading inside a state or trace.
+- **U-4 No cipher maths** (X-2), cipher remotes included. `CipherGateway`
+  stays abstract so a browser engine could sit behind it one day; until then
+  every transformation is a server call.
+- **U-5 Federation singletons.** Every `federation.config.mjs` calls
+  `federationConfig()` from `federation.shared.mjs`, and `loadRemoteModule`
+  reaches `cipher-kit` through DI. *Violation:* an app with its own share
+  list; `cipher-kit` importing the federation runtime.
+- **U-6 Bootstrap indirection.** `main.ts` runs `initFederation` and only then
+  imports `bootstrap.ts`. *Violation:* Angular imported in `main.ts`.
+- **U-7 Store and facade.** The Elf stores live in `shared-domain`, and
+  components reach them only through the repositories, which expose signals.
+  Saved settings follow the server's answer, never the user's input.
+  *Violation:* a component importing a store; an optimistic update of saved
+  settings.
+- **U-8 One way to the server.** Exactly three classes inject `HttpClient`:
+  `CipherApiService` (settings CRUD), `HttpCipherGateway` (catalog and keys)
+  and `CipherRegistry` (the type list). A feature calls `CipherApiService`
+  (usually through `CiphersRepository`) or `CipherRunner`; a plug-in may call
+  `CipherGateway`. The base is the relative `/api`. *Violation:* `HttpClient`
+  anywhere else; an absolute API URL.
+- **U-9 Sign-in in the host only.** *Violation:* an `@azure/msal-*` import in
+  a remote or a library.
+- **U-10 Message lifecycle.** Start or re-key a message through
+  `MessageStarter`, and send its letters with `MessagesRepository.type`.
+  `KeyQueue` is the only code that sends a message's letters to the server,
+  one request in flight per message. Paste mode and the Settings Test panel
+  run text through `CipherRunner` and never change a message. A plug-in may
+  call `CipherGateway` for its own procedure (Enigma's message-key helper).
+  *Violation:* `MessagesRepository.open` called from a page; a second sender
+  for a message's letters.
+- **U-11 Versioned local persistence.** `WorkspaceService` saves messages to
+  localStorage per browser tab and account, and `SettingDraftRepository` keeps
+  the unsaved Settings form in sessionStorage. A changed saved shape raises
+  `VERSION` in `workspace.service.ts`. *Violation:* browser storage used
+  anywhere else (MSAL's own cache aside); a changed `Message` shape with the
+  same `VERSION`.
+- **U-12 Container and presentational.** Pages fetch, hold state and decide.
+  Plug-in parts and `cipher-kit` components take narrow signal inputs and emit
+  events. *Violation:* a presentational part injecting a repository; a whole
+  store object passed as an input.
+- **U-13 Standalone, OnPush, signals.** Standalone components, the default
+  OnPush, async state in signals, built-in control flow (`@if`, `@for` with
+  `track`). *Violation:* `standalone: false`, `ChangeDetectionStrategy.Default`,
+  `*ngIf`.
+- **U-14 Design tokens.** CSS, not SCSS. Colours come from the tokens in
+  `libs/cipher-kit/styles/theme.css` (`var(--panel)`, `var(--muted)`…); the
+  only literals are `transparent`, `currentColor` and `inherit`. A palette of
+  data colours is a set of tokens in that file. *Violation:* a literal colour
+  in a component style; a UI library dependency.
+- **U-15 Tagged boundaries.** Every project has a `type:` tag (`host`, `page`,
+  `cipher`, `lib`) and imports only `type:lib` projects, through the
+  `@conundrum/*` aliases. *Violation:* a deep import into `libs/*/src/...`; a
+  relative import across projects.
+- **U-16 Library direction.** `cipher-kit` may import `shared-domain`, never
+  the reverse. Lint doesn't check this one.
+- **U-17 The plug-in contract is a breaking surface.** A change to
+  `CipherPlugin` or its component interfaces updates both cipher remotes and
+  the made-up plug-ins in the specs in the same change.
+- **U-18 Specs use a made-up cipher.** Page and library specs never import a
+  real cipher remote.
+
+### Experience
+
+- **U-19 Explicit states.** Every screen has loading, empty, error and success
+  views, and buttons are disabled while a request runs. Results use
+  `role="status"` and errors `role="alert"`. *Violation:* an `@if` on data
+  with no loading or error branch; a double-submit path.
+- **U-20 Plain-language errors.** Problem details become one sentence through
+  `describeApiError`, with a fallback per action. *Violation:* a status code
+  or a raw error object in a template.
+- **U-21 Graceful degradation.** A page remote that can't load shows "This
+  feature is currently unavailable". A cipher whose remote can't load is
+  listed as "Not supported in this version": it can't be edited, it can be
+  deleted, and everything else keeps working. *Violation:* a load failure
+  that blanks the page or hides the setting.
+- **U-22 Settings first, then messages.** Only the Settings page creates or
+  changes a setting, and its Test panel never creates a message. A message
+  starts from a saved setting and keeps its own frozen copy. *Violation:* a
+  key edit on the Messages page; a message that reads the live setting.
+- **U-23 Start state, then locked.** A message's start state changes only
+  before its first letter. `locked` is derived from the tape, never stored,
+  and the page, the host component and the plug-in each refuse a change while
+  it is set. *Violation:* a stored `locked` flag; a path that moves the
+  wheels mid-message.
+- **U-24 Nothing is lost, nothing leaves the device.** The unsaved Settings
+  form survives a reload, and open messages survive closing the browser. No
+  message text is stored on the server. New persisted state fits the
+  persistence budget in [enigma-ui-state.md](../docs/ui/enigma-ui-state.md).
+- **U-25 Tabs don't fight.** Each browser tab holds a `navigator.locks` lock
+  on its own workspace. Changes to saved settings reach other tabs over
+  `BroadcastChannel('conundrum')` and raise a re-key notice. *Violation:*
+  message state shared between tabs; a silent re-key.
+- **U-26 Keyboard and screen reader.** Every pointer interaction has a
+  keyboard path; clicks land only on buttons and links; wheels are
+  spinbuttons; the tape is an `aria-live` region. *Violation:* a drag-only
+  control; a clickable `div`.
+- **U-27 Phones and motion.** Layouts fall to one column under 760 px, and
+  motion honours `prefers-reduced-motion` (`theme.css` switches it off).
+  *Violation:* a fixed width that breaks under 760 px; an animation that
+  ignores the setting.
+
+### Documented exceptions
+
+Gaps to fix, not to copy:
+
+- `plugboard.component.ts` in `apps/cipher-enigma` holds its 13 cable colours
+  and two `#000` as literals (U-14). They become tokens in `theme.css`.
+- The host's `src/` is linted with the root config only, which has no Angular
+  or template rules, so nothing checks U-13 there. The remotes and libraries
+  have `flat/angular` and `flat/angular-template`.
+
+### Planned direction
+
+Not rules yet, so don't flag their absence.
+
+- Lint restrictions for U-8, U-9, U-11 and U-16, and Angular lint for the
+  host.
+- A TypeScript engine in the browser is on hold (U-4); the `CipherGateway`
+  seam stays so one can be added behind it.
 
 ## Build targets (per app `project.json`)
 
@@ -57,7 +198,7 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
   `encryptDecrypt:esbuild:development`, `cipher-kit` uses
   `settingsConfig:esbuild:development`.
 
-## Native Federation rules (read before editing)
+## Native Federation (read before editing)
 
 - **Remote names are wired in three places** — keep them in sync:
   1. each remote's `federation.config.mjs` (`name` + `exposes`),
@@ -66,18 +207,20 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
   3. for a page, `loadRemoteModule('<name>', './Routes')` in
      `src/app/app.routes.ts`; for a cipher, the `remote` name the server gives
      its type (`AddCipher`, listed by `GET /api/v2/ciphers`).
+
+  A rename also touches the host's `serve.dependsOn` and the server's
+  `Dockerfile`.
 - **Never add a remote to `tsconfig.base.json` paths.** esbuild would bundle the
   remote into the host and federation would silently do nothing. Only workspace
   *libraries* belong there.
-- **Keep the `main.ts` → `bootstrap.ts` indirection.** `initFederation(...)` must
-  finish (import map loaded) before Angular is imported. New bootstrap logic goes
-  in `bootstrap.ts`.
-- **Shared singletons:** every `federation.config.mjs` calls `federationConfig()`
-  from `federation.shared.mjs`, which shares all packages and both workspace
-  libraries as singletons. Don't give an app its own list: a remote with its own
-  copy of `cipher-kit` or `shared-domain` gets an empty registry or store, with
-  no error. `ignoreUnusedDeps` is on, so a package is only shared by an app that
-  imports it — the host imports `CiphersRepository` and `provideCipherKit`, so it
+- **Keep the `main.ts` → `bootstrap.ts` indirection** (U-6). `initFederation(...)`
+  must finish (import map loaded) before Angular is imported. New bootstrap
+  logic goes in `bootstrap.ts`.
+- **Shared singletons** (U-5): `federationConfig()` shares all packages and both
+  workspace libraries as singletons. A remote with its own copy of `cipher-kit`
+  or `shared-domain` gets an empty registry or store, with no error.
+  `ignoreUnusedDeps` is on, so a package is only shared by an app that imports
+  it — the host imports `CiphersRepository` and `provideCipherKit`, so it
   publishes both libraries.
 - **`loadRemoteModule` reaches `cipher-kit` through DI**
   (`provideCipherKit({ loadRemoteModule })` in the app config). The federation
@@ -85,21 +228,18 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
 - A page remote exposes its feature through `remote-entry/entry.routes.ts`
   (`export const remoteRoutes`); the host loads exactly that and falls back to
   `RemoteUnavailableComponent` if the remote is down.
-- A cipher whose remote can't be loaded becomes **unsupported**: its settings are
-  listed but can't be edited, and everything else keeps working.
 
 ## Sign-in (Entra ID / MSAL)
 
-- **Host only.** `@azure/msal-angular` is configured in the host's
+- **Host only** (U-9). `@azure/msal-angular` is configured in the host's
   `src/app/app.config.ts` from `src/app/auth.config.ts`, which reads the ids
   from `src/app/auth.settings.ts` (SPA client id, `common` authority, API scope
   — none secret). That file keeps placeholders the Dockerfile fills in per
   environment; development builds (`npm start`, tests) swap in
   `auth.settings.development.ts`, which holds the local dev registrations
   (`infra/stacks/local`, redirect `https://localhost:50700/redirect`). Remotes load as lazy routes inside the
-  host, so their `CipherApiService` calls go through the host's `HttpClient` and
-  `MsalInterceptor`, which adds a token to every `/api/*` call. Don't import MSAL
-  in a remote or in `shared-domain`.
+  host, so their calls go through the host's `HttpClient` and
+  `MsalInterceptor`, which adds a token to every `/api/*` call.
 - **`MsalGuard`** protects both feature routes, so the first visit redirects to
   Microsoft sign-in. `AppComponent` completes redirects
   (`handleRedirectObservable`), sets the active account and offers Sign out.
@@ -111,39 +251,25 @@ libraries see a `type` string and a `CipherSettingBase`; they get the rest from
 
 ## Conventions
 
-- **Components are standalone** everywhere (host included) with `imports: [...]`,
-  and use Angular 22's default **OnPush** change detection — the lint rule
-  `prefer-on-push-component-change-detection` rejects opting out. Keep async
-  state in signals so OnPush re-renders.
-- **Templates:** modern control flow — `@for (x of xs; track x.id)`, `@if (...)`.
-- **Styles:** CSS, not SCSS. Use the tokens in `libs/cipher-kit/styles/theme.css`
-  (`var(--panel)`, `var(--muted)`…), not literal colours. That file also styles
-  the bare elements and is listed in every project's `styles`.
+- **Components** keep their template and styles inline (the host's
+  `AppComponent` aside), set ARIA through `host` metadata, and end long-lived
+  subscriptions with `takeUntilDestroyed`. Lint
+  (`prefer-on-push-component-change-detection`) rejects opting out of OnPush in
+  the remotes and libraries.
+- **Styles:** `theme.css` also styles the bare elements and is listed in every
+  project's `styles`.
 - **Selector prefixes:** `app` for the host and pages, `cipher` for cipher-kit,
   `enigma` / `caesar` for the cipher remotes.
-- **State:** local UI state in `signal(...)`; cross-app state goes through the Elf
-  stores in `shared-domain`: `CiphersRepository` (saved settings, kept in step
-  across browser tabs; not persisted), `MessagesRepository` (the open messages) and
-  `SettingDraftRepository` (the Settings page's unsaved form, in sessionStorage).
+- **State:** local UI state in `signal(...)`; cross-app state goes through the
+  repositories in `shared-domain`: `CiphersRepository` (saved settings, kept in
+  step across browser tabs; not persisted), `MessagesRepository` (the open
+  messages) and `SettingDraftRepository` (the Settings page's unsaved form).
+  The host opens `WorkspaceService` after sign-in. If the saved shape changes
+  and `VERSION` is raised, older workspaces are deleted unless you convert them.
   Design: [enigma-ui-state.md](../docs/ui/enigma-ui-state.md).
-- **Messages:** start or re-key one through `MessageStarter` in `cipher-kit`, never
-  `MessagesRepository.open` directly: the start state comes from the plug-in. Send
-  letters with `MessagesRepository.type`; only the Messages page's `KeyQueue` talks to
-  the server about them. Keep `key`, states, traces and `procedure` opaque outside the
-  plug-in. `WorkspaceService` saves messages to localStorage per browser tab and
-  account; the host opens it after sign-in. If the saved shape changes, raise its
-  `VERSION`: older workspaces are then deleted, unless you convert them.
 - **Enigma parts:** change a setting's model, reflector or rotors through
   `models/machine-parts.ts` in `apps/cipher-enigma`, which keeps it valid and leaves
   out the wirings; the server takes those from the model and refuses stale ones.
-- **HTTP:** never call `HttpClient` from a feature — add a method on
-  `CipherApiService` (and usually on `CiphersRepository`). Running a cipher goes
-  through `CipherRunner` (or `CipherGateway`, inside a plug-in). The API base is the
-  relative `/api`. Show server validation messages via `describeApiError`.
-- **Imports:** use the `@conundrum/shared-domain` and `@conundrum/cipher-kit`
-  aliases; never deep-import into `libs/*/src/...`.
-- **Boundaries:** every project has a `type:` tag (`host`, `page`, `cipher`,
-  `lib`) and lint lets each of them import only `type:lib` projects.
 
 ## How to add code
 
@@ -209,13 +335,3 @@ npx nx run-many -t lint         # ESLint
 > **Overrides:** `overrides` in `package.json` replaces the vulnerable
 > `minimatch`, `semver` and `undici` that Nx 23 pins. Remove them when moving to
 > an Nx version that ships the fixes (24.1.1 or later).
-
-## Don'ts
-
-- Don't add cipher/encryption logic to the client, cipher remotes included — it
-  belongs in `Conundrum.Core` behind the API.
-- Don't bypass the proxy with absolute API URLs.
-- Don't point a `test` target at the federation `build` target.
-- Don't rename a remote without updating its config, both manifests, the host
-  route (or, for a cipher, the server's `AddCipher` call), the host
-  `serve.dependsOn`, and the Dockerfile.
