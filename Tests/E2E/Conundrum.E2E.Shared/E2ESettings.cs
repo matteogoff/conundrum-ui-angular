@@ -21,6 +21,12 @@ namespace Conundrum.E2E.Shared
         /// </summary>
         public static bool Headed => Read("CONUNDRUM_E2E_HEADED") is "1" or "true";
 
+        /// <summary>
+        /// Signs the browser in as a test user, new for each scenario, when <c>CONUNDRUM_E2E_TEST_SIGN_IN</c> is
+        /// <c>1</c> or <c>true</c>. The API must run in the <c>Testing</c> environment.
+        /// </summary>
+        public static bool TestSignIn => Read("CONUNDRUM_E2E_TEST_SIGN_IN") is "1" or "true";
+
         private static string? Read(string name)
         {
             var value = Environment.GetEnvironmentVariable(name);
