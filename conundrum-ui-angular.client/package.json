@@ -16,7 +16,7 @@
     "@angular/forms": "22.1.8",
     "@angular/platform-browser": "22.1.8",
     "@angular/platform-browser-dynamic": "22.1.8",
-    "@angular/router": "22.1.8",
+    "@angular/router": "22.2.1",
     "@azure/msal-angular": "^6.4.0",
     "@azure/msal-browser": "^5.31.0",
     "@microsoft/applicationinsights-angularplugin-js": "^15.3.6",
