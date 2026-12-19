@@ -1,6 +1,6 @@
 # conundrum-ui-angular.Server
 
-The ASP.NET Core (.NET 8) Web API back end for **Conundrum**, a cipher-machine
+The ASP.NET Core (.NET 10) Web API back end for **Conundrum**, a cipher-machine
 simulator. It exposes HTTP endpoints for encoding text through Enigma machines,
 stores cipher settings in a document database, and serves the Angular
 micro-frontend app (`conundrum-ui-angular.client`) as static files.
@@ -19,7 +19,7 @@ solution; this project is the web/hosting/persistence layer that wraps it.
 
 ## Tech stack
 
-- ASP.NET Core Web API, **.NET 8**, nullable + implicit usings enabled.
+- ASP.NET Core Web API, **.NET 10**, nullable + implicit usings enabled.
 - **MongoDB.Driver 3** against local **MongoDB** or **Azure Cosmos DB for
   MongoDB** (`conundrumdb-dev` in Azure).
 - **Azure.Identity** + Key Vault configuration provider (optional `VaultUri`).

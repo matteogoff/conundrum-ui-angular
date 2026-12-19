@@ -15,7 +15,7 @@
 </nav>
 
 <h1>API design</h1>
-<p class="lead">The server side of Conundrum: an ASP.NET Core 8 web API in front of a cipher engine and a document
+<p class="lead">The server side of Conundrum: an ASP.NET Core 10 web API in front of a cipher engine and a document
 database. This page shows its components, follows a request through them, shows how each cipher type plugs in, and
 shows how SOLID and the factory pattern apply. Each section separates what is built today from what is planned.</p>
 <p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
@@ -409,7 +409,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
   handlers.</li>
 </ul>
 <div class="plain"><b>Watch out: discriminator order</b>
-  <p>In .NET 8, System.Text.Json's <code>[JsonPolymorphic]</code> requires the discriminator to be the <em>first</em>
+  <p>By default, System.Text.Json's <code>[JsonPolymorphic]</code> requires the discriminator to be the <em>first</em>
   property in the request body. Clients can't be relied on to send it first, so a small custom converter,
   <code>CipherSettingDtoConverter</code>, reads <code>type</code> wherever it appears and then deserialises the right
   subtype. The tests send the discriminator first, last and not at all.</p>

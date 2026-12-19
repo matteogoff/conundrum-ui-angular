@@ -7,6 +7,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using Swashbuckle.AspNetCore.Swagger;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 
 namespace Conundrum.Server.Tests.Integration
 {
@@ -335,8 +336,9 @@ namespace Conundrum.Server.Tests.Integration
             var document = scope.ServiceProvider.GetRequiredService<ISwaggerProvider>().GetSwagger("v1");
 
             // Assert
-            var body = document.Paths["/api/CipherSettings"].Operations[Microsoft.OpenApi.Models.OperationType.Post].RequestBody.Content["application/json"].Schema;
-            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto" }, body.OneOf.Select(s => s.Reference.Id));
+            var body = document.Paths["/api/CipherSettings"].Operations?[HttpMethod.Post].RequestBody?.Content?["application/json"].Schema;
+            Assert.NotNull(body?.OneOf);
+            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto" }, body.OneOf.Select(s => Assert.IsType<OpenApiSchemaReference>(s).Reference.Id));
         }
     }
 }
