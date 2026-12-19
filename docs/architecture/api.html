@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conundrum: API design</title>
-<meta name="description" content="The Conundrum API in detail: its components, how a request moves through them, SOLID with real code, factories and strategies, data models, security and tests.">
+<meta name="description" content="The Conundrum API in detail: its components, how a request moves through them, cipher types and keyed handlers, SOLID with real code, factories and strategies, data models, security and tests.">
 <link rel="stylesheet" href="arch.css">
 </head>
 <body class="arch">
@@ -16,13 +16,14 @@
 
 <h1>API design</h1>
 <p class="lead">The server side of Conundrum: an ASP.NET Core 8 web API in front of a cipher engine and a document
-database. This page shows its components, follows a request through them, and shows how SOLID and the factory pattern
-apply. Each section separates what is built today from what is planned.</p>
+database. This page shows its components, follows a request through them, shows how each cipher type plugs in, and
+shows how SOLID and the factory pattern apply. Each section separates what is built today from what is planned.</p>
 <p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
 <span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
 <nav class="toc" aria-label="On this page">
-  <a href="#components">Components</a><a href="#request">A request</a><a href="#solid">SOLID</a><a href="#factory">Factory and strategy</a>
-  <a href="#models">Data models</a><a href="#cross">Security and cross-cutting</a><a href="#tests">Tests and guardrails</a><a href="#layout">Planned layout</a>
+  <a href="#components">Components</a><a href="#request">A request</a><a href="#ciphers">Cipher types</a><a href="#solid">SOLID</a>
+  <a href="#factory">Factory and strategy</a><a href="#models">Data models</a><a href="#cross">Security and cross-cutting</a>
+  <a href="#tests">Tests and guardrails</a><a href="#layout">Planned layout</a>
 </nav>
 
 <!-- ======================================================= COMPONENTS -->
@@ -36,7 +37,7 @@ engine to do the work.</p>
   <div class="row" style="grid-template-columns:repeat(4,1fr); gap:48px 56px">
     <div class="node ext" id="a-client"><span class="tag">caller</span><b>Browser or test</b><small>Sends JSON with a sign-in token. Tests send an <code>X-Test-User</code> header instead.</small></div>
     <div class="node amber" id="a-pipe"><span class="tag">pipeline</span><b>Sign-in and gatekeeping</b><small>Validates the Entra ID token, requires a user id, then runs the first-visit filter.</small></div>
-    <div class="node hi" id="a-ctl"><span class="tag">Controllers/</span><b>Controllers</b><small><code>CipherSettingsController</code> (list, get, create, update, delete) and <code>EncryptController</code>.</small></div>
+    <div class="node hi" id="a-ctl"><span class="tag">Controllers/</span><b>Controllers</b><small><code>CipherSettingsController</code> (list, get, create, update, delete), <code>EncryptController</code>, and <code>EnigmaController</code> (<code>/api/v2/enigma</code>: catalog and keys).</small></div>
     <div class="node cyan" id="a-map"><span class="tag">Models/</span><b>Mapper</b><small><code>CipherSettingMapper</code>: wire shape ⇄ engine model, and validation on the way in.</small></div>
 
     <div class="node" id="a-root"><span class="tag">Program.cs</span><b>Composition root</b><small>The only place that picks concrete classes and wires them together.</small></div>
@@ -47,7 +48,7 @@ engine to do the work.</p>
     <div class="node ext" id="a-db"><span class="tag">MongoDB · Cosmos DB</span><b>Database</b><small>Collections <code>Ciphers</code> and <code>Users</code>.</small></div>
     <div class="node cyan" id="a-mongo"><span class="tag">Persistence/</span><b>MongoDB repositories</b><small>Implement the interfaces; storage mapping lives in <code>MongoMappings</code>.</small></div>
     <div class="node" id="a-cross"><span class="tag">injected wherever needed</span><b>Cross-cutting services</b><small><code>ICurrentUser</code> (who is calling), <code>TimeProvider</code> (today's date), validated options.</small></div>
-    <div class="node amber" id="a-engine"><span class="tag">Conundrum.Core</span><b>Engine</b><small><code>ICipherMachine</code>, <code>EnigmaMachine</code>, the setting validator and the shared model classes.</small></div>
+    <div class="node amber" id="a-engine"><span class="tag">Conundrum.Core</span><b>Engine</b><small><code>ICipherMachine</code>, <code>EnigmaMachine</code> with its parts and <code>EnigmaCatalog</code>, the setting validator and the shared model classes.</small></div>
   </div>
   <script type="application/json" class="edge-list">[
     {"from":"a-client","to":"a-pipe","type":"flow","label":"HTTPS"},
@@ -77,6 +78,7 @@ engine to do the work.</p>
     <tr><td><b>Mapper</b></td><td>Translating between the JSON shape and the engine's model; reporting what's wrong with bad input.</td><td>Storing or encrypting anything.</td></tr>
     <tr><td><b>Repository</b></td><td>Storing and finding settings, always for one owner.</td><td>Deciding whether a request is allowed.</td></tr>
     <tr><td><b>Engine</b></td><td>Building a machine from a setting and running text through it.</td><td>Anything about people, HTTP or storage.</td></tr>
+    <tr><td><b>Keyed handler</b> <span class="badge planned">planned</span></td><td>Everything specific to one cipher type: its catalog, its key presses, its validation.</td><td>Choosing which type a request is for; knowing about other types.</td></tr>
     <tr><td><b>Composition root</b></td><td>Choosing which concrete class fills each interface.</td><td>Any work at request time.</td></tr>
   </tbody>
 </table></div>
@@ -93,12 +95,117 @@ engine to do the work.</p>
     <div class="node be"><b>Map and validate</b><small><code>TryToDomain</code> builds the engine model. Problems → 400 listing each one.</small></div>
     <div class="node be"><b>Check the limit</b><small>At the per-person cap (50 by default) → 409 with an explanation.</small></div>
     <div class="node be"><b>Set the owner</b><small>Owner = the caller. The body can't choose someone else.</small></div>
-    <div class="node db"><b>Store</b><small>The repository inserts the document and returns it with its new id.</small></div>
+    <div class="node db"><b>Store</b><small>The repository inserts the document at revision 1 and returns it with its new id.</small></div>
     <div class="node fe"><b>201 Created</b><small>Mapped back to JSON, with a <code>Location</code> header.</small></div>
   </div>
 </div>
 <p>Errors use the standard <a href="https://www.rfc-editor.org/rfc/rfc9457">problem details</a> format, so the UI can show
-a useful message without knowing which endpoint failed.</p>
+a useful message without knowing which endpoint failed. An update carries the revision the client loaded; if the
+setting has been saved since, the answer is 409 and nothing is saved.</p>
+
+<!-- ======================================================= CIPHER TYPES -->
+<h2 id="ciphers">Cipher types and routes <span class="badge planned">planned</span></h2>
+<p>The API serves two cipher types, <b>Enigma</b> and <b>Caesar</b>, and is built so a third is new classes, not edits.
+The client asks the server which types exist, and each route names its type in the URL.</p>
+
+<h3>Routes</h3>
+<p>Today's version 2 routes are Enigma-only. Phase 2a renames them while no client uses them yet.</p>
+<div class="table-scroll"><table>
+  <thead><tr><th style="width:34%">Today <span class="badge today">today</span></th><th style="width:34%">Planned <span class="badge planned">planned</span></th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td></td><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
+    <tr><td><code>GET /api/v2/enigma/catalog</code></td><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: presets such as the identity alphabet.</td></tr>
+    <tr><td><code>POST /api/v2/enigma/keys</code></td><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
+    <tr><td><code>/api/ciphersettings</code></td><td><code>/api/ciphersettings</code></td><td>Same route. Accepts and returns settings of every supported type.</td></tr>
+    <tr><td><code>POST /api/encrypt</code></td><td><code>POST /api/encrypt</code></td><td>Same route, and stays Enigma-only.</td></tr>
+  </tbody>
+</table></div>
+<p><code>{type}</code> is the setting discriminator (<code>Enigma</code>, <code>Caesar</code>), matched case-insensitively.
+An unknown type answers 404 with a problem details body.</p>
+<pre><code><span class="c">// GET /api/v2/ciphers</span>
+[
+  { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>, <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> },
+  { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
+]</code></pre>
+<p><code>remote</code> is the client's federation remote name. The client's own manifest maps it to a URL per
+environment, so the server never knows where the client is deployed. <code>reciprocal</code> tells the client whether the
+same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar).</p>
+
+<h3>One handler per type: keyed DI</h3>
+<div class="plain"><b>In plain terms</b>
+  <p>A row of labelled hooks. Each cipher type hangs its three tools on its own hook. The waiter reads the label on the
+  order and takes the tools from that hook. A new cipher is a new hook; nobody rearranges the old ones.</p>
+</div>
+<p>Each type registers three handlers under its name. The route's <code>{type}</code> picks them. A
+<code>CipherTypeRegistry</code> holds the registered descriptors and builds the <code>GET /api/v2/ciphers</code> list.</p>
+
+<div class="diagram" id="d-keyed">
+  <svg class="edges"></svg><span class="cap">fig 3 · planned keyed handlers</span>
+  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
+    <div class="node ext" id="k-call"><span class="tag">caller</span><b>A v2 request</b><small><code>POST /api/v2/ciphers/Caesar/keys</code>, or <code>…/catalog</code>.</small></div>
+    <div class="arr" data-type="flow" data-label="{type}"></div>
+    <div class="node hi" id="k-ctl"><span class="tag">Controllers/</span><b>v2 ciphers controller</b><small>Translates HTTP only. Asks the registry for the type, then resolves that type's handler.</small></div>
+    <div class="arr" data-dir="r" data-label="known type?"></div>
+    <div class="node planned" id="k-reg"><span class="tag">CipherTypeRegistry</span><b>Type registry</b><small>The registered descriptors. Unknown type → 404. Also answers <code>GET /api/v2/ciphers</code>.</small></div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px; margin-top:44px">
+    <div class="node group" id="k-enigma"><b>key "Enigma"</b>
+      <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
+        <div class="node planned"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small>Models, rotors, reflectors, Uhr table.</small></div>
+        <div class="node planned"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>EnigmaKeysHandler</code>: today's keys logic.</small></div>
+        <div class="node planned"><span class="tag">ICipherSettingValidator</span><b>Validator</b><small>Wraps Core's Enigma validator.</small></div>
+      </div>
+    </div>
+    <div class="node group" id="k-caesar"><b>key "Caesar"</b>
+      <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
+        <div class="node planned"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small><code>CaesarCatalogProvider</code>: presets.</small></div>
+        <div class="node planned"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>CaesarKeysHandler</code>: encrypt or decrypt.</small></div>
+        <div class="node planned"><span class="tag">ICipherSettingValidator</span><b>Validator</b><small><code>map</code> is a permutation of A–Z.</small></div>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px; margin-top:44px">
+    <div class="node amber" id="k-core-e"><span class="tag">Conundrum.Core</span><b>Enigma engine</b><small><code>EnigmaMachine</code>, <code>EnigmaCatalog</code>, traced encoding.</small></div>
+    <div class="node amber" id="k-core-c"><span class="tag">Conundrum.Core</span><b>Caesar engine</b><small><code>CaesarMachine</code> with <code>Encode</code> and a new <code>Decode</code>.</small></div>
+  </div>
+  <script type="application/json" class="edge-list">[
+    {"from":"k-ctl","to":"k-enigma","type":"load","label":"resolved by key"},
+    {"from":"k-ctl","to":"k-caesar","type":"load"},
+    {"from":"k-enigma","to":"k-core-e","label":"calls"},
+    {"from":"k-caesar","to":"k-core-c","label":"calls"}
+  ]</script>
+</div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="load"></i>resolved by key from DI</span><span><i class="box"></i>planned</span></div>
+
+<pre><code><span class="c">// Program.cs: planned. One registration per type and interface, keyed by the setting discriminator.</span>
+services.AddKeyedScoped&lt;<span class="t">ICipherCatalogProvider</span>, <span class="t">EnigmaCatalogProvider</span>&gt;(<span class="s">"Enigma"</span>);
+services.AddKeyedScoped&lt;<span class="t">ICipherKeysHandler</span>, <span class="t">EnigmaKeysHandler</span>&gt;(<span class="s">"Enigma"</span>);
+services.AddKeyedScoped&lt;<span class="t">ICipherCatalogProvider</span>, <span class="t">CaesarCatalogProvider</span>&gt;(<span class="s">"Caesar"</span>);
+services.AddKeyedScoped&lt;<span class="t">ICipherKeysHandler</span>, <span class="t">CaesarKeysHandler</span>&gt;(<span class="s">"Caesar"</span>);
+<span class="c">// …and an ICipherSettingValidator for each type.</span>
+
+<span class="c">// In the controller (shortened): no switch on the type, just a lookup by key.</span>
+<span class="k">var</span> handler = provider.GetRequiredKeyedService&lt;<span class="t">ICipherKeysHandler</span>&gt;(canonicalType);</code></pre>
+<ul>
+  <li><b>Each handler owns its body.</b> The keys request and response stay per type. Enigma's is today's: positions in,
+  steps with the signal path out. Caesar's request is <code>{ cipherSettingId? | setting?, revision?, position?,
+  direction: "encrypt" | "decrypt", input }</code>, and its response is <code>{ steps: [{ input, output, position }],
+  position }</code>, where <code>position</code> is the current offset letter.</li>
+  <li><b>The client passes bodies through.</b> Its gateway sends the body untyped; the cipher's plug-in builds and reads
+  it. See the <a href="ux.html#plugins">UX page</a>.</li>
+  <li><b>Validation before save or use.</b> <code>/api/ciphersettings</code> and an inline setting on <code>…/keys</code>
+  both go through the type's <code>ICipherSettingValidator</code>.</li>
+  <li><b>All encryption runs here.</b> Every key press goes through Core on the server. The client has no engine of its
+  own.</li>
+</ul>
+
+<h3>Caesar, as Core implements it</h3>
+<p>A Caesar setting is a 26-letter substitution <code>map</code> and a <code>startingPosition</code> (A is offset 0). The
+offset advances by one before every letter, so the same plaintext letter encrypts differently each time. It is not
+reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
+<code>Caesar</code> on 2026-12-18 (stored data didn't change). Phase 2c adds to Core: <code>Decode</code>, a validator, and
+test vectors including encode → decode round trips. The setting shape leaves room for a <code>variant</code> field when
+a second variant arrives.</p>
 
 <!-- ======================================================= SOLID -->
 <h2 id="solid">SOLID in the API</h2>
@@ -107,13 +214,17 @@ a useful message without knowing which endpoint failed.</p>
 <h3><span class="letter">S</span>Single responsibility <span class="badge partly">partly</span></h3>
 <p><b>Today:</b> the jobs are split as in the table above. Controllers translate HTTP, <code>CipherSettingMapper</code>
 translates data, repositories store, and <code>UserProvisioner</code> handles first visits and nothing else.</p>
-<p><b>Gap:</b> <code>EncryptController</code> also decides <em>which</em> machine to build and builds it. That's a second
-job. <b>Planned:</b> a use-case handler (<code>EncodeMessageHandler</code>) owns that decision, and the controller goes
-back to translating HTTP only.</p>
+<p><b>Gap:</b> <code>EncryptController</code> also decides <em>which</em> machine to build and builds it.
+<code>EnigmaController</code> does the same for key presses, and also checks revisions and applies positions. Those are
+second jobs. <b>Planned:</b> the keys logic moves into <code>EnigmaKeysHandler</code>, and the v2 controller goes back to
+translating HTTP and picking the handler by <code>{type}</code>. <code>/api/encrypt</code> keeps its controller and stays
+Enigma-only.</p>
 
-<h3><span class="letter">O</span>Open / closed <span class="badge planned">planned</span></h3>
-<p><b>Gap today:</b> adding a preset or a machine type means editing existing code. Two places branch on the kind of
-machine:</p>
+<h3><span class="letter">O</span>Open / closed <span class="badge partly">partly</span></h3>
+<p><b>Today:</b> Enigma machine models are data. Core's <code>EnigmaCatalog</code> lists each model and the parts it
+uses, so a new model is a new catalog entry.</p>
+<p><b>Gap:</b> adding a preset or a cipher type means editing existing code. Three places branch on the kind of
+setting:</p>
 <pre><code><span class="c">// Factory/EnigmaMachineFactory.cs: every new preset is another case</span>
 <span class="k">return</span> preset <span class="k">switch</span>
 {
@@ -125,10 +236,13 @@ machine:</p>
 <span class="c">// Controllers/EncryptController.cs: only knows how to build an Enigma</span>
 cipher = <span class="k">string</span>.IsNullOrEmpty(request.CipherSettingId)
     ? EnigmaMachineFactory.Create(EnigmaPreset.OneRotor)
-    : <span class="k">new</span> <span class="t">EnigmaMachine</span>(setting);</code></pre>
-<p><b>Planned:</b> presets and machine models become <em>data</em> in a catalog, and each machine type has its own
-factory registered at start-up. A new model is a new catalog entry; a new machine type is a new factory class. Neither
-edits existing code. See <a href="#factory">Factory and strategy</a>.</p>
+    : <span class="k">new</span> <span class="t">EnigmaMachine</span>(setting);
+
+<span class="c">// Models/CipherSettingMapper.cs: CipherSettingDto is the Enigma shape, and any other type is refused</span>
+<span class="k">public static bool</span> TryToDomain(<span class="t">CipherSettingDto</span> dto, <span class="k">out</span> <span class="t">EnigmaMachineSetting</span>? setting, …)</code></pre>
+<p><b>Planned:</b> a new cipher type is new classes only: a setting DTO subtype, three keyed handlers, a descriptor, and a
+client remote. Its presets come from its catalog provider. Nothing in the controllers changes. See
+<a href="#ciphers">Cipher types</a> and <a href="#models">Data models</a>.</p>
 
 <h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>
 <p><b>Today:</b> the unit tests swap MongoDB for <code>InMemoryCipherSettingsRepository</code>, and the controllers can't
@@ -136,7 +250,7 @@ tell the difference. That only works because both honour the same promises, writ
 example, another person's setting “behaves as if it does not exist”. The integration tests then run the real MongoDB
 repository against a throwaway database to prove it keeps those promises too.</p>
 <p><b>Planned:</b> one shared set of contract tests that every implementation of an interface must pass, so a new
-storage back end or engine part can't quietly break a promise.</p>
+storage back end, engine part or cipher handler can't quietly break a promise.</p>
 
 <h3><span class="letter">I</span>Interface segregation <span class="badge partly">partly</span></h3>
 <p><b>Today:</b> code that needs to know who's calling depends on a three-property interface, not on the whole web
@@ -149,7 +263,8 @@ request:</p>
 }</code></pre>
 <p><b>Gap:</b> the engine's <code>ICipherMachine</code> mixes encoding with reporting the machine's settings and
 positions. <b>Planned:</b> a machine interface that only presses keys, with building, validating and tracing as separate
-small interfaces.</p>
+small interfaces. The three keyed handler interfaces follow the same idea: catalog, keys and validation are separate, so
+a type can be given each one on its own.</p>
 
 <h3><span class="letter">D</span>Dependency inversion <span class="badge today">today</span></h3>
 <p><b>Today:</b> controllers ask for interfaces in their constructors. Only <code>Program.cs</code> knows that “settings
@@ -172,8 +287,9 @@ builder.Services.AddScoped&lt;<span class="t">ICurrentUser</span>, <span class="
 builder.Services.AddSingleton&lt;<span class="t">ICipherSettingsRepository</span>, <span class="t">MongoCipherSettingsRepository</span>&gt;();
 builder.Services.AddSingleton(<span class="t">TimeProvider</span>.System);</code></pre>
 <p class="muted" style="font-size:13px">The real controller uses a classic constructor; it's shown in short form here.</p>
-<p><b>Planned:</b> an Application layer that owns these interfaces (“ports”), so the rules depend on nothing but
-themselves, and the web and database projects plug in from outside.</p>
+<p><b>Planned:</b> the v2 controller depends on the handler interfaces and never on a concrete cipher. Later, an
+Application layer owns these interfaces (“ports”), so the rules depend on nothing but themselves, and the web and
+database projects plug in from outside.</p>
 
 <!-- ======================================================= FACTORY -->
 <h2 id="factory">Factory and strategy</h2>
@@ -182,43 +298,45 @@ themselves, and the web and database projects plug in from outside.</p>
   “a machine like this” and gets a ready-to-use one. A <b>strategy</b> is one interchangeable part behind a standard
   socket. The factory reads a parts list and plugs the right part into each socket.</p>
 </div>
+<p>Strategy works at two levels. Per cipher type, the keyed handlers above pick everything type-specific. Inside the
+Enigma engine, each way the historical models differ is a part behind its own interface.</p>
 
 <h3>Today <span class="badge partly">partly</span></h3>
-<p><code>EnigmaMachineFactory</code> is a small static factory. It builds the two built-in presets for anonymous
-encoding, and the start-up seeder uses it to create the starter settings everyone receives. A machine for a
-<em>saved</em> setting is built directly with <code>new EnigmaMachine(setting)</code>, and the machine builds its own
-parts inside its constructor.</p>
-<p>That works for one machine type with fixed behaviour. It stops working once machines differ in how they behave, which
-the historical models do. You'd end up with <code>if (model == …)</code> checks scattered through the engine.</p>
+<p>Core's Enigma engine has its parts as interfaces: <code>IEntryWheel</code>, <code>IStepper</code>,
+<code>IReflector</code> and <code>IPlugboard</code>. <code>EnigmaCatalog</code> lists each model and which parts it uses.
+The <code>EnigmaMachine</code> constructor reads the model's definition from the catalog and picks the parts with a
+static lookup, such as <code>Steppers.For(kind)</code>. So the models are data, and no <code>if (model == …)</code>
+checks are scattered through the engine.</p>
+<p><code>EnigmaMachineFactory</code> is a small static factory in the server. It builds the two built-in presets for
+anonymous encoding, and the start-up seeder uses it to create the starter settings everyone receives. A machine for a
+<em>saved</em> setting is built directly with <code>new EnigmaMachine(setting)</code>.</p>
 
 <h3>Planned <span class="badge planned">planned</span></h3>
-<p>Every way the machines differ becomes a separate part with its own small interface. A catalog lists, for each model,
-which version of each part it uses. The factory reads the list and asks dependency injection for each part by name.</p>
+<p>A machine factory becomes the only code that builds a machine. It reads the catalog's parts list and asks dependency
+injection for each part by name, so a new part is a new registered class rather than another case in a static lookup.</p>
 
 <div class="diagram" id="d-factory">
-  <svg class="edges"></svg><span class="cap">fig 3 · planned factory and strategies</span>
-  <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
-    <div class="node hi" id="f-handler"><span class="tag">use case</span><b>Encode a message</b><small>Needs a machine for a setting. Knows nothing about models or parts.</small></div>
-    <div class="arr" data-type="flow" data-label="get me a machine&#10;for this setting"></div>
-    <div class="node hi" id="f-resolver"><span class="tag">IMachineFactoryResolver</span><b>Factory picker</b><small>Finds the factory that supports this kind of setting: Enigma, Caesar or a future one.</small></div>
-    <div class="arr" data-dir="l" data-label="parts list"></div>
-    <div class="node planned" id="f-catalog"><span class="tag">ICatalog · data</span><b>Catalog</b><small>For each model: which part goes in each socket. Adding a model means adding an entry here.</small></div>
+  <svg class="edges"></svg><span class="cap">fig 4 · planned factory and strategies (Enigma)</span>
+  <div class="row" style="grid-template-columns:1fr 1fr 1fr; gap:18px 40px">
+    <div class="node hi" id="f-handler"><span class="tag">ICipherKeysHandler · "Enigma"</span><b>Enigma keys handler</b><small>Needs a machine for a setting. Knows nothing about models or parts.</small></div>
+    <div></div>
+    <div class="node" id="f-catalog"><span class="tag">EnigmaCatalog · data</span><b>Catalog</b><small>For each model: which part goes in each socket. Adding a model means adding an entry here.</small></div>
   </div>
   <div class="row" style="grid-template-columns:1fr; margin-top:40px">
-    <div class="node amber" id="f-factory"><span class="tag">IMachineFactory&lt;TSetting, TMachine&gt;</span><b>Machine factory</b><small>Validates the setting, then for each socket asks DI for the part the catalog names. The only code allowed to construct a machine.</small></div>
+    <div class="node planned" id="f-factory"><span class="tag">IMachineFactory&lt;TSetting, TMachine&gt;</span><b>Machine factory</b><small>Validates the setting, then for each socket asks DI for the part the catalog names. The only code allowed to construct a machine.</small></div>
   </div>
   <div class="row" style="grid-template-columns:repeat(5,1fr); gap:18px 20px; margin-top:40px">
     <div class="node" id="f-p1"><span class="tag">IEntryWheel</span><b>Input order</b><small>How the keys connect to the wiring.</small></div>
-    <div class="node" id="f-p2"><span class="tag">IRotorBank</span><b>Moving wiring</b><small>The parts that scramble each letter.</small></div>
-    <div class="node" id="f-p3"><span class="tag">IStepper</span><b>Movement rule</b><small>Which parts move after each key press.</small></div>
+    <div class="node" id="f-p2"><span class="tag">Rotor</span><b>Moving wiring</b><small>The parts that scramble each letter.</small></div>
+    <div class="node" id="f-p3"><span class="tag">IStepper</span><b>Movement rule</b><small>Which parts move on each key press: levers or cog wheels.</small></div>
     <div class="node" id="f-p4"><span class="tag">IReflector</span><b>Return path</b><small>Sends the signal back through the wiring.</small></div>
     <div class="node" id="f-p5"><span class="tag">IPlugboard</span><b>Front swaps</b><small>Optional letter swaps before and after.</small></div>
   </div>
   <div class="row" style="grid-template-columns:1fr; margin-top:40px">
-    <div class="node" id="f-machine"><span class="tag">sealed · internal constructor</span><b>Assembled machine</b><small>Presses a key by passing it through each part in turn. Contains no model-specific code at all.</small></div>
+    <div class="node" id="f-machine"><span class="tag">EnigmaMachine</span><b>Assembled machine</b><small>Presses a key by passing it through each part in turn. Contains no model-specific code. Planned: an internal constructor, so only the factory builds one.</small></div>
   </div>
   <script type="application/json" class="edge-list">[
-    {"from":"f-resolver","to":"f-factory","type":"flow","label":"Create(setting)"},
+    {"from":"f-handler","to":"f-factory","type":"flow","label":"Create(setting)"},
     {"from":"f-catalog","to":"f-factory","label":"part names"},
     {"from":"f-factory","to":"f-p1","type":"load"},{"from":"f-factory","to":"f-p2","type":"load"},
     {"from":"f-factory","to":"f-p3","type":"load","label":"looked up by name"},
@@ -231,27 +349,30 @@ which version of each part it uses. The factory reads the list and asks dependen
 
 <p>In code, each socket is an interface, each part is a class registered under a name, and the factory is the only
 caller:</p>
-<pre><code><span class="c">// The contracts: a machine, a factory, and one of the sockets.</span>
-<span class="k">public interface</span> <span class="t">IMachineFactory</span>&lt;<span class="k">in</span> TSetting, <span class="k">out</span> TMachine&gt;
+<pre><code><span class="c">// Today, in Core: one of the sockets.</span>
+<span class="k">public interface</span> <span class="t">IStepper</span>
 {
-    <span class="k">bool</span> Supports(<span class="t">ICipherSetting</span> setting);
-    TMachine Create(TSetting setting);
+    <span class="t">StepperKind</span> Kind { <span class="k">get</span>; }
+    <span class="t">StepResult</span> Advance(<span class="t">IReadOnlyList</span>&lt;<span class="t">Rotor</span>&gt; rotors, <span class="t">IReflector</span> reflector);
 }
-<span class="k">public interface</span> <span class="t">IStepper</span> { <span class="t">Positions</span> Advance(<span class="t">Positions</span> current); }
 
-<span class="c">// Program.cs: parts are registered under a name. The catalog says which name each model uses.</span>
+<span class="c">// Planned: the factory contract.</span>
+<span class="k">public interface</span> <span class="t">IMachineFactory</span>&lt;<span class="k">in</span> TSetting, <span class="k">out</span> TMachine&gt; { TMachine Create(TSetting setting); }
+
+<span class="c">// Planned, Program.cs: parts are registered under a name. The catalog says which name each model uses.</span>
 services.AddKeyedSingleton&lt;<span class="t">IStepper</span>, <span class="t">LeverStepper</span>&gt;(<span class="t">StepperKind</span>.Lever);
 services.AddKeyedSingleton&lt;<span class="t">IStepper</span>, <span class="t">CogWheelStepper</span>&gt;(<span class="t">StepperKind</span>.CogWheel);
-services.AddSingleton&lt;<span class="t">IMachineFactory</span>&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">IEnigmaMachine</span>&gt;, <span class="t">EnigmaMachineFactory</span>&gt;();
+services.AddSingleton&lt;<span class="t">IMachineFactory</span>&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">EnigmaMachine</span>&gt;, <span class="t">EnigmaMachineFactory</span>&gt;();
 
 <span class="c">// Inside the factory: no switch on the model, just a lookup by the name the catalog gives.</span>
-<span class="k">var</span> stepper = provider.GetRequiredKeyedService&lt;<span class="t">IStepper</span>&gt;(definition.Stepper);</code></pre>
+<span class="k">var</span> stepper = provider.GetRequiredKeyedService&lt;<span class="t">IStepper</span>&gt;(definition.Stepping);</code></pre>
 
 <h3>Why it's worth it</h3>
 <div class="cols">
-  <div class="card"><h4>New models are data</h4><p>Supporting another historical model is usually one catalog entry, and at most one new part class.</p></div>
-  <div class="card"><h4>Each part is tested alone</h4><p>Every part passes a shared contract test, plus known-good test messages for each model. A bug is pinned to one small class.</p></div>
-  <div class="card"><h4>Nobody can skip the factory</h4><p>Machine constructors are <code>internal</code>, so code outside the engine can't build a half-configured machine.</p></div>
+  <div class="card"><h4>New models are data <span class="badge today">today</span></h4><p>Supporting another historical model is usually one catalog entry, and at most one new part class.</p></div>
+  <div class="card"><h4>New cipher types are classes <span class="badge planned">planned</span></h4><p>A new type registers its own catalog, keys and validator handlers. The controllers and the other types don't change.</p></div>
+  <div class="card"><h4>Each part is tested alone</h4><p>Known-good test messages for each model run in Core today. Planned: every part also passes a shared contract test, so a bug is pinned to one small class.</p></div>
+  <div class="card"><h4>Nobody can skip the factory <span class="badge planned">planned</span></h4><p>Machine constructors become <code>internal</code>, so code outside the engine can't build a half-configured machine.</p></div>
 </div>
 <p class="muted">The parts themselves, and which models use which, are in the <a href="../ui/enigma-models-reference.md">models reference</a>.</p>
 
@@ -262,14 +383,36 @@ change it, and a mapper translates between them.</p>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
   <tbody>
-    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td><code>CipherSettingDto</code> and the encode request and response, in <code>Models/</code>.</td><td>Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
-    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
-    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
+    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td><code>CipherSettingDto</code> (the Enigma shape, with a <code>revision</code>), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below). Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
+    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
+    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
   </tbody>
 </table></div>
 <div class="plain"><b>Why three shapes?</b>
   <p>The order ticket, the recipe and the stock list change for different reasons. If one shape served all three, changing
   how settings are stored could break every client. Mapping at each edge keeps those changes local.</p>
+</div>
+
+<h3>Polymorphic settings <span class="badge planned">planned</span></h3>
+<p><code>CipherSettingDto</code> becomes an abstract base with the fields every setting has. Each type adds its own
+fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
+<pre><code><span class="c">// Models/: planned, shortened.</span>
+<span class="k">public abstract record</span> <span class="t">CipherSettingDto</span>(<span class="k">string</span>? Id, <span class="k">string</span> Type, <span class="k">string</span> Name, <span class="k">string</span>? Summary,
+    <span class="t">DateOnly</span> Date, <span class="k">int</span>? Revision, <span class="k">string</span>? BypassCharacters);
+
+<span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);   <span class="c">// today's fields, unchanged on the wire</span>
+<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);</code></pre>
+<ul>
+  <li><b>Existing clients keep working.</b> Today's Enigma JSON already carries <code>"type": "Enigma"</code>. A missing
+  <code>type</code> reads as <code>Enigma</code>, as it does today.</li>
+  <li><b>One mapper per type.</b> Each subtype has its own conversion to and from its domain setting, next to its
+  handlers.</li>
+</ul>
+<div class="plain"><b>Watch out: discriminator order</b>
+  <p>In .NET 8, System.Text.Json's <code>[JsonPolymorphic]</code> requires the discriminator to be the <em>first</em>
+  property in the request body. Clients can't be relied on to send it first, so a small custom converter reads
+  <code>type</code> wherever it appears and then deserialises the right subtype. Phase 6 tests round trips with the
+  discriminator anywhere in the body.</p>
 </div>
 
 <!-- ======================================================= CROSS-CUTTING -->
@@ -280,7 +423,7 @@ change it, and a mapper translates between them.</p>
   <div class="card"><h4>First visit, exactly once</h4><p>Creating the user record acts as a lock, so only one request copies the starter settings, even across servers.</p></div>
   <div class="card"><h4>Configuration fails fast</h4><p>Options are validated at start-up, and the server refuses to start without its sign-in client id or database connection.</p></div>
   <div class="card"><h4>Secrets outside the code</h4><p>Connection strings come from Azure Key Vault, user secrets or environment variables, never from committed files.</p></div>
-  <div class="card"><h4>Consistent errors</h4><p>Validation, limit and unexpected errors all return problem details; telemetry goes to Application Insights.</p></div>
+  <div class="card"><h4>Consistent errors</h4><p>Validation, limit, conflict and unexpected errors all return problem details; telemetry goes to Application Insights.</p></div>
 </div>
 
 <!-- ======================================================= TESTS -->
@@ -290,6 +433,7 @@ change it, and a mapper translates between them.</p>
   <tbody>
     <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Cipher types</b></td><td>Unit and integration tests for both types on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic DTO round trips, Caesar keys in both directions, and 404 for an unknown type.</td><td><span class="badge planned">planned</span></td></tr>
     <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Architecture rules</b></td><td>ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge planned">planned</span></td></tr>
@@ -303,15 +447,16 @@ change it, and a mapper translates between them.</p>
 <div class="card"><div class="tree">
 <b>Conundrum.Core/</b><br>
 ├─ <b>Conundrum.Domain/</b> settings, catalog definitions, value objects<br>
-├─ <b>Conundrum.Enigma/</b> machine · <em>Strategies/</em> · <em>Factories/</em> · <em>Catalog/</em><br>
-├─ <b>Conundrum.Caesar/</b><br>
+├─ <b>Conundrum.Enigma/</b> machine · Strategies · Catalog · <em>Factories/</em><br>
+├─ <b>Conundrum.Caesar/</b> (renamed from Ceasar) machine · <em>Decode</em> · <em>validator</em><br>
 ├─ <b>Conundrum.Crypto/</b> machine and factory interfaces<br>
 ├─ <em>Conundrum.Application/</em> use cases, validators, ports<br>
-└─ Tests/ unit · <em>contract suites</em><br>
+└─ Tests/ unit · vectors · <em>contract suites</em><br>
 <br>
 <b>Conundrum.Api/</b> (today: conundrum-ui-angular.Server)<br>
-├─ Contracts/ V1 · <em>V2</em> · Mapping<br>
-├─ Endpoints/ V1 · <em>V2</em><br>
+├─ Contracts/ V1 · V2 · <em>polymorphic settings</em> · Mapping<br>
+├─ <em>Ciphers/</em> <em>Enigma</em> · <em>Caesar</em> (catalog provider, keys handler, validator) · <em>CipherTypeRegistry</em><br>
+├─ Endpoints/ V1 · V2<br>
 ├─ Authentication/ · Users/ · Program.cs<br>
 <em>Conundrum.Infrastructure.Mongo/</em><br>
 ├─ Documents/ V1 · V2 · Upgraders · Mapping<br>

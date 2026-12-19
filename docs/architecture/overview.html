@@ -17,7 +17,7 @@
 <h1>Architecture overview</h1>
 <p class="lead">How Conundrum is put together, which design patterns it uses, and why. This page stays high level. The
 <a href="api.html">API</a> and <a href="ux.html">UX</a> pages go into each side in detail, with component diagrams.</p>
-<p class="muted" style="font-size:13px">Updated 2026-12-16. Items marked <span class="badge today">today</span> exist in the code now;
+<p class="muted" style="font-size:13px">Updated 2026-12-18. Items marked <span class="badge today">today</span> exist in the code now;
 <span class="badge planned">planned</span> items are part of the redesign in the <a href="../ui/enigma-ui-plan.md">UI plan</a>;
 <span class="badge partly">partly</span> means a simple version exists and the plan extends it.</p>
 <nav class="toc" aria-label="On this page">
@@ -45,11 +45,11 @@ or a recipe scaler.</p>
 <div class="diagram" id="d-parts">
   <svg class="edges"></svg><span class="cap">fig 1 · the parts</span>
   <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
-    <div class="node hi" id="p-ui"><span class="tag">in the browser</span><b>UI</b><small>The screens people use: a shell plus separately built features for configuring settings and for encrypting messages.</small></div>
+    <div class="node hi" id="p-ui"><span class="tag">in the browser</span><b>UI</b><small>The screens people use: a shell plus separately built features for configuring settings and for encrypting messages. Planned: one plug-in per cipher type.</small></div>
     <div class="arr" data-type="flow" data-label="HTTPS&#10;+ token"></div>
     <div class="node amber" id="p-api"><span class="tag">on the server</span><b>API</b><small>Checks who is calling, applies the rules, stores settings and runs the engine. Answers in JSON.</small></div>
     <div class="arr" data-label="calls"></div>
-    <div class="node amber" id="p-engine"><span class="tag">a library</span><b>Engine</b><small>The cipher machines themselves. Pure code: no web, no database, easy to test.</small></div>
+    <div class="node amber" id="p-engine"><span class="tag">a library</span><b>Engine</b><small>The cipher machines themselves. Pure code: no web, no database, easy to test. All encryption runs here, on the server.</small></div>
   </div>
   <div class="vgap"></div>
   <div class="row" style="grid-template-columns:1fr 90px 1fr 90px 1fr">
@@ -129,10 +129,10 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
     <p>You order “the special”. The kitchen assembles it from the recipe card; you never assemble it yourself.</p>
     <p class="eg"><b>In Conundrum:</b> today a small factory builds the preset machines, and the UI builds a setting from a form. The plan routes every machine through a factory. <a href="api.html#factory">API factory</a> · <a href="ux.html#factory">UI factory</a></p></div>
 
-  <div class="card"><h4>Strategy <span class="badge planned">planned</span></h4>
+  <div class="card"><h4>Strategy <span class="badge partly">partly</span></h4>
     <p class="why">Put each interchangeable behaviour behind the same small interface, and choose one at run time.</p>
     <p>One “cook it” step, done by grill or oven depending on the order. The rest of the kitchen doesn't change.</p>
-    <p class="eg"><b>In Conundrum:</b> each way the historical machines differ becomes a swappable part the factory picks by name. <a href="api.html#factory">Details</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> today each way the historical Enigma models differ is a swappable part in the engine. Planned: one set of handlers per cipher type on the server, picked by the type's name through dependency injection. <a href="api.html#ciphers">Cipher types</a> · <a href="api.html#factory">Parts</a></p></div>
 
   <div class="card"><h4>Repository <span class="badge today">today</span></h4>
     <p class="why">Hide storage behind an interface that speaks the app's language: “list my settings”, not “run this query”.</p>
@@ -152,12 +152,17 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
   <div class="card"><h4>Micro-frontends <span class="badge today">today</span></h4>
     <p class="why">Build each big feature of the UI separately, and load it into a shared shell when someone opens it.</p>
     <p>A food court: separate stalls that share the seating, the entrance and the till.</p>
-    <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation. <a href="ux.html#components">UX components</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation. Planned: one more remote per cipher type. <a href="ux.html#components">UX components</a></p></div>
+
+  <div class="card"><h4>Plug-ins and a registry <span class="badge planned">planned</span></h4>
+    <p class="why">Let the server say which kinds of thing exist, and load the code for each kind only by its name.</p>
+    <p>The food court's directory: it says which stall serves which cuisine. A new cuisine is a new stall and one line in the directory.</p>
+    <p class="eg"><b>In Conundrum:</b> <code>GET /api/v2/ciphers</code> lists the cipher types and names each one's remote. The UI's registry loads that remote's plug-in; the pages render its components and know nothing else about the cipher. <a href="ux.html#plugins">Details</a></p></div>
 
   <div class="card"><h4>Container and presentational components <span class="badge planned">planned</span></h4>
     <p class="why">Split screens into “smart” parts that fetch and decide, and “dumb” parts that only display what they're given.</p>
     <p>The waiter decides what to bring; the plate just shows the food.</p>
-    <p class="eg"><b>In Conundrum:</b> a library of display-only machine parts reused across features. <a href="ux.html#components-planned">Details</a></p></div>
+    <p class="eg"><b>In Conundrum:</b> the pages own the lifecycle (saving, tabs, the start-state lock); each cipher plug-in holds display-only machine parts. <a href="ux.html#components-planned">Details</a></p></div>
 </div>
 
 <!-- ======================================================= SOLID -->
@@ -194,10 +199,10 @@ for each, including where today's code falls short.</p>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:18%">Area</th><th>Today</th><th>Planned</th></tr></thead>
   <tbody>
-    <tr><td><b>Engine</b></td><td>One Enigma machine class built from a setting, plus a Caesar cipher.</td><td>Machines assembled by factories from swappable parts, covering every historical Enigma model.</td></tr>
-    <tr><td><b>API</b></td><td>Settings CRUD and an encrypt endpoint. Controllers call repositories and the engine directly.</td><td>Use-case handlers between controllers and the engine; a versioned API (<code>/api/v2</code>) with a parts catalog and key-by-key typing.</td></tr>
-    <tr><td><b>Storage</b></td><td>One document shape per setting, scoped by owner.</td><td>Versioned documents that upgrade older shapes as they're read, with conflict checks on save.</td></tr>
-    <tr><td><b>UI</b></td><td>A shell and two features: a settings form and a message box.</td><td>An interactive configurator and a machine you type on, with several independent channels per browser tab. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
+    <tr><td><b>Engine</b></td><td>A historically accurate Enigma built from swappable parts and a catalog of models, with traced encoding. A Caesar cipher that only encodes (renamed from <code>Ceasar</code>).</td><td>A factory as the only way to build a machine. Caesar gains <code>Decode</code>, a validator and test vectors.</td></tr>
+    <tr><td><b>API</b></td><td>Settings CRUD, an encrypt endpoint, and Enigma-only <code>/api/v2/enigma</code> routes for the catalog and key-by-key typing. Controllers call repositories and the engine directly.</td><td>Routes per cipher type (<code>/api/v2/ciphers/{type}/…</code>), a list of the supported types, one keyed handler set per type, and settings of every type in one polymorphic shape. <code>/api/encrypt</code> stays Enigma-only.</td></tr>
+    <tr><td><b>Storage</b></td><td>One document shape per setting type, scoped by owner, with a revision number that refuses stale saves.</td><td>Versioned documents that upgrade older shapes as they're read.</td></tr>
+    <tr><td><b>UI</b></td><td>A shell and two features: a settings form and a message box.</td><td>A Settings page where every setting is created, edited and tried, and a Messages page where each tab is a message started from a saved setting and kept on this device. One plug-in per cipher type supplies the configurator and the machine. See the <a href="../ui/enigma-ui-mockup.html">mockup</a>.</td></tr>
     <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
   </tbody>
 </table></div>
@@ -206,7 +211,7 @@ for each, including where today's code falls short.</p>
 <h2 id="next">Read next</h2>
 <div class="next">
   <a class="card" href="api.html"><h4>API design →</h4><p>Component diagram of the server, a request step by step, SOLID with real code, the factory and strategy design, data models, security and tests.</p></a>
-  <a class="card" href="ux.html"><h4>UX design →</h4><p>The shell and its features, state management with Elf, component design, SOLID in Angular, and how the UI handles loading, errors and sign-in.</p></a>
+  <a class="card" href="ux.html"><h4>UX design →</h4><p>The shell, its pages and the cipher plug-ins, state management with Elf, component design, SOLID in Angular, and how the UI handles loading, errors and sign-in.</p></a>
 </div>
 
 <footer>Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-models-reference.md">Enigma models reference</a></footer>

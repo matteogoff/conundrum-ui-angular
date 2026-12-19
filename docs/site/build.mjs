@@ -44,15 +44,15 @@ const pages = [
     blurb: 'Wirings, stepping rules and test vectors for every Enigma model the simulator will support, each checked against several sources.',
   },
   {
-    src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Enigma UI plan', group: 'The planned UI', draft: true,
-    blurb: 'Decisions and phases for the new interactive configurator and the machine you type on.',
+    src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Cipher UI plan', group: 'The planned UI', draft: true,
+    blurb: 'Decisions and phases for the Settings and Messages pages, with Enigma and Caesar as plug-in remotes.',
   },
   {
     src: 'ui/enigma-ui-state.md', nav: 'State', title: 'UI state design', group: 'The planned UI', draft: true,
-    blurb: 'How channels, browser-tab isolation and persistence on the device work, using Elf.',
+    blurb: 'How messages, browser-tab isolation and persistence on the device work, using Elf.',
   },
   {
-    src: 'ui/enigma-ui-mockup.html', nav: 'Mockup', title: 'Enigma UI mockup', group: 'The planned UI', copy: true,
+    src: 'ui/enigma-ui-mockup.html', nav: 'Mockup', title: 'Cipher UI mockup', group: 'The planned UI', copy: true,
     blurb: 'An interactive mockup of the planned UI that runs in the browser. Tick Component map to see which component each region becomes.',
   },
 ];

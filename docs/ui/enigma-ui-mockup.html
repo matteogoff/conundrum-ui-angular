@@ -3,21 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Conundrum — Enigma UI mockup</title>
+<title>Conundrum — cipher UI mockup (Enigma and Caesar)</title>
 <!--
-  Conundrum UI mockup v2 (static, self-contained). Open in a browser.
-  Mirrors the planned Angular structure: host shell + two remotes
-  (encrypt-decrypt, settings-config). Toggle "Component map" in the header
-  to see which planned component each region becomes.
+  Conundrum UI mockup v3 (static, self-contained). Open in a browser.
+  Mirrors the planned Angular structure: the host shell, two page remotes
+  (encrypt-decrypt = the Messages page, settings-config = the Settings page)
+  and one remote per cipher type (cipherEnigma, cipherCaesar). The pages are
+  generic: cipher-kit's CipherRegistry resolves a type's plug-in, and
+  CipherConfiguratorHost / CipherMachineHost render its components. Toggle
+  "Component map" in the header to see which planned component each region
+  becomes (cyan labels: cipher-kit; amber labels: a cipher remote).
 
-  Demonstrates: channel tabs (one machine each), per-browser-tab workspaces
-  (sessionStorage id + navigator.locks; duplicated tabs fork), snapshot + re-key
-  notice, the message-key procedure helper, all models from
-  enigma-models-reference.md, and a phone layout.
+  Demonstrates:
+  - Settings, the only page that creates or changes a setting: a list of every
+    type with Edit / New message / Delete, "New setting" picking a type (an
+    unknown type shows as "Not supported in this version"), the Enigma and
+    Caesar configurators, and a Test panel that runs the unsaved draft and
+    never creates a message.
+  - Messages: tabs started from saved settings only (last-used preselected),
+    each with its own key snapshot, start state, tape and undo, kept on this
+    device. The start can change only before the first letter (wheels, the
+    Enigma message-key helper, the Caesar direction); Clear unlocks it.
+  - Per-browser-tab workspaces (sessionStorage id + navigator.locks; duplicated
+    tabs fork), the stale-key banner, Paste mode, every Enigma model from
+    enigma-models-reference.md, and a phone layout.
 
-  The <script id="engine"> block is a demo-only Enigma engine so the mockup is
-  interactive. In the real app, cipher logic stays in Conundrum.Core and the UI
-  calls the API (see enigma-ui-plan.md and enigma-ui-state.md).
+  The <script id="engine"> and <script id="engine-caesar"> blocks are demo-only
+  engines so the mockup is interactive. In the real app, cipher logic stays in
+  Conundrum.Core and the UI calls the API (see enigma-ui-plan.md and
+  enigma-ui-state.md).
 -->
 <style>
 :root {
@@ -183,7 +197,7 @@ label.field input, label.field textarea { margin-top:4px; color:var(--text); fon
 .saved li .ks { display:block; font-size:11px; color:var(--muted); margin-top:2px; }
 .saved li small { color:var(--faint); }
 
-/* ---------- channel tabs ---------- */
+/* ---------- message tabs ---------- */
 .tabs { display:flex; gap:4px; align-items:flex-end; overflow-x:auto; padding:0 0 0 2px; margin-bottom:-1px; scrollbar-width:thin; }
 .tab { display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--line); border-bottom:0; border-radius:10px 10px 0 0; background:var(--panel-2); color:var(--muted); cursor:pointer; white-space:nowrap; max-width:220px; position:relative; }
 .tab .dot { width:9px; height:9px; border-radius:50%; background:var(--c); flex:none; }
@@ -195,13 +209,13 @@ label.field input, label.field textarea { margin-top:4px; color:var(--text); fon
 .tab.add { padding:8px 12px; color:var(--accent); }
 .tabs-wrap { position:relative; }
 .tabs-wrap .pop { left:0; right:auto; top:auto; margin-top:4px; }
-.chan-card { border-top-left-radius:0; }
+.msg-card { border-top-left-radius:0; }
 .banner { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:10px 14px; border-radius:10px; margin-bottom:14px; background:#2a2412; border:1px solid #5c4a1f; font-size:13px; }
 .banner.err { background:#2a161c; border-color:#5c2f3c; }
 .empty-state { text-align:center; color:var(--muted); padding:60px 20px; }
 .empty-state h3 { color:var(--text); }
 
-/* ---------- machine (encrypt-decrypt) ---------- */
+/* ---------- machine views (cipher remotes) ---------- */
 .toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
 .toolbar .title { font-weight:600; font-size:16px; border:0; background:transparent; width:auto; min-width:120px; max-width:260px; padding:4px 6px; }
 .toolbar .title:focus { background:var(--bg); }
@@ -311,16 +325,82 @@ body.annotate [data-note]::before { content:attr(data-note); position:absolute; 
   .stages { font-size:10px; }
 }
 @media (prefers-reduced-motion:reduce) { .bump, .sock.pending { animation:none; } }
+
+/* ---------- cipher types, plug-in hosts, generic page parts ---------- */
+.grow { flex:1; min-width:0; }
+.stack { display:flex; flex-direction:column; gap:16px; }
+.stack > .card { margin-top:0; }
+.type-badge { display:inline-block; font:700 10px var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:2px 7px; border-radius:6px; border:1px solid var(--line); color:var(--muted); background:var(--bg); vertical-align:middle; margin-right:8px; white-space:nowrap; }
+.type-badge.t-enigma { color:var(--amber); border-color:#5c4a1f; background:#1a1710; }
+.type-badge.t-caesar { color:var(--cyan); border-color:#1f4a5c; background:#0f1a20; }
+.form-type { display:flex; gap:4px; align-items:center; flex-wrap:wrap; margin:0 0 10px; font-size:12.5px; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+.form-actions { position:sticky; bottom:12px; z-index:5; box-shadow:0 10px 30px #000a; }
+.saved-head { position:relative; display:flex; gap:10px; align-items:center; margin:2px 0 8px; }
+.saved-head .pop { left:0; right:auto; }
+.saved li.unsup .info { opacity:.6; }
+.pop button.item:disabled { opacity:.5; cursor:not-allowed; background:transparent; }
+.pop button.item.pre { background:var(--panel-3); box-shadow:inset 0 0 0 1px var(--accent); }
+.pop .pop-foot { border-top:1px solid var(--line); margin-top:6px; padding:8px 10px 4px; font-size:12px; color:var(--muted); }
+.pop .pop-foot a { color:var(--accent); }
+.card.paste { max-width:none; }
+.test-rows { min-height:64px; white-space:pre-wrap; }
+.kchip { display:inline-block; font-family:var(--mono); font-size:12px; border:1px solid var(--line); border-radius:5px; padding:0 6px; background:var(--bg); color:var(--text); }
+
+/* start lock (the page passes `locked`; the plug-in shows it) */
+.lockline { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:12.5px; min-height:20px; margin:-8px 0 0; }
+.lockline .lock { display:inline-flex; gap:5px; align-items:center; color:var(--amber); font-weight:600; }
+.lockline .unlock { color:var(--muted); }
+.lockline b.mono { color:var(--text); }
+.lockline svg, .tab .tlock svg { width:12px; height:12px; flex:none; }
+.tab .tlock { display:inline-flex; color:var(--faint); }
+.proc .lock-note { justify-content:flex-start; margin:0 0 6px; }
+.proc.locked .step { opacity:.5; }
+.wheel.locked { opacity:.55; }
+.wheel.locked .w-win { cursor:not-allowed; }
+.seg button:disabled { opacity:.45; }
+.seg.vert { flex-direction:column; }
+
+/* Caesar (cipherCaesar remote) */
+.cstrip { display:grid; grid-template-columns:repeat(26,minmax(0,1fr)); gap:3px; width:100%; }
+.cs-cell { display:flex; flex-direction:column; align-items:center; padding:3px 0 4px; border-radius:6px; background:var(--panel-2); border:1px solid var(--line); font-family:var(--mono); line-height:1.25; min-width:0; }
+.cs-cell i { font-style:normal; font-size:10px; color:var(--faint); }
+.cs-cell b { font-size:13px; }
+.cs-cell.same b { color:var(--muted); }
+.cs-cell.bad b { color:var(--err); }
+.cs-cell.cur { border-color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan); }
+.cs-cell.cur i { color:var(--cyan); font-weight:700; }
+.cs-cell.hit { background:var(--amber); border-color:var(--amber); }
+.cs-cell.hit b, .cs-cell.hit i { color:#2a1800; }
+.c-map { text-transform:uppercase; letter-spacing:.18em; }
+.c-row { display:flex; gap:24px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.c-row > .grow { flex:1 1 240px; }
+.c-lamp { width:64px; height:64px; font-size:24px; }
+.c-last { font-size:13px; line-height:1.7; }
+.c-last .out { color:var(--amber); }
+.key.byp { color:var(--muted); border-style:dashed; border-bottom-style:solid; }
+
+/* component map: cipher-kit hosts in cyan, cipher remotes in amber */
+body.annotate .annot-pad { padding-top:18px; }
+body.annotate [data-note^="cipher-kit"] { outline-color:var(--cyan); }
+body.annotate [data-note^="cipher-kit"]::before { background:#1f7a8c; }
+body.annotate [data-note^="remote "] { outline-color:var(--amber); }
+body.annotate [data-note^="remote "]::before { background:#a8661a; }
+@media (max-width:760px) {
+  .cstrip { grid-template-columns:repeat(13,minmax(0,1fr)); }
+  .form-row { grid-template-columns:1fr; }
+  .c-lamp { width:48px; height:48px; font-size:18px; }
+}
 </style>
 </head>
 <body>
 <header class="shell-header" data-note="host › AppComponent (shell)">
   <div class="brand"><span class="logo">C</span><h1>Conundrum</h1></div>
   <nav class="shell-nav">
-    <a href="#/encrypt-decrypt" data-route="encrypt">Encrypt / Decrypt</a>
-    <a href="#/settings-config" data-route="settings">Settings Config</a>
+    <a href="#/encrypt-decrypt" data-route="encrypt">Messages</a>
+    <a href="#/settings-config" data-route="settings">Settings</a>
   </nav>
-  <div class="shell-active">Active channel: <b id="activeName">—</b></div>
+  <div class="shell-active">Active message: <b id="activeName">—</b></div>
   <div class="shell-ws" data-note="host › WorkspaceMenu (initWorkspace)">
     <button id="wsBtn" title="This browser tab's workspace. Other tabs have their own.">⧉ window <span id="wsId">…</span></button>
     <div class="pop" id="wsPop" hidden></div>
@@ -330,68 +410,92 @@ body.annotate [data-note]::before { content:attr(data-note); position:absolute; 
 </header>
 
 <main class="shell-main">
-  <!-- ================= encrypt-decrypt remote ================= -->
+  <!-- ================= encrypt-decrypt remote: the generic Messages page ================= -->
   <section id="page-encrypt" data-page="encrypt" hidden>
     <div class="page-head">
-      <h2>Encrypt / Decrypt</h2>
-      <p class="sub">Each tab is a channel: its own machine, rotor positions and tape. Enigma is its own inverse — type ciphertext from the same start to decrypt.</p>
+      <h2>Messages</h2>
+      <p class="sub">Each tab is a message started from a saved setting, with its own copy of the key, start and tape. Messages are kept on this device only.</p>
     </div>
-    <div class="tabs-wrap" data-note="encrypt-decrypt › ChannelTabsComponent (workspace store)">
+    <div class="tabs-wrap" data-note="encrypt-decrypt › MessageTabsComponent (MessagesRepository)">
       <div class="tabs" id="tabs" role="tablist"></div>
       <div class="pop" id="newPop" hidden></div>
     </div>
-    <div id="noChannel" class="card chan-card empty-state" hidden>
-      <h3>No channels open</h3>
-      <p>Open one from a saved setting with <b>+</b> above, or from Settings Config. Every channel keeps its own copy of the key, so two channels on the same setting never interfere.</p>
-      <button class="primary" id="emptyOpen">+ New channel</button>
+    <div id="noMessage" class="card msg-card empty-state" hidden>
+      <h3>No messages open</h3>
+      <p>Start one from a saved setting with <b>+ New message</b> above, or with <b>New message</b> on the Settings page. Every message keeps its own copy of the key, so two messages on the same setting never interfere.</p>
+      <button class="primary" id="emptyOpen">+ New message</button>
     </div>
-    <div id="channelView">
-      <div class="card chan-card toolbar" data-note="encrypt-decrypt › ChannelToolbar">
-        <input class="title" id="chTitle" aria-label="Channel title">
-        <span class="src" id="chSrc"></span>
+    <div id="messageView" class="annot-pad" data-note="encrypt-decrypt › MessageComponent (providers: MessageSession)">
+      <div class="card msg-card toolbar" data-note="encrypt-decrypt › MessageToolbar">
+        <input class="title" id="msgTitle" aria-label="Message title">
+        <span id="msgType"></span>
+        <span class="src" id="msgSrc"></span>
         <span class="spacer"></span>
         <div class="seg" id="modeSeg"><button data-mode="keys" class="on">Keyboard</button><button data-mode="paste">Paste message</button></div>
-        <button id="resetBtn" title="Return the rotors to the key's start positions (tape is kept, a mark is added)">↺ Reset to start</button>
-        <button id="dupBtn" class="sm" title="Second operator on the same net: same key and positions, fresh tape">⧉ Duplicate</button>
-        <button id="popBtn" class="sm" title="Move this channel to a new browser window">↗ Pop out</button>
-        <button id="closeBtn" class="sm danger" title="Close channel (undo available for 8s)">✕ Close</button>
+        <button id="resetBtn" title="Return the machine to this message's start (the tape is kept and a mark is added)">↺ Reset to start</button>
+        <button id="popBtn" class="sm" title="Move this message to a new browser window">↗ Pop out</button>
+        <button id="closeBtn" class="sm danger" title="Close the message (undo available for 8 s)">✕ Close</button>
       </div>
       <div class="banner" id="staleBanner" hidden data-note="encrypt-decrypt › StaleKeyBanner"></div>
       <div class="enc-grid">
-        <div class="card machine" data-note="encrypt-decrypt › EnigmaMachineComponent (ChannelSession)">
-          <div class="windows" id="windows" data-note="enigma-ui › RotorWheelComponent ×n"></div>
-          <div class="events" id="events" aria-live="polite"></div>
-          <div id="keysMode">
-            <div class="board" data-note="enigma-ui › LampboardComponent">
-              <div class="board-label">Lampboard</div>
-              <div id="lampboard" class="board"></div>
+        <div class="col-main stack">
+          <div id="machineHost" class="annot-pad" data-note="cipher-kit › CipherMachineHost [type, message, locked]">
+            <!-- cipherEnigma remote › ./Plugin › machine -->
+            <div class="card machine" id="mEnigma" data-plugin="Enigma" data-note="remote cipherEnigma › EnigmaMachineComponent">
+              <div class="windows" id="windows" data-note="cipherEnigma › RotorWheelComponent ×n (start, locked after the first letter)"></div>
+              <div class="lockline" id="eLock" aria-live="polite"></div>
+              <div class="events" id="events" aria-live="polite"></div>
+              <div id="keysMode">
+                <div class="board" data-note="cipherEnigma › LampboardComponent">
+                  <div class="board-label">Lampboard</div>
+                  <div id="lampboard" class="board"></div>
+                </div>
+                <div style="height:18px"></div>
+                <div class="board" data-note="cipherEnigma › KeyboardComponent">
+                  <div id="keyboard" class="board kbd"></div>
+                  <div class="board-label">Keyboard — type or tap · Backspace = undo</div>
+                </div>
+              </div>
+              <div class="plugstrip" id="plugstrip"></div>
             </div>
-            <div style="height:18px"></div>
-            <div class="board" data-note="enigma-ui › KeyboardComponent">
-              <div id="keyboard" class="board"></div>
-              <div class="board-label">Keyboard — type or tap · Backspace = undo</div>
+            <!-- cipherCaesar remote › ./Plugin › machine -->
+            <div class="card machine" id="mCaesar" data-plugin="Caesar" hidden data-note="remote cipherCaesar › CaesarMachineComponent">
+              <div class="windows" id="cWindows"></div>
+              <div class="lockline" id="cLock" aria-live="polite"></div>
+              <div class="events" id="cEvents" aria-live="polite"></div>
+              <div class="cstrip" id="cStrip" data-note="cipherCaesar › AlphabetStrip (offset highlighted)"></div>
+              <div id="cKeysMode" class="board" data-note="cipherCaesar › KeyboardComponent">
+                <div id="cKeyboard" class="board kbd"></div>
+                <div class="board-label">Keyboard — type or tap · Backspace = undo</div>
+              </div>
+              <div class="plugstrip" id="cInfo"></div>
             </div>
+            <div class="card empty-state" id="mUnsupported" hidden><h3>Not supported in this version</h3><p>This message's cipher type has no plug-in in this build.</p></div>
           </div>
-          <div id="pasteMode" class="paste" hidden data-note="encrypt-decrypt › PasteModeComponent (POST /api/encrypt)">
+          <div class="card paste" id="pasteMode" hidden data-note="encrypt-decrypt › PasteModeComponent (generic · one keys batch)">
             <label class="field">Message<textarea id="message" placeholder="Paste plaintext or ciphertext…"></textarea></label>
-            <div class="btns"><button class="primary" id="encodeBtn">Encode</button><span class="hint" style="margin:0">Runs from the key's start positions, like the existing /api/encrypt. Does not move this channel's rotors.</span></div>
+            <div class="btns"><button class="primary" id="encodeBtn">Encode</button><span class="hint" style="margin:0">Runs the whole text from this message's start as one keys batch. The tape and the wheels don't move.</span></div>
             <div class="result" id="result" hidden><pre id="resultOut"></pre><pre class="positions" id="resultPos"></pre></div>
             <p class="error" id="pasteErr" hidden></p>
           </div>
-          <div class="plugstrip" id="plugstrip"></div>
         </div>
         <div class="col-side">
-          <div class="card proc" data-note="encrypt-decrypt › MessageKeyHelperComponent">
+          <div class="card proc" id="eProc" data-plugin="Enigma" data-note="remote cipherEnigma › MessageKeyHelperComponent (sets the start)">
             <div class="card-head"><h3>Message key <span class="de">Spruchschlüssel</span></h3><span class="spacer"></span>
               <div class="seg small" id="procMode"><button data-pm="send" class="on">Sending</button><button data-pm="recv">Receiving</button></div></div>
             <div id="procBody"></div>
           </div>
-          <div class="card" data-note="encrypt-decrypt › TapeComponent">
+          <div class="card" id="cSide" data-plugin="Caesar" hidden data-note="remote cipherCaesar › CaesarMachineComponent (side panel)">
+            <div class="card-head"><h3>Last letter</h3><span class="muted" style="font-size:12px">progressive Caesar</span></div>
+            <div id="cLast" class="c-last"></div>
+            <p class="hint">The offset advances by one <b>before</b> every letter, so the same letter comes out differently each time. Caesar is not reciprocal: to read a message, set the same start, switch to <b>Decrypt</b> and type the ciphertext. Bypass characters pass through without moving the offset.</p>
+          </div>
+          <div class="card" data-note="encrypt-decrypt › TapeComponent (generic)">
             <div class="card-head"><h3>Tape</h3><span class="spacer"></span>
-              <button id="undoBtn" class="sm" title="Undo last key (Backspace)">Undo</button><button id="copyBtn" class="sm">Copy output</button><button id="clearBtn" class="sm danger">Clear</button></div>
+              <button id="undoBtn" class="sm" title="Undo last key (Backspace)">Undo</button><button id="copyBtn" class="sm">Copy output</button><button id="clearBtn" class="sm danger" title="Empty the tape. This unlocks the start.">Clear</button></div>
             <div class="tape-rows" id="tape" aria-live="polite"></div>
           </div>
-          <div class="card" data-note="enigma-ui › SignalPathComponent">
+          <div class="card" id="eTrace" data-plugin="Enigma" data-note="remote cipherEnigma › SignalPathComponent">
             <div class="card-head"><h3>Signal path</h3><span class="spacer"></span>
               <div class="legend"><span>forward</span><span class="b">return</span></div></div>
             <svg class="path-svg" id="pathSvg" role="img" aria-label="Signal path through the machine"></svg>
@@ -402,74 +506,122 @@ body.annotate [data-note]::before { content:attr(data-note); position:absolute; 
     </div>
   </section>
 
-  <!-- ================= settings-config remote ================= -->
+  <!-- ================= settings-config remote: the generic Settings page ================= -->
   <section id="page-settings" data-page="settings" hidden>
     <div class="page-head">
       <h2>Cipher Settings Config</h2>
-      <p class="sub">Set the machine up from a key sheet: model, wheel order, ring settings, start positions, reflector, plugboard. The draft is saved per browser tab.</p>
+      <p class="sub">The only place a key is created or changed. Pick a type, set it up from a key sheet, check it in the Test panel, save it, then start messages from it. The draft is kept per browser tab.</p>
     </div>
     <div class="settings-grid">
-      <div>
-        <div class="card" data-note="settings-config › ModelPickerComponent (catalog store)">
-          <div class="card-head"><h3>Model</h3><span class="spacer"></span><span class="muted" style="font-size:12px" id="modelCount"></span></div>
-          <div class="model-groups" id="models"></div>
-          <div class="facts" id="facts"></div>
-        </div>
-        <div class="card" data-note="settings-config › WheelOrderComponent">
-          <div class="card-head">
-            <h3>Wheels <span class="de">Walzenlage · Ringstellung · Grundstellung</span></h3>
-            <span class="spacer"></span>
-            <span class="muted" style="font-size:12px">Show as</span>
-            <div class="seg small" id="fmtSeg"><button data-fmt="alpha" class="on">A–Z</button><button data-fmt="num">01–26</button></div>
-          </div>
-          <div class="tray" id="tray" data-note="RotorTray (cdk drag source)"></div>
-          <div class="slots" id="slots"></div>
-          <p class="hint">Click a slot, then pick a rotor, or drag a rotor onto a slot (drag between slots to swap). To turn a wheel, scroll it, drag it up or down, or focus it and press ↑/↓. Type a letter to jump to it.</p>
-        </div>
-        <div class="card" id="ukwdCard" hidden data-note="enigma-ui › PlugboardComponent (UKW-D variant)">
-          <div class="card-head"><h3>UKW-D wiring <span class="de">Steckerverbindungen an der Umkehrwalze</span></h3><span class="count" id="ukwdCount"></span><span class="spacer"></span>
-            <button class="sm" id="ukwdPreset">Load 11 Mar 1945 key</button></div>
-          <div class="plugboard" id="ukwdBoard"><div class="socks"></div><svg></svg></div>
-          <p class="hint">12 cables on 24 sockets, in the German (GAF) labelling: J and Y are not printed because that pair is soldered. Converted to Bletchley-Park letters it becomes <span class="mono" id="ukwdBP"></span>.</p>
-        </div>
-        <div class="card" id="plugCard" data-note="enigma-ui › PlugboardComponent">
-          <div class="card-head">
-            <h3>Plugboard <span class="de">Steckerbrett</span></h3>
-            <span class="count" id="plugCount"></span>
-            <span class="spacer"></span>
-            <label class="annot-toggle" id="uhrToggleWrap" style="color:var(--muted)"><input type="checkbox" id="uhrToggle"> Uhr attached</label>
-            <button class="sm" id="plugRandom">Random 10</button><button class="sm danger" id="plugClear">Clear</button>
-          </div>
-          <div class="uhr" id="uhrRow" hidden>
-            <span class="muted" style="font-size:12.5px">Uhr position</span>
-            <button class="sm" data-uhr="-1">−</button><span class="dial" id="uhrDial">00</span><button class="sm" data-uhr="1">+</button>
-            <span class="muted" style="font-size:12px">code</span><input id="uhrCode" class="mono" maxlength="4" style="width:84px;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:5px 6px" title="4-letter Uhr code (from 2 Nov 1944): tens pair A–F=0 G–M=1 N–S=2 T–Z=3, units pair ABC=0 DE=1 FGH=2 IJ=3 KLM=4 NO=5 PQR=6 ST=7 UVW=8 XYZ=9"><button class="sm" id="uhrRecode" title="Another valid spelling of the same position">🎲</button>
-            <span class="hint" style="margin:0">Exactly 10 cables, plugged in key-sheet order (1a red / 1b white). Reciprocal only at 00, 04, 08 … 36.</span>
-          </div>
-          <div class="plugboard" id="plugBoard"><div class="socks"></div><svg></svg></div>
-          <p class="hint" id="plugHint">Drag from one socket to another to patch a cable, or click two sockets. Click a patched socket to unplug it. Historically 10 cables were used, and at most 13 fit.</p>
-        </div>
-      </div>
-      <div class="col-side">
-        <form id="settingForm" class="card" data-note="settings-config › SettingFormComponent (workspace.draft)" autocomplete="off">
-          <fieldset>
-            <legend id="formLegend"></legend>
+      <form id="settingForm" class="card stack annot-pad" data-note="settings-config › SettingFormComponent (workspace.draft)" autocomplete="off">
+        <fieldset>
+          <legend id="formLegend"></legend>
+          <div class="form-type" id="fType"></div>
+          <div class="form-row">
             <label class="field">Name<input id="fName"></label>
             <label class="field">Summary<input id="fSummary"></label>
-            <label class="field">Starting positions<input id="fStart" class="mono" title="Windows left → right (UKW / Greek wheel first when present)"></label>
-            <label class="field" id="fPlugsWrap">Plugboard pairs<input id="fPlugs" class="mono" placeholder="AB CD EF"></label>
-            <div class="keysheet mono" id="keysheet"></div>
-            <div class="btns">
-              <button type="submit" class="primary" id="saveBtn" disabled>Save setting</button>
-              <button type="button" id="cancelBtn" hidden>Cancel</button>
-              <button type="button" id="openDraftBtn" title="Open a channel keyed from this unsaved draft">▶ Open channel from draft</button>
+          </div>
+        </fieldset>
+        <div id="cfgHost" class="stack annot-pad" data-note="cipher-kit › CipherConfiguratorHost [type, setting, catalog]">
+          <!-- cipherEnigma remote › ./Plugin › configurator -->
+          <div id="cfgEnigma" class="stack annot-pad" data-plugin="Enigma" data-note="remote cipherEnigma › EnigmaConfiguratorComponent">
+            <div class="card" data-note="cipherEnigma › ModelPickerComponent (EnigmaCatalogStore)">
+              <div class="card-head"><h3>Model</h3><span class="spacer"></span><span class="muted" style="font-size:12px" id="modelCount"></span></div>
+              <div class="model-groups" id="models"></div>
+              <div class="facts" id="facts"></div>
             </div>
-            <p class="ok" id="okMsg" hidden></p>
-            <p class="error" id="errMsg" hidden></p>
-          </fieldset>
-        </form>
+            <div class="card" data-note="cipherEnigma › WheelOrderComponent">
+              <div class="card-head">
+                <h3>Wheels <span class="de">Walzenlage · Ringstellung · Grundstellung</span></h3>
+                <span class="spacer"></span>
+                <span class="muted" style="font-size:12px">Show as</span>
+                <div class="seg small" id="fmtSeg"><button type="button" data-fmt="alpha" class="on">A–Z</button><button type="button" data-fmt="num">01–26</button></div>
+              </div>
+              <div class="tray" id="tray" data-note="RotorTray (cdk drag source)"></div>
+              <div class="slots" id="slots"></div>
+              <p class="hint">Click a slot, then pick a rotor, or drag a rotor onto a slot (drag between slots to swap). To turn a wheel, scroll it, drag it up or down, or focus it and press ↑/↓. Type a letter to jump to it.</p>
+            </div>
+            <div class="card" id="ukwdCard" hidden data-note="cipherEnigma › PlugboardComponent (UKW-D variant)">
+              <div class="card-head"><h3>UKW-D wiring <span class="de">Steckerverbindungen an der Umkehrwalze</span></h3><span class="count" id="ukwdCount"></span><span class="spacer"></span>
+                <button type="button" class="sm" id="ukwdPreset">Load 11 Mar 1945 key</button></div>
+              <div class="plugboard" id="ukwdBoard"><div class="socks"></div><svg></svg></div>
+              <p class="hint">12 cables on 24 sockets, in the German (GAF) labelling: J and Y are not printed because that pair is soldered. Converted to Bletchley-Park letters it becomes <span class="mono" id="ukwdBP"></span>.</p>
+            </div>
+            <div class="card" id="plugCard" data-note="cipherEnigma › PlugboardComponent">
+              <div class="card-head">
+                <h3>Plugboard <span class="de">Steckerbrett</span></h3>
+                <span class="count" id="plugCount"></span>
+                <span class="spacer"></span>
+                <label class="annot-toggle" id="uhrToggleWrap" style="color:var(--muted)"><input type="checkbox" id="uhrToggle"> Uhr attached</label>
+                <button type="button" class="sm" id="plugRandom">Random 10</button><button type="button" class="sm danger" id="plugClear">Clear</button>
+              </div>
+              <div class="uhr" id="uhrRow" hidden>
+                <span class="muted" style="font-size:12.5px">Uhr position</span>
+                <button type="button" class="sm" data-uhr="-1">−</button><span class="dial" id="uhrDial">00</span><button type="button" class="sm" data-uhr="1">+</button>
+                <span class="muted" style="font-size:12px">code</span><input id="uhrCode" class="mono" maxlength="4" style="width:84px;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:5px 6px" title="4-letter Uhr code (from 2 Nov 1944): tens pair A–F=0 G–M=1 N–S=2 T–Z=3, units pair ABC=0 DE=1 FGH=2 IJ=3 KLM=4 NO=5 PQR=6 ST=7 UVW=8 XYZ=9"><button type="button" class="sm" id="uhrRecode" title="Another valid spelling of the same position">🎲</button>
+                <span class="hint" style="margin:0">Exactly 10 cables, plugged in key-sheet order (1a red / 1b white). Reciprocal only at 00, 04, 08 … 36.</span>
+              </div>
+              <div class="plugboard" id="plugBoard"><div class="socks"></div><svg></svg></div>
+              <p class="hint" id="plugHint">Drag from one socket to another to patch a cable, or click two sockets. Click a patched socket to unplug it. Historically 10 cables were used, and at most 13 fit.</p>
+            </div>
+            <div class="card" data-note="cipherEnigma › KeySheetFields (text alternatives)">
+              <div class="card-head"><h3>Key sheet <span class="de">Schlüsselblatt</span></h3></div>
+              <div class="form-row">
+                <label class="field">Starting positions<input id="fStart" class="mono" title="Windows left → right (UKW / Greek wheel first when present)"></label>
+                <label class="field" id="fPlugsWrap">Plugboard pairs<input id="fPlugs" class="mono" placeholder="AB CD EF"></label>
+              </div>
+              <div class="keysheet mono" id="keysheet"></div>
+            </div>
+          </div>
+          <!-- cipherCaesar remote › ./Plugin › configurator -->
+          <div id="cfgCaesar" class="stack annot-pad" data-plugin="Caesar" hidden data-note="remote cipherCaesar › CaesarConfiguratorComponent">
+            <div class="card" data-note="cipherCaesar › MapEditor">
+              <div class="card-head"><h3>Map <span class="de">26-letter substitution</span></h3><span class="count" id="cMapCount"></span><span class="spacer"></span>
+                <button type="button" class="sm" id="cIdentity">Identity</button><button type="button" class="sm" id="cRandom">Random</button></div>
+              <label class="field">Map<input id="cMap" class="mono c-map" maxlength="26" spellcheck="false" autocapitalize="characters"></label>
+              <div class="cstrip" id="cMapStrip" data-note="cipherCaesar › AlphabetStrip (each pairing)"></div>
+              <p class="hint">Every letter A–Z appears once. Before each letter the offset advances by one, and letter <i>i</i> comes out as map[(<i>i</i> + offset) mod 26], so a key reaches a different map letter every time. Decrypt runs the same steps backwards.</p>
+            </div>
+            <div class="card" data-note="cipherCaesar › StartAndBypass">
+              <div class="card-head"><h3>Start and bypass</h3></div>
+              <div class="c-row">
+                <div class="win"><span class="rname">Starting position</span><div id="cStartWheel"></div><span class="ring" id="cStartNote"></span></div>
+                <div class="grow">
+                  <label class="field">Bypass characters<input id="cBypass" class="mono" placeholder="e.g. a space and . ,"></label>
+                  <p class="hint" style="margin-top:0">Passed through unchanged, without moving the offset: <span id="cBypassShow"></span></p>
+                </div>
+              </div>
+              <div class="keysheet mono" id="cKeysheet"></div>
+            </div>
+          </div>
+          <div class="card empty-state" id="cfgUnsupported" hidden><h3>Not supported in this version</h3><p>This build has no plug-in for this cipher type.</p></div>
+        </div>
+        <div class="card form-actions">
+          <div class="btns">
+            <button type="submit" class="primary" id="saveBtn" disabled>Save setting</button>
+            <button type="button" id="cancelBtn" hidden>Cancel</button>
+            <span class="hint" style="margin:0">Messages start from saved settings only.</span>
+          </div>
+          <p class="ok" id="okMsg" hidden></p>
+          <p class="error" id="errMsg" hidden></p>
+        </div>
+      </form>
+      <div class="col-side">
+        <div class="card" id="testPanel" data-note="settings-config › TestPanelComponent (draft inline · never a message)">
+          <div class="card-head"><h3>Test</h3><span class="muted" style="font-size:12px">uses the unsaved draft</span><span class="spacer"></span>
+            <div class="seg small" id="testDir" hidden><button type="button" data-tdir="encrypt" class="on">Encrypt</button><button type="button" data-tdir="decrypt">Decrypt</button></div>
+            <button type="button" class="sm danger" id="testClear">Clear</button></div>
+          <label class="field">Type a few letters<input id="testIn" class="mono" placeholder="HELLO" autocomplete="off" spellcheck="false"></label>
+          <div class="tape-rows test-rows" id="testOut" aria-live="polite"></div>
+          <p class="hint">Runs the draft from its start every time you type. Nothing here is saved, and it never creates a message.</p>
+        </div>
         <fieldset class="saved" data-note="settings-config › SavedSettingsComponent (ciphers store)">
           <legend>Saved settings</legend>
+          <div class="saved-head" data-note="cipher-kit › CipherRegistry (GET /api/v2/ciphers)">
+            <button type="button" class="sm primary" id="newSettingBtn">+ New setting</button>
+            <span class="muted" style="font-size:12px">all cipher types</span>
+            <div class="pop" id="typePop" hidden></div>
+          </div>
           <ul id="savedList"></ul>
         </fieldset>
       </div>
@@ -637,49 +789,124 @@ function normaliseCfg(cfg) {
 }
 if (typeof module !== 'undefined') module.exports = { uhrCode, uhrDecode, A, SETS, UKWS, ETW, MODELS, encodeChar, encodeMessage, stepState, startState, windowsOf, posString, startString, normaliseCfg, ukwDWiring, plugMaps, hasGreek, getWin, setWin, mod };
 </script>
+<script id="engine-caesar">
+// ===== Demo-only Caesar engine: Conundrum.Core's progressive CaesarMachine, plus the planned Decode. =====
+// A setting is a 26-letter map, a starting position (a letter; A = offset 0) and bypass characters.
+// Before every letter the offset advances by one. Encrypt: out = map[(i + offset) mod 26].
+// Decrypt, after the same advance: i = (map.indexOf(c) - offset) mod 26. Bypass characters pass
+// through unchanged and do not advance the offset. Not reciprocal, hence the Encrypt / Decrypt switch.
+function caesarValidate(cfg) {
+  const map = cfg.map || '';
+  if (map.length !== 26) return `The map needs all 26 letters (it has ${map.length}).`;
+  const missing = [...A].filter((l) => !map.includes(l));
+  if (missing.length) return `The map must use every letter A–Z once; missing: ${missing.join(' ')}.`;
+  if (!(cfg.start >= 0 && cfg.start < 26)) return 'The starting position must be a letter A–Z.';
+  if ([...(cfg.bypass || '')].some((ch) => A.includes(ch))) return 'A bypass character cannot be a letter A–Z.';
+  return null;
+}
+const caesarStart = (cfg, dir = 'encrypt') => ({ pos: cfg.start, dir });
+/** One key. Bypass characters pass through; otherwise the offset advances first, then the letter is mapped. */
+function caesarChar(cfg, st, ch) {
+  if ((cfg.bypass || '').includes(ch)) return { out: ch, st, trace: { in: ch, out: ch, bypass: true, from: st.pos, pos: st.pos, dir: st.dir } };
+  const i = A.indexOf(ch);
+  if (i < 0) throw new Error(`Character '${ch}' is outside the key alphabet and is not a bypass character.`);
+  const pos = mod(st.pos + 1);
+  const cell = st.dir === 'decrypt' ? cfg.map.indexOf(ch) : mod(i + pos);
+  const out = st.dir === 'decrypt' ? A[mod(cell - pos)] : cfg.map[cell];
+  return { out, st: { ...st, pos }, trace: { in: ch, out, cell, from: st.pos, pos, dir: st.dir } };
+}
+function caesarMessage(cfg, text, st = caesarStart(cfg)) {
+  let out = '';
+  for (const ch of text.toUpperCase()) { const r = caesarChar(cfg, st, ch); st = r.st; out += r.out; }
+  return { out, st };
+}
+/** Core's own vector (identity map, start A: A → B), and encrypt → decrypt from the same start gives the input back. */
+function caesarSelfCheck() {
+  const fails = [], id = { map: A, start: 0, bypass: ' ' };
+  if (caesarMessage(id, 'A').out !== 'B') fails.push("identity, start A: 'A' should give 'B'");
+  if (caesarMessage(id, 'AA A').out !== 'BC D') fails.push("identity, start A: 'AA A' should give 'BC D' (bypass does not advance)");
+  const plain = 'ATTACK AT DAWN. HOLD THE LINE.';
+  for (let s = 0; s < 26; s++) {
+    const c = { map: 'QWERTYUIOPASDFGHJKLZXCVBNM', start: s, bypass: ' .' }, enc = caesarMessage(c, plain, caesarStart(c, 'encrypt')).out;
+    if (enc === plain || caesarMessage(c, enc, caesarStart(c, 'decrypt')).out !== plain) fails.push(`round trip from start ${A[s]}`);
+  }
+  return fails;
+}
+{ const f = caesarSelfCheck(); if (f.length) console.error('Caesar demo engine self-check failed:', f); }
+if (typeof module !== 'undefined') Object.assign(module.exports, { caesarValidate, caesarStart, caesarChar, caesarMessage, caesarSelfCheck });
+</script>
 <script>
-// ===== Mock app: stands in for the Elf stores (ciphers / catalog / workspace), the repositories and the API =====
+// ===== Mock app: stands in for the Elf stores (ciphers / cipherTypes / workspace), CipherRegistry, MessagesRepository and the API =====
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clone = (o) => JSON.parse(JSON.stringify(o));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
 const today = () => new Date().toISOString().slice(0, 10);
+const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ROWS = ['QWERTZUIO', 'ASDFGHJK', 'PYXCVBNML'];
+const ALPHA_ROWS = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ'];
 const UKWD_ROWS = ['ABCDEFGH', 'IKLMNOPQ', 'RSTUVWXZ'];
 const CABLE_COLORS = ['#ff6b6b','#ffb547','#ffd93d','#6bcb77','#4cc9f0','#7c9cff','#c77dff','#ff8fab','#2ec4b6','#f4a261','#a0e426','#e9c46a','#90caf9'];
 const TAB_COLORS = ['#ffb547','#4cc9f0','#7c9cff','#3ddc97','#ff8fab','#c77dff','#f4a261','#2ec4b6'];
 const SLOT_NAMES = ['Left', 'Middle', 'Right'];
 const letters = (s) => [...s].map((c) => A.indexOf(c));
 const ring2 = (i) => String(i + 1).padStart(2, '0');
+const showCh = (ch) => (ch === ' ' ? '␣' : esc(ch));
+const LOCK_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const LOCKED_HINT = 'Clear the message to change the start';
+const UNSUPPORTED = 'Not supported in this version';
 const mk = (model, names, rings, starts, o = {}) => normaliseCfg({ model, rotors: names.map((n, i) => ({ name: n, ring: letters(rings)[i], start: letters(starts)[i] })),
   ukw: { name: o.ukw || '', ring: A.indexOf(o.ur || 'A'), pos: A.indexOf(o.up || 'A') }, greek: o.greek || null, ukwD: o.ukwD, plugs: o.plugs || [], uhr: o.uhr ?? null });
 
-// ---------- "server": saved settings, shared by every browser tab via localStorage + BroadcastChannel ----------
-const LS = { settings: 'conundrum.mock.settings.v2', index: 'conundrum.ws-index', ws: (id) => 'conundrum.ws.' + id, wsId: 'conundrum.wsId' };
+// ---------- "server": GET /api/v2/ciphers, and the host's federation manifest (remote name → URL) ----------
+const CIPHER_TYPES = [
+  { type: 'Enigma', displayName: 'Enigma', remote: 'cipherEnigma', reciprocal: true },
+  { type: 'Caesar', displayName: 'Caesar', remote: 'cipherCaesar', reciprocal: false },
+  { type: 'Vigenere', displayName: 'Vigenère', remote: 'cipherVigenere', reciprocal: false },   // a newer server lists it; this build has no such remote
+];
+const MANIFEST = { settingsConfig: 'http://localhost:50720/remoteEntry.json', encryptDecrypt: 'http://localhost:50710/remoteEntry.json',
+  cipherEnigma: 'http://localhost:50730/remoteEntry.json', cipherCaesar: 'http://localhost:50740/remoteEntry.json' };
+
+// ---------- CipherRegistry: resolve(type) → the remote's ./Plugin, or null = unsupported (no descriptor, or no remote) ----------
+const PLUGINS = {};   // what each remote's ./Plugin exports; registered further down by "cipherEnigma" and "cipherCaesar"
+const descriptor = (type) => CIPHER_TYPES.find((d) => d.type.toLowerCase() === String(type).toLowerCase()) || null;
+function resolvePlugin(type) { const d = descriptor(type); return d && MANIFEST[d.remote] ? PLUGINS[d.type] || null : null; }
+const displayName = (type) => descriptor(type)?.displayName ?? String(type);
+const typeBadge = (type) => `<span class="type-badge t-${esc(String(type).toLowerCase())}">${esc(displayName(type))}</span>`;
+
+// ---------- "server": saved settings of every type, shared by every browser tab via localStorage + BroadcastChannel ----------
+const LS = { settings: 'conundrum.mock.settings.v3', index: 'conundrum.ws-index', ws: (id) => 'conundrum.ws.' + id, wsId: 'conundrum.wsId', seeded: 'conundrum.mock.seeded.v3' };
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel('conundrum') : null;
 let settings = [];
 function seedSettings() {
   return [
-    { id: 's-barb', name: 'Barbarossa, 7 Jul 1941', summary: 'Enigma I key of the day; message key BLA decrypts the famous intercept', date: '2026-11-28', revision: 1,
+    { id: 's-barb', type: 'Enigma', name: 'Barbarossa, 7 Jul 1941', summary: 'Enigma I key of the day; message key BLA decrypts the famous intercept', date: '2026-11-28', revision: 1,
       cfg: mk('I', ['II','IV','V'], 'BUL', 'BLA', { ukw: 'B', plugs: 'AV BS CG DL FU HZ IN KM OW RX'.split(' ') }) },
-    { id: 's-looks', name: 'U-264 (Looks), Nov 1942', summary: 'M4 Shark key: β + B thin, II-IV-I', date: '2026-11-30', revision: 1,
+    { id: 's-caesar', type: 'Caesar', name: 'Caesar drill, QWERTY map', summary: 'Progressive Caesar; spaces and full stops pass through', date: '2026-12-10', revision: 1,
+      cfg: { map: 'QWERTYUIOPASDFGHJKLZXCVBNM', start: 3, bypass: ' .' } },
+    { id: 's-looks', type: 'Enigma', name: 'U-264 (Looks), Nov 1942', summary: 'M4 Shark key: β + B thin, II-IV-I', date: '2026-11-30', revision: 1,
       cfg: mk('M4', ['II','IV','I'], 'AAV', 'JNA', { ukw: 'B thin', greek: { name: 'Beta', ring: 0, start: 21 }, plugs: 'AT BL DF GJ HM NW OP QY RZ VX'.split(' ') }) },
-    { id: 's-ukwd', name: 'Luftwaffe UKW-D, 11 Mar 1945', summary: 'Enigma I with rewirable reflector, message key REJ', date: '2026-12-01', revision: 1,
+    { id: 's-ukwd', type: 'Enigma', name: 'Luftwaffe UKW-D, 11 Mar 1945', summary: 'Enigma I with rewirable reflector, message key REJ', date: '2026-12-01', revision: 1,
       cfg: mk('I', ['I','II','V'], 'PLX', 'REJ', { ukw: 'D', ukwD: 'AV BO CT DM EZ FN GX HQ IS KR LU PW'.split(' '), plugs: 'AJ CP DO FU GI MX QZ RW SV TY'.split(' ') }) },
-    { id: 's-tirpitz', name: 'Tirpitz “Rommel” message', summary: 'Enigma T, VII-VIII-V, UKW ring K', date: '2026-12-02', revision: 1,
+    { id: 's-tirpitz', type: 'Enigma', name: 'Tirpitz “Rommel” message', summary: 'Enigma T, VII-VIII-V, UKW ring K', date: '2026-12-02', revision: 1,
       cfg: mk('T', ['VII','VIII','V'], 'QRB', 'CFM', { ukw: 'T', ur: 'K', up: 'A' }) },
-    { id: 's-g312', name: 'Abwehr G-312 test', summary: 'Cog stepping, UKW steps; 65×A → GJUIY…', date: '2026-12-02', revision: 1,
+    { id: 's-g312', type: 'Enigma', name: 'Abwehr G-312 test', summary: 'Cog stepping, UKW steps; 65×A → GJUIY…', date: '2026-12-02', revision: 1,
       cfg: mk('G312', ['III','II','I'], 'AAA', 'AAA', { ukw: 'G-312' }) },
+    { id: 's-vig', type: 'Vigenere', name: 'Vigenère key LEMON', summary: 'Saved by a newer client; this build has no cipherVigenere remote', date: '2026-12-12', revision: 1,
+      cfg: { key: 'LEMON' } },
   ];
 }
-function loadSettings() { settings = JSON.parse(localStorage.getItem(LS.settings) || 'null') || seedSettings(); }
+function loadSettings() { settings = JSON.parse(localStorage.getItem(LS.settings) || 'null') || seedSettings(); settings.forEach((s) => (s.type ??= 'Enigma')); }   // a missing type reads as Enigma
 function saveSettings() { localStorage.setItem(LS.settings, JSON.stringify(settings)); bc && bc.postMessage({ type: 'settings-changed' }); }
 const settingById = (id) => settings.find((s) => s.id === id);
 
 // ---------- workspace: one per browser tab, persisted under its own key ----------
+const WS_VERSION = 3;
 let ws = null, wsForked = false;
-const newWs = (id) => ({ wsId: id, order: [], activeId: null, channels: {}, draft: null, createdAt: Date.now() });
-const readWs = (id) => JSON.parse(localStorage.getItem(LS.ws(id)) || 'null');
+const newWs = (id) => ({ v: WS_VERSION, wsId: id, order: [], activeId: null, messages: {}, lastSettingId: null, draft: null, createdAt: Date.now() });
+/** Workspaces from older mockup versions (with "channels") are not read. */
+const readWs = (id) => { const w = JSON.parse(localStorage.getItem(LS.ws(id)) || 'null'); return w && w.v === WS_VERSION ? w : null; };
 const readIndex = () => JSON.parse(localStorage.getItem(LS.index) || '[]');
 let saveTimer = null;
 function saveWs(now = false) {
@@ -687,7 +914,7 @@ function saveWs(now = false) {
   const write = () => {
     localStorage.setItem(LS.ws(ws.wsId), JSON.stringify(ws));
     const idx = readIndex().filter((x) => x.wsId !== ws.wsId);
-    idx.push({ wsId: ws.wsId, updatedAt: Date.now(), channelCount: ws.order.length, titles: ws.order.map((id) => ws.channels[id].title).slice(0, 4) });
+    idx.push({ wsId: ws.wsId, updatedAt: Date.now(), messageCount: ws.order.length, titles: ws.order.map((id) => ws.messages[id].title).slice(0, 4) });
     localStorage.setItem(LS.index, JSON.stringify(idx));
   };
   now ? write() : (saveTimer = setTimeout(write, 200));
@@ -703,8 +930,8 @@ async function heldLocks() {
   return new Set(q.held.map((l) => l.name.replace('conundrum.ws.', '')));
 }
 function forkWs(src) {
-  const f = newWs(uid()); f.draft = src.draft;
-  for (const oldId of src.order) { const c = clone(src.channels[oldId]); c.id = uid(); f.channels[c.id] = c; f.order.push(c.id); if (src.activeId === oldId) f.activeId = c.id; }
+  const f = newWs(uid()); f.draft = src.draft; f.lastSettingId = src.lastSettingId;
+  for (const oldId of src.order) { const c = clone(src.messages[oldId]); c.id = uid(); f.messages[c.id] = c; f.order.push(c.id); if (src.activeId === oldId) f.activeId = c.id; }
   return f;
 }
 async function initWorkspace() {
@@ -717,119 +944,139 @@ async function initWorkspace() {
   } else {
     const held = await heldLocks();
     const cand = readIndex().filter((x) => !held.has(x.wsId)).sort((a, b) => b.updatedAt - a.updatedAt);
-    for (const c of cand) { if (await tryLock(c.wsId)) { ws = readWs(c.wsId); break; } }   // adopt the last unclaimed one
+    for (const c of cand) { if (await tryLock(c.wsId)) { ws = readWs(c.wsId) || newWs(c.wsId); break; } }   // adopt the last unclaimed one
     if (!ws) { ws = newWs(uid()); await tryLock(ws.wsId); }
   }
-  // cleanup: unclaimed, empty or stale workspaces
+  // cleanup: unclaimed workspaces that are empty, stale, or from an older mockup version
   const held = await heldLocks(), cutoff = Date.now() - 30 * 86400e3;
-  const idx = readIndex().filter((x) => { const dead = !held.has(x.wsId) && x.wsId !== ws.wsId && (x.channelCount === 0 || x.updatedAt < cutoff); if (dead) localStorage.removeItem(LS.ws(x.wsId)); return !dead; });
+  const idx = readIndex().filter((x) => { const dead = !held.has(x.wsId) && x.wsId !== ws.wsId && (!readWs(x.wsId) || !(x.messageCount > 0) || x.updatedAt < cutoff); if (dead) localStorage.removeItem(LS.ws(x.wsId)); return !dead; });
   localStorage.setItem(LS.index, JSON.stringify(idx));
   sessionStorage.setItem(LS.wsId, ws.wsId);
   saveWs(true);
 }
 
-// ---------- channels (ChannelsRepository) ----------
-const chan = (id = ws.activeId) => (id ? ws.channels[id] : null);
-function uniqueTitle(base) { let t = base, n = 2; const titles = new Set(ws.order.map((id) => ws.channels[id].title)); while (titles.has(t)) t = `${base} #${n++}`; return t; }
-function openChannel(source, key, title) {
-  const id = uid(), used = ws.order.map((x) => ws.channels[x].color);
+// ---------- messages (MessagesRepository): every method takes an explicit message ----------
+const msg = (id = ws.activeId) => (id ? ws.messages[id] : null);
+/** Derived, never stored: a message is locked once it has a letter on the tape (or one waiting for the API). */
+const isLocked = (m) => !!m.pending || m.tape.some((e) => e.t === 'k');
+function uniqueTitle(base) { let t = base, n = 2; const titles = new Set(ws.order.map((id) => ws.messages[id].title)); while (titles.has(t)) t = `${base} #${n++}`; return t; }
+/** Saved settings only: a message never starts from a draft, and there is no duplicating one. */
+function openMessage(setting) {
+  const p = resolvePlugin(setting.type); if (!p) return null;
+  const id = uid(), used = ws.order.map((x) => ws.messages[x].color);
   const color = TAB_COLORS.find((c) => !used.includes(c)) || TAB_COLORS[ws.order.length % TAB_COLORS.length];
-  ws.channels[id] = { id, title: uniqueTitle(title), color, source, key: clone(key), st: startState(key), tape: [], history: [], pending: '', epoch: 0, trace: null, events: [], proc: { mode: 'send', grund: '', mkey: '', ind: '' }, dismissedRev: null, createdAt: Date.now() };
-  ws.order.push(id); ws.activeId = id; saveWs(); return id;
+  const start = p.startState(setting.cfg);
+  ws.messages[id] = { id, title: uniqueTitle(setting.name), color, type: setting.type, source: { settingId: setting.id, revision: setting.revision, name: setting.name },
+    key: clone(setting.cfg), start, st: clone(start), tape: [], history: [], pending: '', epoch: 0, trace: null, events: [],
+    proc: { mode: 'send', grund: '', mkey: '', ind: '' }, dismissedRev: null, createdAt: Date.now() };
+  ws.order.push(id); ws.activeId = id; ws.lastSettingId = setting.id; saveWs(); return id;
 }
-function closeChannel(id) {
-  const c = ws.channels[id], at = ws.order.indexOf(id); if (!c) return;
-  delete ws.channels[id]; ws.order = ws.order.filter((x) => x !== id);
+function closeMessage(id) {
+  const m = ws.messages[id], at = ws.order.indexOf(id); if (!m) return;
+  delete ws.messages[id]; ws.order = ws.order.filter((x) => x !== id);
   if (ws.activeId === id) ws.activeId = ws.order[Math.min(at, ws.order.length - 1)] || null;
   saveWs();
-  toast(`Closed “${c.title}”`, 'Undo', () => { ws.channels[id] = c; ws.order.splice(Math.min(at, ws.order.length), 0, id); ws.activeId = id; saveWs(); route(); });
+  toast(`Closed “${esc(m.title)}”`, 'Undo', () => { ws.messages[id] = m; ws.order.splice(Math.min(at, ws.order.length), 0, id); ws.activeId = id; saveWs(); route(); });
 }
-function duplicateChannel(id) { const s = ws.channels[id]; const n = openChannel(clone(s.source), s.key, s.title); const c = ws.channels[n]; c.st = clone(s.st); c.proc = clone(s.proc); saveWs(); return n; }
 function popOut(id) {
-  const c = ws.channels[id]; const f = newWs(uid()); f.channels[c.id] = c; f.order = [c.id]; f.activeId = c.id;
+  const m = ws.messages[id]; const f = newWs(uid()); f.messages[m.id] = m; f.order = [m.id]; f.activeId = m.id; f.lastSettingId = ws.lastSettingId;
   localStorage.setItem(LS.ws(f.wsId), JSON.stringify(f));
-  const idx = readIndex(); idx.push({ wsId: f.wsId, updatedAt: Date.now(), channelCount: 1, titles: [c.title] }); localStorage.setItem(LS.index, JSON.stringify(idx));
-  delete ws.channels[id]; ws.order = ws.order.filter((x) => x !== id); if (ws.activeId === id) ws.activeId = ws.order[0] || null; saveWs(true);
+  const idx = readIndex(); idx.push({ wsId: f.wsId, updatedAt: Date.now(), messageCount: 1, titles: [m.title] }); localStorage.setItem(LS.index, JSON.stringify(idx));
+  delete ws.messages[id]; ws.order = ws.order.filter((x) => x !== id); if (ws.activeId === id) ws.activeId = ws.order[0] || null; saveWs(true);
   window.open(location.pathname + '?ws=' + f.wsId + '#/encrypt-decrypt', '_blank');
 }
-function mark(c, text) { c.tape.push({ t: 'm', text }); }
-function staleOf(c) {
-  if (c.source.kind !== 'saved') return null;
-  const s = settingById(c.source.settingId);
-  if (!s) return { kind: 'deleted' };
-  if (s.revision > c.source.revision && c.dismissedRev !== s.revision) return { kind: 'edited', from: c.source.revision, to: s.revision, setting: s };
+function mark(m, text) { m.tape.push({ t: 'm', text }); }
+function staleOf(m) {
+  const s = settingById(m.source.settingId);
+  if (!s) return { kind: 'deleted', name: m.source.name };
+  if (s.revision > m.source.revision && m.dismissedRev !== s.revision) return { kind: 'edited', from: m.source.revision, to: s.revision, name: s.name };
   return null;
 }
-function rekey(c) { const s = settingById(c.source.settingId); c.key = clone(s.cfg); c.source.revision = s.revision; c.st = startState(c.key); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `Re-keyed to “${s.name}” rev ${s.revision} · start ${startString(c.key)}`); c.events = ['re-keyed']; saveWs(); }
-function resetChannel(c) { c.st = startState(c.key); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `Reset to start ${startString(c.key)}`); c.events = ['reset to start']; saveWs(); }
-function setPositions(c, str, why) { const wins = windowsOf(c.key); [...str].slice(0, wins.length).forEach((l, i) => setWin(c.st, wins[i], A.indexOf(l))); c.history = []; c.pending = ''; c.trace = null; c.epoch++; mark(c, `${why} · rotors set to ${posString(c.key, c.st)}`); saveWs(); }
-function undo(c) {
-  if (c.pending) { c.pending = ''; c.epoch++; saveWs(); return; }
-  if (!c.history.length) return;
-  c.st = c.history.pop();
-  for (let i = c.tape.length - 1; i >= 0; i--) { const e = c.tape[i]; c.tape.pop(); if (e.t === 'k') break; }
-  c.trace = null; c.events = ['undid last key']; c.epoch++; saveWs();
+/** The only key change a message allows, and only before the first letter. Refused while locked. */
+function setStart(m, start, why) {
+  if (isLocked(m)) { toast(`The start is locked after the first letter. ${LOCKED_HINT}.`); return false; }
+  m.start = clone(start); m.st = clone(start); m.history = []; m.trace = null; m.epoch++;
+  if (why) mark(m, why);
+  saveWs(); return true;
 }
-const tapeIn = (c) => c.tape.filter((e) => e.t === 'k').map((e) => e.i).join('');
-const tapeOut = (c) => c.tape.filter((e) => e.t === 'k').map((e) => e.o).join('');
+const describeStart = (m, st = m.start) => resolvePlugin(m.type)?.describeStart(m.key, st) ?? '';
+function rekey(m) {
+  const s = settingById(m.source.settingId), p = resolvePlugin(s.type);
+  m.key = clone(s.cfg); m.source.revision = s.revision; m.source.name = s.name; m.start = p.startState(m.key, m.start); m.st = clone(m.start);
+  m.history = []; m.pending = ''; m.trace = null; m.epoch++; mark(m, `Re-keyed to “${s.name}” rev ${s.revision} · start ${describeStart(m)}`); m.events = ['re-keyed']; saveWs();
+}
+function resetMessage(m) { m.st = clone(m.start); m.history = []; m.pending = ''; m.trace = null; m.epoch++; mark(m, `Reset to start ${describeStart(m)}`); m.events = ['reset to start']; saveWs(); }
+/** Empties the tape and history, which unlocks the start. */
+function clearMessage(m) { m.tape = []; m.history = []; m.pending = ''; m.st = clone(m.start); m.trace = null; m.events = []; m.epoch++; saveWs(); }
+function undo(m) {
+  if (m.pending) { m.pending = ''; m.epoch++; saveWs(); return; }
+  if (!m.history.length) return;
+  m.st = m.history.pop();
+  for (let i = m.tape.length - 1; i >= 0; i--) { const e = m.tape[i]; m.tape.pop(); if (e.t === 'k') break; }
+  m.trace = null; m.events = ['undid last key']; m.epoch++; saveWs();
+}
+const tapeIn = (m) => m.tape.filter((e) => e.t === 'k').map((e) => e.i).join('');
+const tapeOut = (m) => m.tape.filter((e) => e.t === 'k').map((e) => e.o).join('');
 
-// ---------- ChannelSession: per-channel key queue with simulated API latency and an epoch guard ----------
+// ---------- MessageSession: per-message key queue with simulated API latency and an epoch guard ----------
 const LATENCY = 70;
 const sessions = {};
-function pressKey(c, letter) {
-  c.pending += letter;
-  const s = (sessions[c.id] ??= { timer: null, inflight: false });
-  if (!s.timer && !s.inflight) s.timer = setTimeout(() => flush(c.id), 10);
-  renderTape(c);
+function pressKey(m, letter) {
+  m.pending += letter;
+  const s = (sessions[m.id] ??= { timer: null, inflight: false });
+  if (!s.timer && !s.inflight) s.timer = setTimeout(() => flush(m.id), 10);
+  renderTape(m);
 }
 function flush(id) {
-  const c = ws.channels[id], s = sessions[id]; s.timer = null; if (!c || !c.pending) return;
-  const batch = c.pending, epoch = c.epoch; c.pending = ''; s.inflight = true;
-  setTimeout(() => {   // "response" arrives
+  const m = ws.messages[id], s = sessions[id]; s.timer = null; if (!m || !m.pending) return;
+  const batch = m.pending, epoch = m.epoch; m.pending = ''; s.inflight = true;
+  setTimeout(() => {   // "response" from POST /api/v2/ciphers/{type}/keys arrives
     s.inflight = false;
-    const cc = ws.channels[id]; if (!cc || cc.epoch !== epoch) return;   // reset/undo happened meanwhile → drop
-    for (const l of batch) applyKey(cc, l);
-    if (cc.pending) flush(id);
-    if (ws.activeId === id && !$('#page-encrypt').hidden) renderEncrypt();
+    const mm = ws.messages[id]; if (!mm || mm.epoch !== epoch) return;   // reset/undo/clear happened meanwhile → drop
+    for (const l of batch) applyKey(mm, l);
+    if (mm.pending) flush(id);
+    if (ws.activeId === id && !$('#page-encrypt').hidden) renderMessages();
     saveWs();
   }, LATENCY);
 }
-function applyKey(c, l) {
-  const before = clone(c.st);
-  let r; try { r = encodeChar(c.key, c.st, l); } catch (e) { c.events = ['err:' + e.message]; return; }
-  c.history.push(before); if (c.history.length > 2000) c.history.shift();
-  c.events = [];
-  const m = MODELS[c.key.model];
-  const mid = m.stepper === 'lever' && atTurnover(c.key, 1, before.pos[1]), right = atTurnover(c.key, 2, before.pos[2]);
-  if (mid) c.events.push('hot:Double step! Middle + left rotors stepped');
-  else if (right) c.events.push(`Turnover: right rotor ${A[before.pos[2]]}→${A[r.st.pos[2]]} carried the middle rotor`);
-  if (m.ukwSteps && r.st.upos !== before.upos) c.events.push('hot:UKW stepped (cog drive)');
-  c.bumped = windowsOf(c.key).map((w) => getWin(r.st, w) !== getWin(before, w));
-  c.st = r.st; c.trace = r.trace; c.tape.push({ t: 'k', i: l, o: r.out });
-  if (c.tape.length > 20000) { c.tape.splice(0, 5000); c.tape.unshift({ t: 'm', text: 'older tape trimmed' }); }
+/** Generic: the plug-in encodes, the session keeps history and tape. */
+function applyKey(m, l) {
+  const p = resolvePlugin(m.type); if (!p) return;
+  const before = clone(m.st);
+  let r; try { r = p.encodeKey(m.key, m.st, l); } catch (e) { m.events = ['err:' + e.message]; return; }
+  m.history.push(before); if (m.history.length > 2000) m.history.shift();
+  m.st = r.st; m.trace = r.trace ?? null; m.tape.push({ t: 'k', i: l, o: r.out });
+  m.events = []; p.afterKey?.(m, before, r);
+  if (m.tape.length > 20000) { m.tape.splice(0, 5000); m.tape.unshift({ t: 'm', text: 'older tape trimmed' }); }
   ui.lit = r.out;
 }
 
-// ---------- draft (Settings Config working copy, per browser tab) ----------
+// ---------- draft (the Settings page's working copy, per browser tab) ----------
 function draft() {
-  if (!ws.draft) ws.draft = { cfg: clone(settingById('s-barb')?.cfg || seedSettings()[0].cfg), name: '', summary: '', editingId: null };
+  if (!ws.draft) ws.draft = { type: 'Enigma', cfg: clone(settingById('s-barb')?.cfg || seedSettings()[0].cfg), name: '', summary: '', editingId: null };
   return ws.draft;
 }
 const dcfg = () => draft().cfg;
 
 // ---------- cross-tab sync ----------
-function onSettingsChanged() { loadSettings(); if (!$('#page-settings').hidden) renderSettings(); else renderEncrypt(); }
+function onSettingsChanged() { loadSettings(); if (!$('#page-settings').hidden) renderSettings(); else renderMessages(); }
 bc && bc.addEventListener('message', (e) => { if (e.data?.type === 'settings-changed') onSettingsChanged(); });
 window.addEventListener('storage', (e) => { if (e.key === LS.settings) onSettingsChanged(); });
 
 // ---------- UI-only transient state (component signals, never persisted) ----------
-const ui = { down: null, lit: null, mode: 'keys', fmt: 'alpha', selectedSlot: 2, pending: {}, drag: null, wdrag: null };
+const ui = { down: null, lit: null, mode: 'keys', fmt: 'alpha', selectedSlot: 2, pending: {}, drag: null, wdrag: null, test: { text: '', dir: 'encrypt' } };
 let toastTimer = null;
 function toast(text, action, fn) {
   const t = $('#toast'); t.hidden = false; t.innerHTML = `<span>${text}</span>${action ? `<button class="sm primary" id="toastAct">${action}</button>` : ''}`;
   if (action) $('#toastAct').onclick = () => { t.hidden = true; fn(); };
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 8000);
 }
+const eventsHtml = (events) => (events || []).map((e) => e.startsWith('hot:') ? `<span class="evt hot">${e.slice(4)}</span>` : e.startsWith('err:') ? `<span class="evt err">${esc(e.slice(4))}</span>` : `<span class="evt">${e}</span>`).join('');
+/** Generic lock indicator under a plug-in's start controls. */
+const lockLine = (locked, startText, how) => locked
+  ? `<span class="lock">${LOCK_SVG}Start locked at <b class="mono">${esc(startText)}</b></span><span class="muted">${LOCKED_HINT}</span>`
+  : `<span class="unlock">Start <b class="mono">${esc(startText)}</b></span><span class="muted">Set it before the first letter: ${how}</span>`;
+/** cipherEnigma › KeySheetPipe: the one-line summary of an Enigma setting. */
 function keySheet(c, html = false) {
   const b = (s) => (html ? `<b>${s}</b>` : s), m = MODELS[c.model];
   const parts = [m.label, `${b('UKW')} ${c.ukw.name}${m.settableUkw ? ` ${ring2(c.ukw.ring)}/${A[c.ukw.pos]}` : ''}`];
@@ -840,39 +1087,56 @@ function keySheet(c, html = false) {
   if (c.ukw.name === 'D') parts.push(`${b('UKW-D')} ${c.ukwD.join(' ')}`);
   return parts.join(' · ');
 }
+/** cipherCaesar: the one-line summary of a Caesar setting. */
+const bypassText = (s) => (s ? [...s].map((ch) => (ch === ' ' ? '␣' : ch)).join(' ') : 'none');
+function caesarSheet(c, html = false) {
+  const b = (s) => (html ? `<b>${s}</b>` : s);
+  return [`Progressive Caesar`, `${b('Map')} ${c.map || '—'}`, `${b('Start')} ${A[c.start] ?? '?'}`, `${b('Bypass')} ${bypassText(c.bypass)}`].join(' · ');
+}
 </script>
 <script>
-// ===== shared thumbwheel (RotorWheelComponent) =====
+// ===== shared thumbwheel (cipherEnigma › RotorWheelComponent; the Caesar remote uses the same idea) =====
 const fmt = (i) => (ui.fmt === 'alpha' ? A[i] : ring2(i));
 function wheelGet(k) {
-  const [kind, a, b] = k.split(':'), c = dcfg();
-  if (kind === 'r') return c.rotors[+a][b];
-  if (kind === 'g') return c.greek[a];
-  if (kind === 'u') return c.ukw[a];
-  if (kind === 'run') { const ch = chan(); return getWin(ch.st, windowsOf(ch.key)[+a]); }
+  const [kind, a, b] = k.split(':');
+  if (kind === 'r') return dcfg().rotors[+a][b];
+  if (kind === 'g') return dcfg().greek[a];
+  if (kind === 'u') return dcfg().ukw[a];
+  if (kind === 'c') return dcfg().start;                                                       // Caesar draft: starting position
+  if (kind === 'run') { const m = msg(); return getWin(m.st, windowsOf(m.key)[+a]); }          // Enigma message window
+  if (kind === 'crun') return msg().st.pos;                                                     // Caesar message offset
 }
 function wheelSet(k, v) {
   v = mod(v);
-  const [kind, a, b] = k.split(':'), c = dcfg();
+  const [kind, a, b] = k.split(':');
+  if (kind === 'run' || kind === 'crun') {   // a message's start: the page enforces the lock
+    const m = msg(); if (!m) return;
+    if (isLocked(m)) { toast(`The start is locked after the first letter. ${LOCKED_HINT}.`); return; }
+    const s = clone(m.start);
+    if (kind === 'run') setWin(s, windowsOf(m.key)[+a], v); else s.pos = v;
+    setStart(m, s); m.events = ['start set by hand'];
+    return withFocus(renderMessages);
+  }
+  const c = dcfg();
   if (kind === 'r') c.rotors[+a][b] = v;
   else if (kind === 'g') c.greek[a] = v;
   else if (kind === 'u') c.ukw[a] = v;
-  else if (kind === 'run') { const ch = chan(); setWin(ch.st, windowsOf(ch.key)[+a], v); ch.trace = null; ch.pending = ''; ch.epoch++; ch.events = ['rotor turned by hand']; }
+  else if (kind === 'c') c.start = v;
   saveWs();
-  withFocus(() => (kind === 'run' ? renderEncrypt() : renderSettings()));
+  withFocus(renderSettings);
 }
-function wheelHtml(k, label, cls = '', fmtFn = fmt) {
-  const v = wheelGet(k);
-  return `<div class="wheel ${cls}" tabindex="0" data-wheel="${k}" role="spinbutton" aria-valuemin="1" aria-valuemax="26" aria-valuenow="${v + 1}" aria-valuetext="${A[v]}" aria-label="${label}">
-    <button class="w-btn" type="button" tabindex="-1" data-d="1" aria-label="Advance">▲</button>
+function wheelHtml(k, label, cls = '', fmtFn = fmt, locked = false) {
+  const v = wheelGet(k), dis = locked ? ' disabled' : '';
+  return `<div class="wheel ${cls}${locked ? ' locked' : ''}" tabindex="${locked ? -1 : 0}" data-wheel="${k}" role="spinbutton"${locked ? ' aria-disabled="true"' : ''} aria-valuemin="1" aria-valuemax="26" aria-valuenow="${v + 1}" aria-valuetext="${A[v]}" aria-label="${label}${locked ? ' (locked)' : ''}">
+    <button class="w-btn" type="button" tabindex="-1" data-d="1" aria-label="Advance"${dis}>▲</button>
     <div class="w-win"><span class="w-prev">${fmtFn(mod(v - 1))}</span><span class="w-cur">${fmtFn(v)}</span><span class="w-next">${fmtFn(mod(v + 1))}</span></div>
-    <button class="w-btn" type="button" tabindex="-1" data-d="-1" aria-label="Back">▼</button>
+    <button class="w-btn" type="button" tabindex="-1" data-d="-1" aria-label="Back"${dis}>▼</button>
     ${label && !cls.includes('lg') ? `<span class="w-label">${label.split(' ').pop()}</span>` : ''}
   </div>`;
 }
 function withFocus(fn) { const fk = document.activeElement?.dataset?.wheel; fn(); if (fk) document.querySelector(`[data-wheel="${fk}"]`)?.focus(); }
 
-// ===== plug boards (PlugboardComponent; also used for the UKW-D) =====
+// ===== plug boards (cipherEnigma › PlugboardComponent; also used for the UKW-D) =====
 class Board {
   constructor(el, opts) { this.el = el; this.o = opts; this.pending = null; this.pairs = []; this.built = false; }
   build() {
@@ -915,7 +1179,55 @@ const ukwdBoard = new Board($('#ukwdBoard'), { rows: UKWD_ROWS, max: 12, numbere
 const boards = [plugBoard, ukwdBoard];
 const boardOf = (el) => boards.find((b) => b.el === el.closest('.plugboard'));
 
-// ===== Settings page =====
+// ===== Settings page (settings-config, generic: knows nothing about any cipher) =====
+function showMsg(ok, err) { $('#okMsg').hidden = !ok; $('#okMsg').textContent = ok ?? ''; $('#errMsg').hidden = !err; $('#errMsg').textContent = err ?? ''; }
+function renderSettings() {
+  const d = draft(), p = resolvePlugin(d.type);
+  $('#formLegend').textContent = d.editingId ? `Edit “${settingById(d.editingId)?.name ?? ''}”` : `New ${displayName(d.type)} setting`;
+  $('#fType').innerHTML = `${typeBadge(d.type)}<span class="muted">${d.editingId ? 'The type is fixed once a setting is saved.' : 'To start a setting of another type, use + New setting.'}</span>`;
+  $('#saveBtn').textContent = d.editingId ? 'Save changes' : 'Save setting';
+  $('#cancelBtn').hidden = !d.editingId;
+  if (document.activeElement !== $('#fName')) $('#fName').value = d.name;
+  if (document.activeElement !== $('#fSummary')) $('#fSummary').value = d.summary;
+  $('#saveBtn').disabled = !d.name.trim() || !p;
+  // CipherConfiguratorHost: render the draft type's configurator, or a notice for an unsupported type
+  $$('#cfgHost [data-plugin]').forEach((el) => (el.hidden = !p || el.dataset.plugin !== d.type));
+  $('#cfgUnsupported').hidden = !!p;
+  if (p) p.renderConfigurator(d.cfg);
+  renderTest(); renderSaved(d); renderShell();
+}
+function typePopover() {
+  $('#typePop').innerHTML = '<h5>New setting · choose the cipher type</h5>' + CIPHER_TYPES.map((t) => { const p = resolvePlugin(t.type);
+    return `<button type="button" class="item" data-newtype="${esc(t.type)}"${p ? '' : ' disabled'}>${typeBadge(t.type)}<div class="grow">${esc(t.displayName)}<small>${p ? esc(p.blurb) : `${UNSUPPORTED} (no ${esc(t.remote)} remote in this build)`}</small></div></button>`; }).join('');
+  $('#typePop').hidden = false;
+}
+function renderSaved(d) {
+  $('#savedList').innerHTML = settings.length ? settings.map((s) => { const p = resolvePlugin(s.type), dis = p ? '' : ' disabled';
+    return `<li class="${p ? '' : 'unsup'}">
+      <div class="info"><b>${typeBadge(s.type)}${esc(s.name)}<span class="tag">rev ${s.revision}</span>${s.id === d.editingId ? '<span class="tag warn">editing</span>' : ''}</b>
+        <span class="ks mono">${p ? esc(p.summarize(s.cfg)) : UNSUPPORTED}</span><small>${esc(s.summary ?? '')} · used ${s.date}</small></div>
+      <div class="btns"><button type="button" class="sm" data-edit="${s.id}"${dis}>Edit</button><button type="button" class="sm primary" data-newmsg="${s.id}"${dis} title="Open Messages with a new message from this setting">▶ New message</button><button type="button" class="sm danger" data-del="${s.id}">Delete</button></div>
+    </li>`; }).join('') : '<li class="muted">No saved settings yet.</li>';
+}
+/** Test panel: runs the unsaved draft from its start (inline through the gateway). Component state only; never a message. */
+function renderTest() {
+  const d = draft(), p = resolvePlugin(d.type), desc = descriptor(d.type), twoWay = desc && !desc.reciprocal;
+  $('#testDir').hidden = !twoWay;
+  $$('#testDir button').forEach((b) => b.classList.toggle('on', b.dataset.tdir === ui.test.dir));
+  if (document.activeElement !== $('#testIn')) $('#testIn').value = ui.test.text;
+  const out = $('#testOut'), text = ui.test.text.toUpperCase();
+  if (!p) { out.innerHTML = `<span class="muted">${UNSUPPORTED}.</span>`; return; }
+  const bad = p.validate(d.cfg);
+  if (bad) { out.innerHTML = `<p class="error" style="margin:0">${esc(bad)}</p>`; return; }
+  const dir = twoWay ? ui.test.dir : 'encrypt', back = dir === 'encrypt' ? 'decrypt' : 'encrypt', start = p.startState(d.cfg);
+  let r, rt;
+  try { r = p.run(d.cfg, start, text, { direction: dir }); rt = p.run(d.cfg, start, r.out, { direction: twoWay ? back : 'encrypt' }).out; }
+  catch (e) { out.innerHTML = `<div class="tape-row"><i>IN</i><span class="t-in">${esc(text)}</span></div><p class="error" style="margin:4px 0 0">${esc(e.message)}</p>`; return; }
+  out.innerHTML = `<div class="tape-row"><i>IN</i><span class="t-in">${esc(text) || '<span style="color:var(--faint)">—</span>'}</span></div><div class="tape-row"><i>OUT</i><span class="t-out">${esc(r.out) || '<span style="color:var(--faint)">—</span>'}</span></div>`
+    + (text ? `<div class="tape-mark">— from start ${esc(r.from ?? p.describeStart(d.cfg, start))} · ${esc(r.after)} · round trip ${rt === text ? '<span style="color:var(--ok)">✓ gives the input back</span>' : '<span style="color:var(--err)">✗</span>'}</div>` : '');
+}
+
+// ----- cipherEnigma remote › EnigmaConfiguratorComponent -----
 function setModel(m) { const c = dcfg(); c.model = m; normaliseCfg(c); saveWs(); renderSettings(); }
 function assignRotor(slot, name) {
   const c = dcfg(), other = c.rotors.findIndex((r) => r.name === name);
@@ -936,10 +1248,8 @@ function parsePairs(text, allowed = A) {
   }
   return { pairs };
 }
-function showMsg(ok, err) { $('#okMsg').hidden = !ok; $('#okMsg').textContent = ok ?? ''; $('#errMsg').hidden = !err; $('#errMsg').textContent = err ?? ''; }
-
-function renderSettings() {
-  const d = draft(), c = d.cfg, m = MODELS[c.model];
+function renderEnigmaConfigurator(c) {
+  const m = MODELS[c.model];
   // model picker, grouped
   const groups = {}; Object.entries(MODELS).forEach(([k, v]) => (groups[v.group] ??= []).push([k, v]));
   $('#models').innerHTML = Object.entries(groups).map(([g, list]) => `<div class="model-group"><h4>${g}</h4><div class="models">${list.map(([k, v]) =>
@@ -987,125 +1297,153 @@ function renderSettings() {
     const uhrBad = c.uhr != null && c.plugs.length !== 10;
     $('#plugCount').innerHTML = `${c.plugs.length} / ${c.uhr != null ? '10' : '13'} cables${uhrBad ? ' <span class="tag err">Uhr needs exactly 10</span>' : ''}${c.uhr != null && c.uhr % 4 === 0 ? ' <span class="tag">reciprocal position</span>' : ''}`;
   }
-  // form
-  $('#formLegend').textContent = d.editingId ? `Edit “${settingById(d.editingId)?.name}”` : `New ${m.label} setting`;
-  $('#saveBtn').textContent = d.editingId ? 'Save changes' : 'Save setting';
-  $('#cancelBtn').hidden = !d.editingId;
-  if (document.activeElement !== $('#fName')) $('#fName').value = d.name;
-  if (document.activeElement !== $('#fSummary')) $('#fSummary').value = d.summary;
-  $('#saveBtn').disabled = !d.name.trim();
+  // key sheet: the text alternatives, synced both ways with the wheels and the plugboard
   if (document.activeElement !== $('#fStart')) $('#fStart').value = startString(c);
   if (document.activeElement !== $('#fPlugs')) $('#fPlugs').value = c.plugs.join(' ');
   $('#keysheet').innerHTML = keySheet(c, true);
-  // saved list
-  $('#savedList').innerHTML = settings.length ? settings.map((s) => `<li>
-      <div class="info"><b>${s.name}<span class="tag">rev ${s.revision}</span>${s.id === d.editingId ? '<span class="tag warn">editing</span>' : ''}</b>
-        <span class="ks mono">${keySheet(s.cfg)}</span><small>${s.summary ?? ''} · used ${s.date}</small></div>
-      <div class="btns"><button class="sm primary" data-open="${s.id}">▶ Open channel</button><button class="sm" data-edit="${s.id}">Edit</button><button class="sm danger" data-del="${s.id}">Delete</button></div>
-    </li>`).join('') : '<li class="muted">No saved settings yet.</li>';
-  renderShell();
+}
+
+// ----- cipherCaesar remote › CaesarConfiguratorComponent -----
+function renderCaesarConfigurator(c) {
+  if (document.activeElement !== $('#cMap')) $('#cMap').value = c.map;
+  const counts = {}; [...c.map].forEach((ch) => (counts[ch] = (counts[ch] || 0) + 1));
+  const missing = [...A].filter((l) => !counts[l]);
+  $('#cMapCount').innerHTML = !missing.length && c.map.length === 26 ? 'permutation of A–Z' : `${c.map.length} / 26 <span class="tag err">missing ${missing.join('')}</span>`;
+  $('#cMapStrip').innerHTML = [...A].map((l, j) => { const o = c.map[j]; return `<div class="cs-cell${o === l ? ' same' : ''}${o && counts[o] > 1 ? ' bad' : ''}" title="${o ? `${l} → ${o} at offset 0` : `${l}: no map letter yet`}"><i>${l}</i><b>${o ?? '·'}</b></div>`; }).join('');
+  $('#cStartWheel').innerHTML = wheelHtml('c:start', 'Starting position', 'lg', (x) => A[x]);
+  $('#cStartNote').textContent = `offset ${c.start} · the first letter uses +${mod(c.start + 1)}`;
+  if (document.activeElement !== $('#cBypass')) $('#cBypass').value = c.bypass;
+  $('#cBypassShow').innerHTML = c.bypass ? [...c.bypass].map((ch) => `<span class="kchip">${showCh(ch)}</span>`).join(' ') : 'none';
+  $('#cKeysheet').innerHTML = caesarSheet(c, true);
 }
 </script>
 <script>
-// ===== Encrypt page =====
+// ===== Messages page (encrypt-decrypt, generic: the plug-in's machine view does the drawing) =====
 function buildBoards() {
   $('#lampboard').innerHTML = ROWS.map((r) => `<div class="row">${[...r].map((l) => `<div class="lamp" data-lamp="${l}">${l}</div>`).join('')}</div>`).join('');
   $('#keyboard').innerHTML = ROWS.map((r) => `<div class="row">${[...r].map((l) => `<button type="button" class="key" data-key="${l}" aria-label="Key ${l}">${l}</button>`).join('')}</div>`).join('');
 }
 function updateBoards() {
   $$('#lampboard .lamp').forEach((x) => x.classList.toggle('lit', x.dataset.lamp === ui.lit && !!ui.down));
-  $$('#keyboard .key').forEach((x) => x.classList.toggle('down', x.dataset.key === ui.down));
+  $$('.kbd .key').forEach((x) => x.classList.toggle('down', x.dataset.key === ui.down));
+  const cl = $('#cLamp'); if (cl) { const on = !!ui.down && ui.lit != null; cl.classList.toggle('lit', on); cl.innerHTML = on ? showCh(ui.lit) : '·'; }
 }
-function keyDown(l) { const c = chan(); if (!c || ui.down) return; ui.down = l; ui.lit = null; updateBoards(); pressKey(c, l); }
+function keyDown(l) { const m = msg(); if (!m || ui.down || !resolvePlugin(m.type)) return; ui.down = l; ui.lit = null; updateBoards(); pressKey(m, l); }
 function keyUp() { if (!ui.down) return; ui.down = null; ui.lit = null; updateBoards(); }
 function grouped(s, cls, pend = '') {
   const out = [];
-  [...s].forEach((ch, i) => { if (i && i % 5 === 0) out.push(' '); out.push(i === s.length - 1 ? `<span class="last">${ch}</span>` : ch); });
-  [...pend].forEach((ch, j) => { if ((s.length + j) % 5 === 0) out.push(' '); out.push(`<span class="pend">${ch}</span>`); });
+  [...s].forEach((ch, i) => { if (i && i % 5 === 0) out.push(' '); out.push(i === s.length - 1 ? `<span class="last">${esc(ch)}</span>` : esc(ch)); });
+  [...pend].forEach((ch, j) => { if ((s.length + j) % 5 === 0) out.push(' '); out.push(`<span class="pend">${esc(ch)}</span>`); });
   return `<span class="${cls}">${out.join('') || '<span style="color:var(--faint)">—</span>'}</span>`;
 }
-function renderTape(c) {
+function renderTape(m) {
   const segs = []; let cur = null;
-  for (const e of c.tape) { if (e.t === 'm') { segs.push(e); cur = null; } else { if (!cur) { cur = { t: 'k', i: '', o: '' }; segs.push(cur); } cur.i += e.i; cur.o += e.o; } }
-  if (c.pending && (!cur || cur.t !== 'k')) segs.push((cur = { t: 'k', i: '', o: '' }));
+  for (const e of m.tape) { if (e.t === 'm') { segs.push(e); cur = null; } else { if (!cur) { cur = { t: 'k', i: '', o: '' }; segs.push(cur); } cur.i += e.i; cur.o += e.o; } }
+  if (m.pending && (!cur || cur.t !== 'k')) segs.push((cur = { t: 'k', i: '', o: '' }));
   const last = segs[segs.length - 1];
-  $('#tape').innerHTML = segs.map((s) => s.t === 'm' ? `<div class="tape-mark">— ${s.text}</div>`
-    : `<div class="tape-row"><i>IN</i>${grouped(s.i, 't-in', s === last ? c.pending : '')}</div><div class="tape-row"><i>OUT</i>${grouped(s.o, 't-out')}</div>`).join('') || '<div class="tape-row"><i>IN</i><span class="t-in"><span style="color:var(--faint)">—</span></span></div>';
+  $('#tape').innerHTML = segs.map((s) => s.t === 'm' ? `<div class="tape-mark">— ${esc(s.text)}</div>`
+    : `<div class="tape-row"><i>IN</i>${grouped(s.i, 't-in', s === last ? m.pending : '')}</div><div class="tape-row"><i>OUT</i>${grouped(s.o, 't-out')}</div>`).join('') || '<div class="tape-row"><i>IN</i><span class="t-in"><span style="color:var(--faint)">—</span></span></div>';
   $('#tape').scrollTop = 1e6;
-  $('#undoBtn').disabled = !c.history.length && !c.pending;
+  $('#undoBtn').disabled = !m.history.length && !m.pending;
+  $('#clearBtn').disabled = !m.tape.length && !m.pending;
 }
 function renderTabs() {
-  $('#tabs').innerHTML = ws.order.map((id) => { const c = ws.channels[id]; return `<div class="tab ${id === ws.activeId ? 'on' : ''} ${staleOf(c) ? 'stale' : ''}" role="tab" tabindex="0" data-tab="${id}" style="--c:${c.color}" title="${c.title} — double-click to rename">
-      <span class="dot"></span><span class="t">${c.title}</span><button class="x" data-close="${id}" aria-label="Close ${c.title}">×</button></div>`; }).join('')
-    + `<button class="tab add" id="addTab" title="New channel">+ New</button>`;
+  $('#tabs').innerHTML = ws.order.map((id) => { const m = ws.messages[id]; return `<div class="tab ${id === ws.activeId ? 'on' : ''} ${staleOf(m) ? 'stale' : ''}" role="tab" tabindex="0" data-tab="${id}" style="--c:${m.color}" title="${esc(m.title)} · ${esc(displayName(m.type))} — double-click to rename">
+      <span class="dot"></span><span class="t">${esc(m.title)}</span>${isLocked(m) ? `<span class="tlock" title="Start locked">${LOCK_SVG}</span>` : ''}<button class="x" data-close="${id}" aria-label="Close ${esc(m.title)}">×</button></div>`; }).join('')
+    + `<button class="tab add" id="addTab" title="Start a message from a saved setting">+ New message</button>`;
 }
-function newChannelPop(anchorPop) {
-  const d = ws.draft;
-  anchorPop.innerHTML = `<h5>Open a channel from…</h5>
-    <button class="item" data-newch="preset"><div class="grow">Server preset<small>Enigma I · I-II-III · UKW B · no plugs</small></div></button>
-    ${d ? `<button class="item" data-newch="draft"><div class="grow">Unsaved draft<small>${keySheet(d.cfg)}</small></div></button>` : ''}
-    ${settings.map((s) => `<button class="item" data-newch="${s.id}"><div class="grow">${s.name} <span class="tag">rev ${s.revision}</span><small>${keySheet(s.cfg)}</small></div></button>`).join('')}`;
-  anchorPop.hidden = false;
+/** + New message: saved settings only; the last-used one is preselected (first, highlighted, focused). */
+function newMessagePop() {
+  const pop = $('#newPop'), usable = settings.filter((s) => resolvePlugin(s.type));
+  const pre = usable.find((s) => s.id === ws.lastSettingId)?.id ?? usable[0]?.id;
+  const list = [...settings].sort((a, b) => (b.id === pre) - (a.id === pre));
+  pop.innerHTML = '<h5>New message from a saved setting</h5>' + (list.length ? list.map((s) => { const p = resolvePlugin(s.type);
+    return `<button type="button" class="item${s.id === pre ? ' pre' : ''}" data-newmsg="${s.id}"${p ? '' : ' disabled'}>${typeBadge(s.type)}<div class="grow">${esc(s.name)} <span class="tag">rev ${s.revision}</span>${s.id === ws.lastSettingId ? '<span class="tag warn">last used</span>' : ''}<small>${p ? esc(p.summarize(s.cfg)) : UNSUPPORTED}</small></div></button>`; }).join('')
+    : '<div class="empty">No saved settings yet.</div>') + '<div class="pop-foot">Keys are created and changed on the <a href="#/settings-config">Settings</a> page.</div>';
+  pop.hidden = false; pop.querySelector('.item.pre')?.focus();
 }
-function openFrom(what) {
-  if (what === 'preset') return openChannel({ kind: 'preset' }, mk('I', ['I','II','III'], 'AAA', 'AAA', { ukw: 'B' }), 'Preset');
-  if (what === 'draft') return openChannel({ kind: 'draft' }, ws.draft.cfg, ws.draft.name || 'Draft');
-  const s = settingById(what); return openChannel({ kind: 'saved', settingId: s.id, revision: s.revision }, s.cfg, s.name);
+function renderMessages() {
+  renderTabs(); renderShell();
+  const m = msg();
+  $('#noMessage').hidden = !!m; $('#messageView').hidden = !m;
+  if (!m) return;
+  const p = resolvePlugin(m.type), locked = isLocked(m);
+  if (document.activeElement !== $('#msgTitle')) $('#msgTitle').value = m.title;
+  $('#msgType').innerHTML = typeBadge(m.type);
+  $('#msgSrc').textContent = `${p ? p.label(m.key) : UNSUPPORTED} · from “${m.source.name}” rev ${m.source.revision} · own copy`;
+  const st = staleOf(m), b = $('#staleBanner');
+  b.hidden = !st; b.className = 'banner' + (st?.kind === 'deleted' ? ' err' : '');
+  if (st) b.innerHTML = st.kind === 'deleted' ? `<span>“${esc(st.name)}” was deleted. This message keeps its copy.</span>`
+    : `<span>“${esc(st.name)}” was edited (rev ${st.from} → ${st.to}).</span><button class="sm primary" data-stale="rekey">Re-key this message</button><span class="muted">·</span><button class="sm" data-stale="keep">Keep my copy</button>`;
+  // CipherMachineHost: the plug-in for m.type renders; the page passes `locked` and enforces it
+  $$('#page-encrypt [data-plugin]').forEach((el) => (el.hidden = !p || el.dataset.plugin !== m.type));
+  $('#mUnsupported').hidden = !!p;
+  $('#pasteMode').hidden = !p || ui.mode !== 'paste';
+  $$('#modeSeg button').forEach((x) => x.classList.toggle('on', x.dataset.mode === ui.mode));
+  $('#resetBtn').disabled = !m.tape.some((e) => e.t === 'k');
+  if (p) p.renderMachine(m, locked);
+  updateBoards(); renderTape(m);
 }
-function renderProc(c) {
-  const p = c.proc, n = windowsOf(c.key).length, send = p.mode === 'send';
-  $$('#procMode button').forEach((b) => b.classList.toggle('on', b.dataset.pm === p.mode));
+
+// ----- cipherEnigma remote › EnigmaMachineComponent -----
+/** The setting with its start positions replaced by a message's start state, for the engine's encodeMessage. */
+function cfgAt(cfg, st) { const c = clone(cfg); c.rotors.forEach((r, i) => (r.start = st.pos[i])); if (c.greek) c.greek.start = st.gpos; c.ukw.pos = st.upos; return c; }
+/** A start state with the windows (left → right) set to the given letters. */
+function enigmaStartFrom(cfg, base, str) { const st = clone(base); const wins = windowsOf(cfg); [...str].slice(0, wins.length).forEach((l, i) => setWin(st, wins[i], A.indexOf(l))); st.count = 0; return st; }
+function enigmaAfterKey(m, before, r) {
+  const k = m.key, md = MODELS[k.model];
+  const mid = md.stepper === 'lever' && atTurnover(k, 1, before.pos[1]), right = atTurnover(k, 2, before.pos[2]);
+  if (mid) m.events.push('hot:Double step! Middle + left rotors stepped');
+  else if (right) m.events.push(`Turnover: right rotor ${A[before.pos[2]]}→${A[r.st.pos[2]]} carried the middle rotor`);
+  if (md.ukwSteps && r.st.upos !== before.upos) m.events.push('hot:UKW stepped (cog drive)');
+  m.bumped = windowsOf(k).map((w) => getWin(r.st, w) !== getWin(before, w));
+}
+function renderEnigmaMachine(m, locked) {
+  const k = m.key, md = MODELS[k.model];
+  const wins = windowsOf(k), html = [];
+  if (!md.settableUkw) html.push(`<div class="ukw-badge" title="Reflector">UKW ${k.ukw.name}</div>`);
+  wins.forEach((w, i) => {
+    const ring = w.k === 'ukw' ? k.ukw.ring : w.k === 'greek' ? k.greek.ring : k.rotors[w.i].ring;
+    html.push(`<div class="win ${w.cls}"><span class="rname">${w.label}</span>${wheelHtml(`run:${i}`, `${w.label} position`, 'lg ' + w.cls, (x) => A[x], locked)}<span class="ring">ring ${ring2(ring)}</span></div>`);
+  });
+  if (md.counter) html.push(`<div class="counter"><small>ZÄHLWERK</small>${String(m.st.count % 10000).padStart(4, '0')}</div>`);
+  $('#windows').innerHTML = html.join('');
+  (m.bumped || []).forEach((bump, i) => bump && $$('#windows .w-cur')[i]?.classList.add('bump')); m.bumped = null;
+  $('#eLock').innerHTML = lockLine(locked, posString(k, m.start), md.settableUkw ? 'turn the wheels (the UKW too), or use the message key helper' : 'turn the wheels, or use the message key helper');
+  $('#events').innerHTML = eventsHtml(m.events);
+  const toSettings = '<a href="#/settings-config">Settings</a>';
+  $('#plugstrip').innerHTML = md.plugboard ? `${k.uhr != null ? `Uhr <span class="mono">${String(k.uhr).padStart(2, '0')}${k.uhrCode ? ' (' + k.uhrCode + ')' : ''}</span> · cables` : 'Steckerbrett'}: <span class="mono">${k.plugs.length ? k.plugs.join(' ') : 'none'}</span>${k.ukw.name === 'D' ? ` · UKW-D <span class="mono">${k.ukwD.join(' ')}</span>` : ''} · read-only here; change it in ${toSettings}`
+    : `${md.label}: no plugboard · entry wheel ${md.etw === 'abc' ? 'A–Z' : md.etw === 't' ? 'Tirpitz' : 'QWERTZ'} · rewiring happens in ${toSettings}`;
+  $('#keysMode').hidden = ui.mode !== 'keys';
+  renderProc(m, locked); drawSignalPath(m);
+}
+/** cipherEnigma › MessageKeyHelperComponent: works out the indicator off the tape, then sets the start (before the first letter only). */
+function renderProc(m, locked) {
+  const p = m.proc, n = windowsOf(m.key).length, send = p.mode === 'send', dis = locked ? ' disabled' : '';
+  $('#eProc').classList.toggle('locked', locked);
+  $$('#procMode button').forEach((b) => { b.classList.toggle('on', b.dataset.pm === p.mode); b.disabled = locked; });
   const ok = (s) => s.length === n && /^[A-Z]+$/.test(s);
   const step1 = ok(p.grund), step2 = send ? ok(p.mkey) && !!p.ind : !!p.mkey;
   const cls = (i) => (i === 1 ? (step1 ? 'done' : 'now') : i === 2 ? (step2 ? 'done' : step1 ? 'now' : '') : step2 ? 'now' : '');
-  $('#procBody').innerHTML = `
+  const on = (cond) => (cond && !locked ? '' : ' disabled');
+  $('#procBody').innerHTML = (locked ? `<p class="lockline lock-note"><span class="lock">${LOCK_SVG}Locked after the first letter</span><span class="muted">${LOCKED_HINT}</span></p>` : '') + `
     <div class="step ${cls(1)}"><span class="n">1</span><div><b>Set the Grundstellung (${n} letters)</b>
-      <div class="row"><input class="letters" id="pGrund" maxlength="${n}" value="${p.grund}" placeholder="${'·'.repeat(n)}"><button class="sm" data-proc="randGrund" title="Operator's choice">🎲</button><button class="sm" data-proc="setGrund" ${step1 ? '' : 'disabled'}>Set rotors</button>
+      <div class="row"><input class="letters" id="pGrund" maxlength="${n}" value="${p.grund}" placeholder="${'·'.repeat(n)}"${dis}><button class="sm" data-proc="randGrund" title="Operator's choice"${dis}>🎲</button><button class="sm" data-proc="setGrund"${on(step1)}>Set rotors</button>
       <span class="muted" style="font-size:11.5px">${send ? 'any letters you choose' : 'from the received header'}</span></div></div></div>
-    <div class="step ${cls(2)}"><span class="n">2</span><div><b>${send ? 'Choose a message key and type it' : 'Type the received indicator'}</b>
-      <div class="row">${send ? `<input class="letters" id="pKey" maxlength="${n}" value="${p.mkey}" placeholder="${'·'.repeat(n)}"><button class="sm" data-proc="randKey">🎲</button><button class="sm primary" data-proc="typeKey" ${step1 && ok(p.mkey) ? '' : 'disabled'}>Type it</button>${p.ind ? `<span class="muted">→ indicator</span><span class="out">${p.ind}</span>` : ''}`
-        : `<input class="letters" id="pInd" maxlength="${n}" value="${p.ind}" placeholder="${'·'.repeat(n)}"><button class="sm primary" data-proc="typeInd" ${step1 && ok(p.ind) ? '' : 'disabled'}>Type it</button>${p.mkey ? `<span class="muted">→ message key</span><span class="out">${p.mkey}</span>` : ''}`}
-      </div></div></div>
+    <div class="step ${cls(2)}"><span class="n">2</span><div><b>${send ? 'Choose a message key and encipher it' : 'Decipher the received indicator'}</b>
+      <div class="row">${send ? `<input class="letters" id="pKey" maxlength="${n}" value="${p.mkey}" placeholder="${'·'.repeat(n)}"${dis}><button class="sm" data-proc="randKey"${dis}>🎲</button><button class="sm primary" data-proc="typeKey"${on(step1 && ok(p.mkey))}>Encipher</button>${p.ind ? `<span class="muted">→ indicator</span><span class="out">${p.ind}</span>` : ''}`
+        : `<input class="letters" id="pInd" maxlength="${n}" value="${p.ind}" placeholder="${'·'.repeat(n)}"${dis}><button class="sm primary" data-proc="typeInd"${on(step1 && ok(p.ind))}>Decipher</button>${p.mkey ? `<span class="muted">→ message key</span><span class="out">${p.mkey}</span>` : ''}`}
+      </div><span class="muted" style="font-size:11.5px">Worked out from the Grundstellung; it doesn't go on the tape.</span></div></div>
     <div class="step ${cls(3)}"><span class="n">3</span><div><b>Set rotors to the message key, then ${send ? 'type the message' : 'type the ciphertext'}</b>
-      <div class="row"><button class="sm primary" data-proc="setKey" ${step2 ? '' : 'disabled'}>Set rotors to ${p.mkey || '…'}</button></div>
+      <div class="row"><button class="sm primary" data-proc="setKey"${on(step2)}>Set rotors to ${p.mkey || '…'}</button></div>
       ${send && step2 ? `<div class="send-line">Transmit header: <b>${p.grund}</b> <b>${p.ind}</b> — Grundstellung in clear, indicator = message key encrypted once. Then the groups from the tape.</div>` : ''}
       ${!send && step2 ? `<div class="send-line">Message key recovered: <b>${p.mkey}</b>. Set it, then type the ciphertext groups — the tape OUT row is the plaintext.</div>` : ''}
     </div></div>`;
 }
-function renderEncrypt() {
-  renderTabs(); renderShell();
-  const c = chan();
-  $('#noChannel').hidden = !!c; $('#channelView').hidden = !c;
-  if (!c) return;
-  const k = c.key, m = MODELS[k.model];
-  if (document.activeElement !== $('#chTitle')) $('#chTitle').value = c.title;
-  const src = c.source.kind === 'saved' ? `from “${settingById(c.source.settingId)?.name ?? 'deleted setting'}” rev ${c.source.revision}` : c.source.kind === 'draft' ? 'from an unsaved draft' : 'server preset';
-  $('#chSrc').textContent = `${m.label} · ${src} · snapshot`;
-  const st = staleOf(c), b = $('#staleBanner');
-  b.hidden = !st; b.className = 'banner' + (st?.kind === 'deleted' ? ' err' : '');
-  if (st) b.innerHTML = st.kind === 'deleted' ? `<span>The saved setting behind this channel was <b>deleted</b>. The channel keeps its own copy of the key.</span><span class="spacer"></span><button class="sm" data-stale="saveas">Save as new setting</button>`
-    : `<span>“${st.setting.name}” was edited (rev ${st.from} → ${st.to}). This channel still runs its snapshot.</span><span class="spacer"></span><button class="sm primary" data-stale="rekey">Re-key this channel</button><button class="sm" data-stale="keep">Keep my copy</button>`;
-  // windows
-  const wins = windowsOf(k), html = [];
-  if (!m.settableUkw) html.push(`<div class="ukw-badge" title="Reflector">UKW ${k.ukw.name}</div>`);
-  wins.forEach((w, i) => {
-    const ring = w.k === 'ukw' ? k.ukw.ring : w.k === 'greek' ? k.greek.ring : k.rotors[w.i].ring;
-    html.push(`<div class="win ${w.cls}"><span class="rname">${w.label}</span>${wheelHtml(`run:${i}`, `${w.label} position`, 'lg ' + w.cls, (x) => A[x])}<span class="ring">ring ${ring2(ring)}</span></div>`);
-  });
-  if (m.counter) html.push(`<div class="counter"><small>ZÄHLWERK</small>${String(c.st.count % 10000).padStart(4, '0')}</div>`);
-  $('#windows').innerHTML = html.join('');
-  (c.bumped || []).forEach((bump, i) => bump && $$('#windows .w-cur')[i]?.classList.add('bump')); c.bumped = null;
-  $('#events').innerHTML = (c.events || []).map((e) => e.startsWith('hot:') ? `<span class="evt hot">${e.slice(4)}</span>` : e.startsWith('err:') ? `<span class="evt err">${e.slice(4)}</span>` : `<span class="evt">${e}</span>`).join('');
-  $('#plugstrip').innerHTML = m.plugboard ? `${k.uhr != null ? `Uhr <span class="mono">${String(k.uhr).padStart(2, '0')}${k.uhrCode ? ' (' + k.uhrCode + ')' : ''}</span> · cables` : 'Steckerbrett'}: <span class="mono">${k.plugs.length ? k.plugs.join(' ') : 'none'}</span>${k.ukw.name === 'D' ? ` · UKW-D <span class="mono">${k.ukwD.join(' ')}</span>` : ''} · <a href="#/settings-config">Settings Config</a>`
-    : `${m.label}: no plugboard · entry wheel ${m.etw === 'abc' ? 'A–Z' : m.etw === 't' ? 'Tirpitz' : 'QWERTZ'} · <a href="#/settings-config">Settings Config</a>`;
-  $('#keysMode').hidden = ui.mode !== 'keys'; $('#pasteMode').hidden = ui.mode !== 'paste';
-  $$('#modeSeg button').forEach((x) => x.classList.toggle('on', x.dataset.mode === ui.mode));
-  updateBoards(); renderTape(c); renderProc(c); drawSignalPath(c);
-}
-function drawSignalPath(c) {
-  const k = c.key, m = MODELS[k.model], bands = [];
-  if (m.plugboard) bands.push({ s: 'plug', l: k.uhr != null ? 'Uhr' : 'Plug' });
-  if (m.etw !== 'abc') bands.push({ s: 'etw', l: 'ETW' });
+function drawSignalPath(m) {
+  const k = m.key, md = MODELS[k.model], bands = [];
+  if (md.plugboard) bands.push({ s: 'plug', l: k.uhr != null ? 'Uhr' : 'Plug' });
+  if (md.etw !== 'abc') bands.push({ s: 'etw', l: 'ETW' });
   bands.push({ s: 'R', l: 'R ' + k.rotors[2].name }, { s: 'M', l: 'M ' + k.rotors[1].name }, { s: 'L', l: 'L ' + k.rotors[0].name });
   if (hasGreek(k)) bands.push({ s: 'G', l: k.greek.name === 'Beta' ? 'β' : 'γ' });
   const nb = bands.length, W = 400, rowH = 12.5, top = 26, H = top + 26 * rowH + 6, left = 62, right = W - 26, gap = (right - left) / nb;
@@ -1113,7 +1451,7 @@ function drawSignalPath(c) {
   let s = `<rect class="band" x="${reflX - 14}" y="${top - 6}" width="28" height="${26 * rowH + 4}" rx="6"/><text class="blabel" x="${reflX}" y="12">UKW ${k.ukw.name.replace(' thin', 'ᵗ').replace('Commercial', 'K').replace(/Railway.*/, 'R').replace('G-312', 'G')}</text>`;
   bands.forEach((b, i) => { const x0 = bx(i + 1), x1 = bx(i); s += `<rect class="band" x="${x0 + 4}" y="${top - 6}" width="${x1 - x0 - 8}" height="${26 * rowH + 4}" rx="6"/><text class="blabel" x="${(x0 + x1) / 2}" y="12">${b.l}</text>`; });
   for (let i = 0; i < nb; i++) for (let j = 0; j < 26; j++) s += `<circle class="dot" cx="${bx(i)}" cy="${y(j)}" r="1.6"/>`;
-  const t = c.trace, keyC = t?.[0].c, lampC = t?.[t.length - 1].c;
+  const t = Array.isArray(m.trace) ? m.trace : null, keyC = t?.[0].c, lampC = t?.[t.length - 1].c;
   for (let j = 0; j < 26; j++) s += `<text class="rlabel ${t ? (j === keyC ? 'k' : j === lampC ? 'l' : '') : ''}" x="${right + 10}" y="${y(j)}">${A[j]}</text>`;
   if (t) {
     const xOf = (e) => (e.s === 'key' || e.s === 'lamp' ? right + 4 : e.s === 'ukw' ? reflX : bx(idx[e.s]));
@@ -1124,23 +1462,81 @@ function drawSignalPath(c) {
   }
   $('#pathSvg').setAttribute('viewBox', `0 0 ${W} ${H}`); $('#pathSvg').innerHTML = s;
   if (!t) { $('#stages').innerHTML = '<span class="muted" style="font-family:inherit;font-size:12.5px">Press a key to trace the current through the machine.</span>'; return; }
-  const name = (e, i) => e.s === 'key' ? 'Key' : e.s === 'lamp' ? 'Lamp' : e.s === 'ukw' ? 'UKW' : e.s === 'G' ? 'Greek' : e.s === 'etw' ? 'ETW' : e.s === 'plug' ? (k.uhr != null ? 'Uhr' : 'Plug') : `${e.s} ${k.rotors['LMR'.indexOf(e.s)].name}`;
+  const name = (e) => e.s === 'key' ? 'Key' : e.s === 'lamp' ? 'Lamp' : e.s === 'ukw' ? 'UKW' : e.s === 'G' ? 'Greek' : e.s === 'etw' ? 'ETW' : e.s === 'plug' ? (k.uhr != null ? 'Uhr' : 'Plug') : `${e.s} ${k.rotors['LMR'.indexOf(e.s)].name}`;
   let back = false;
   $('#stages').innerHTML = t.filter((e) => e.s === 'key' || e.s === 'lamp' || e.s === 'ukw' || idx[e.s] != null).map((e) => { const h = `<span class="stage ${back ? 'b' : 'f'}"><i>${name(e)}</i><b>${A[e.c]}</b></span>`; if (e.s === 'ukw') back = true; return h; }).join('');
 }
 
+// ----- cipherCaesar remote › CaesarMachineComponent -----
+const caesarStartText = (st) => `${A[st.pos]} · ${st.dir === 'decrypt' ? 'Decrypt' : 'Encrypt'}`;
+function buildCaesarKeys(bypass) {
+  const el = $('#cKeyboard'); if (el.childElementCount && el.dataset.bypass === bypass) return; el.dataset.bypass = bypass;
+  el.innerHTML = ALPHA_ROWS.map((r) => `<div class="row">${[...r].map((l) => `<button type="button" class="key" data-key="${l}" aria-label="Key ${l}">${l}</button>`).join('')}</div>`).join('')
+    + (bypass ? `<div class="row">${[...bypass].map((ch) => `<button type="button" class="key byp" data-key="${esc(ch)}" title="Bypass character" aria-label="Bypass ${ch === ' ' ? 'space' : esc(ch)}">${showCh(ch)}</button>`).join('')}</div>` : '');
+}
+function renderCaesarMachine(m, locked) {
+  const k = m.key, st = m.st, t = m.trace && !Array.isArray(m.trace) ? m.trace : null;
+  $('#cWindows').innerHTML = `<div class="win"><span class="rname">Offset</span>${wheelHtml('crun', 'Offset', 'lg', (x) => A[x], locked)}<span class="ring">offset ${st.pos} · next letter +${mod(st.pos + 1)}</span></div>
+    <div class="win"><span class="rname">Direction</span><div class="seg vert" role="group" aria-label="Direction">${['encrypt', 'decrypt'].map((d) => `<button type="button" data-cdir="${d}" class="${m.start.dir === d ? 'on' : ''}"${locked ? ' disabled' : ''}>${d === 'encrypt' ? 'Encrypt' : 'Decrypt'}</button>`).join('')}</div><span class="ring">part of the start</span></div>
+    <div class="win"><span class="rname">Output</span><div class="lamp c-lamp" id="cLamp">·</div><span class="ring">lit while held</span></div>`;
+  $('#cLock').innerHTML = lockLine(locked, caesarStartText(m.start), 'turn the offset wheel or switch the direction');
+  $('#cEvents').innerHTML = eventsHtml(m.events);
+  $('#cStrip').innerHTML = [...A].map((l, j) => `<div class="cs-cell${j === st.pos ? ' cur' : ''}${t && !t.bypass && t.cell === j ? ' hit' : ''}" title="map[${j}] = ${k.map[j]}${j === st.pos ? ' · current offset' : ''}"><i>${l}</i><b>${k.map[j]}</b></div>`).join('');
+  buildCaesarKeys(k.bypass || '');
+  $('#cKeysMode').hidden = ui.mode !== 'keys';
+  $('#cInfo').innerHTML = `Map <span class="mono">${k.map}</span> · bypass <span class="mono">${esc(bypassText(k.bypass))}</span> · read-only here; change it in <a href="#/settings-config">Settings</a>`;
+  $('#cLast').innerHTML = !t ? '<span class="muted">Press a key to see the arithmetic.</span>'
+    : t.bypass ? `<b class="mono">${showCh(t.in)}</b> is a bypass character: it comes out unchanged and the offset stays <b class="mono">${A[t.pos]}</b>.`
+    : t.dir === 'decrypt' ? `Offset ${A[t.from]}→<b class="mono">${A[t.pos]}</b> (${t.pos}). <b class="mono">${t.in}</b> is map[${t.cell}]; (${t.cell} − ${t.pos}) mod 26 = ${A.indexOf(t.out)} → <b class="mono out">${t.out}</b>`
+    : `Offset ${A[t.from]}→<b class="mono">${A[t.pos]}</b> (${t.pos}). <b class="mono">${t.in}</b> = ${A.indexOf(t.in)}; (${A.indexOf(t.in)} + ${t.pos}) mod 26 = ${t.cell} → map[${t.cell}] = <b class="mono out">${t.out}</b>`;
+}
+
+// ===== the remotes' ./Plugin exports, as CipherRegistry resolves them =====
+PLUGINS.Enigma = {   // remote cipherEnigma
+  type: 'Enigma',
+  blurb: '12 rotor-machine models, plugboard, Uhr and UKW-D · reciprocal',
+  label: (cfg) => MODELS[cfg.model].label,
+  summarize: (cfg) => keySheet(cfg),
+  newSetting: () => mk('I', ['I', 'II', 'III'], 'AAA', 'AAA', { ukw: 'B' }),
+  startState: (cfg) => startState(cfg),
+  describeStart: (cfg, st) => posString(cfg, st),
+  validate: (cfg) => (cfg.ukw.name === 'D' && cfg.ukwD.length !== 12 ? 'UKW-D needs all 12 cables plugged.' : cfg.uhr != null && cfg.plugs.length !== 10 ? 'The Uhr needs exactly 10 cables.' : null),
+  encodeKey: (cfg, st, l) => encodeChar(cfg, st, l),
+  afterKey: enigmaAfterKey,
+  run: (cfg, start, text) => { const r = encodeMessage(cfgAt(cfg, start), text); return { out: r.out, after: 'positions after: ' + posString(cfg, r.st) }; },
+  extraKeys: () => '',
+  renderConfigurator: renderEnigmaConfigurator,
+  renderMachine: renderEnigmaMachine,
+};
+PLUGINS.Caesar = {   // remote cipherCaesar
+  type: 'Caesar',
+  blurb: 'Progressive shift over a 26-letter map · encrypt and decrypt differ',
+  label: () => 'Progressive Caesar',
+  summarize: (cfg) => caesarSheet(cfg),
+  newSetting: () => ({ map: A, start: 0, bypass: ' ' }),
+  startState: (cfg, prev) => caesarStart(cfg, prev?.dir || 'encrypt'),
+  describeStart: (cfg, st) => caesarStartText(st),
+  validate: caesarValidate,
+  encodeKey: (cfg, st, l) => caesarChar(cfg, st, l),
+  afterKey: (m, before, r) => { m.events = r.trace.bypass ? [`bypass “${showCh(r.out)}”: offset stays ${A[before.pos]}`] : [`offset ${A[before.pos]}→${A[r.st.pos]}`]; },
+  run: (cfg, start, text, o = {}) => { const from = { ...start, dir: o.direction || start.dir }, r = caesarMessage(cfg, text, from); return { out: r.out, from: caesarStartText(from), after: `offset after: ${A[r.st.pos]}` }; },
+  extraKeys: (cfg) => cfg.bypass || '',
+  renderConfigurator: renderCaesarConfigurator,
+  renderMachine: renderCaesarMachine,
+};
+
 // ===== Shell + routing =====
 function renderShell() {
-  const c = chan();
-  $('#activeName').textContent = c ? c.title : '—';
-  $('#wsId').textContent = `${ws.wsId.slice(0, 4)} · ${ws.order.length} ch`;
+  const m = msg();
+  $('#activeName').textContent = m ? m.title : '—';
+  $('#wsId').textContent = `${ws.wsId.slice(0, 4)} · ${ws.order.length} msg`;
 }
 function wsPopover() {
   const others = readIndex().filter((x) => x.wsId !== ws.wsId).sort((a, b) => b.updatedAt - a.updatedAt);
   heldLocks().then((held) => {
-    $('#wsPop').innerHTML = `<h5>This browser tab</h5><div class="empty">workspace <span class="mono">${ws.wsId}</span> · ${ws.order.length} channel(s) · saved in localStorage under its own key${wsForked ? ' · <b style="color:var(--amber)">forked from a duplicated tab</b>' : ''}</div>
-      <h5>Other workspaces on this device</h5>` + (others.length ? others.map((o) => `<button class="item" data-wsx="${o.wsId}"><div class="grow">${o.titles.join(', ') || '(empty)'} <small>${held.has(o.wsId) ? '🔒 open in another tab' : 'not open'} · ${o.channelCount} ch · ${new Date(o.updatedAt).toLocaleString()}</small></div>
-        <span class="mini"><button class="sm" data-wsmerge="${o.wsId}" title="Copy its channels into this tab">Merge here</button><button class="sm" data-wsopen="${o.wsId}" title="Open in a new window">↗</button></span></button>`).join('') : '<div class="empty">none — open a second browser tab to see isolation in action</div>');
+    $('#wsPop').innerHTML = `<h5>This browser tab</h5><div class="empty">workspace <span class="mono">${ws.wsId}</span> · ${ws.order.length} message(s) · kept on this device under its own key${wsForked ? ' · <b style="color:var(--amber)">forked from a duplicated tab</b>' : ''}</div>
+      <h5>Restore messages from other workspaces</h5>` + (others.length ? others.map((o) => `<button class="item" data-wsx="${o.wsId}"><div class="grow">${esc(o.titles.join(', ')) || '(empty)'} <small>${held.has(o.wsId) ? '🔒 open in another tab' : 'not open'} · ${o.messageCount ?? 0} msg · ${new Date(o.updatedAt).toLocaleString()}</small></div>
+        <span class="mini"><button class="sm" data-wsmerge="${o.wsId}" title="Copy its messages into this tab">Merge here</button><button class="sm" data-wsopen="${o.wsId}" title="Open in a new window">↗</button></span></button>`).join('') : '<div class="empty">none — open a second browser tab to see isolation in action</div>');
     $('#wsPop').hidden = false;
   });
 }
@@ -1149,89 +1545,103 @@ function route() {
   $$('[data-page]').forEach((p) => (p.hidden = p.dataset.page !== page));
   $$('.shell-nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === page));
   keyUp();
-  page === 'settings' ? renderSettings() : renderEncrypt();
+  page === 'settings' ? renderSettings() : renderMessages();
 }
 
 // ===== Events =====
 document.addEventListener('click', (e) => {
   const t = e.target;
-  if (!t.closest('.pop') && !t.closest('#wsBtn') && !t.closest('#addTab') && !t.closest('#emptyOpen')) $$('.pop').forEach((p) => (p.hidden = true));
+  if (!t.closest('.pop') && !t.closest('#wsBtn') && !t.closest('#addTab') && !t.closest('#emptyOpen') && !t.closest('#newSettingBtn')) $$('.pop').forEach((p) => (p.hidden = true));
   const wbtn = t.closest('.wheel .w-btn');
-  if (wbtn) { const w = wbtn.closest('.wheel'); w.focus(); return wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + +wbtn.dataset.d); }
-  // ---- settings page
+  if (wbtn) { const w = wbtn.closest('.wheel'); if (w.classList.contains('locked')) return; w.focus(); return wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + +wbtn.dataset.d); }
+  // ---- New message from a saved setting (Settings list, or the + New message menu)
+  const nm = t.closest('[data-newmsg]');
+  if (nm) { $$('.pop').forEach((p) => (p.hidden = true)); const s = settingById(nm.dataset.newmsg); if (s && openMessage(s)) { if (location.hash.includes('settings')) location.hash = '#/encrypt-decrypt'; else renderMessages(); } return; }
+  // ---- settings page (generic)
+  if (t.closest('#newSettingBtn')) return $('#typePop').hidden ? typePopover() : ($('#typePop').hidden = true);
+  const nt = t.closest('[data-newtype]');
+  if (nt) { const p = resolvePlugin(nt.dataset.newtype); if (!p) return; $('#typePop').hidden = true; ws.draft = { type: p.type, cfg: p.newSetting(), name: '', summary: '', editingId: null }; ui.test.text = ''; showMsg(); saveWs(); return renderSettings(); }
+  if (t.closest('#testClear')) { ui.test.text = ''; $('#testIn').value = ''; return renderTest(); }
+  const td = t.closest('[data-tdir]'); if (td) { ui.test.dir = td.dataset.tdir; return renderTest(); }
+  const ed = t.closest('[data-edit]');
+  if (ed) { const s = settingById(ed.dataset.edit); if (!resolvePlugin(s.type)) return; ws.draft = { type: s.type, cfg: clone(s.cfg), name: s.name, summary: s.summary ?? '', editingId: s.id }; showMsg(); saveWs(); return renderSettings(); }
+  const del = t.closest('[data-del]');
+  if (del) { settings = settings.filter((s) => s.id !== del.dataset.del); if (ws.draft?.editingId === del.dataset.del) ws.draft.editingId = null; saveSettings(); saveWs(); return renderSettings(); }
+  if (t.closest('#cancelBtn')) { const d = draft(); d.editingId = null; d.name = ''; d.summary = ''; showMsg(); saveWs(); return renderSettings(); }
+  // ---- cipherEnigma configurator
   const mdl = t.closest('[data-model]'); if (mdl) return setModel(mdl.dataset.model);
   const f = t.closest('[data-fmt]'); if (f) { ui.fmt = f.dataset.fmt; return renderSettings(); }
   const rf = t.closest('[data-refl]'); if (rf) { dcfg().ukw.name = rf.dataset.refl; normaliseCfg(dcfg()); saveWs(); return renderSettings(); }
   const g = t.closest('[data-greek]'); if (g) { dcfg().greek.name = g.dataset.greek; saveWs(); return renderSettings(); }
   const chip = t.closest('.chip[data-rotor]'); if (chip) return assignRotor(ui.selectedSlot, chip.dataset.rotor);
   const slot = t.closest('.slot[data-slot]'); if (slot && !t.closest('.wheel')) { ui.selectedSlot = +slot.dataset.slot; return renderSettings(); }
-  if (t.closest('#plugRandom')) { const ls = [...A].sort(() => Math.random() - .5); dcfg().plugs = [...Array(10).keys()].map((i) => ls[2 * i] + ls[2 * i + 1]); plugBoard.pending = null; saveWs(); return renderSettings(); }
+  if (t.closest('#plugRandom')) { const ls = shuffle(A); dcfg().plugs = [...Array(10).keys()].map((i) => ls[2 * i] + ls[2 * i + 1]); plugBoard.pending = null; saveWs(); return renderSettings(); }
   if (t.closest('#plugClear')) { dcfg().plugs = []; plugBoard.pending = null; saveWs(); return renderSettings(); }
   if (t.closest('#ukwdPreset')) { dcfg().ukwD = 'AV BO CT DM EZ FN GX HQ IS KR LU PW'.split(' '); saveWs(); return renderSettings(); }
   const uhr = t.closest('[data-uhr]'); if (uhr) { const c = dcfg(); c.uhr = ((c.uhr ?? 0) + +uhr.dataset.uhr + 40) % 40; saveWs(); return renderSettings(); }
-  const op = t.closest('[data-open]'); if (op) { openFrom(op.dataset.open); location.hash = '#/encrypt-decrypt'; return; }
-  if (t.closest('#openDraftBtn')) { openFrom('draft'); location.hash = '#/encrypt-decrypt'; return; }
-  const ed = t.closest('[data-edit]');
-  if (ed) { const s = settingById(ed.dataset.edit); ws.draft = { cfg: clone(s.cfg), name: s.name, summary: s.summary ?? '', editingId: s.id }; showMsg(); saveWs(); return renderSettings(); }
-  const del = t.closest('[data-del]');
-  if (del) { settings = settings.filter((s) => s.id !== del.dataset.del); if (ws.draft?.editingId === del.dataset.del) ws.draft.editingId = null; saveSettings(); saveWs(); return renderSettings(); }
-  if (t.closest('#cancelBtn')) { const d = draft(); d.editingId = null; d.name = ''; d.summary = ''; showMsg(); saveWs(); return renderSettings(); }
-  // ---- encrypt page
+  // ---- cipherCaesar configurator
+  if (t.closest('#cIdentity')) { dcfg().map = A; showMsg(); saveWs(); return renderSettings(); }
+  if (t.closest('#cRandom')) { dcfg().map = shuffle(A).join(''); showMsg(); saveWs(); return renderSettings(); }
+  // ---- messages page (generic)
   const tab = t.closest('.tab[data-tab]');
-  if (t.closest('[data-close]')) { closeChannel(t.closest('[data-close]').dataset.close); return renderEncrypt(); }
-  if (tab) { ws.activeId = tab.dataset.tab; saveWs(); return renderEncrypt(); }
-  if (t.closest('#addTab') || t.closest('#emptyOpen')) return newChannelPop($('#newPop'));
-  const nc = t.closest('[data-newch]'); if (nc) { $('#newPop').hidden = true; openFrom(nc.dataset.newch); return renderEncrypt(); }
-  const mb = t.closest('#modeSeg button'); if (mb) { ui.mode = mb.dataset.mode; keyUp(); return renderEncrypt(); }
-  const c = chan();
-  if (c) {
-    if (t.closest('#resetBtn')) { resetChannel(c); return renderEncrypt(); }
-    if (t.closest('#clearBtn')) { c.tape = []; c.history = []; c.pending = ''; c.trace = null; c.epoch++; saveWs(); return renderEncrypt(); }
-    if (t.closest('#undoBtn')) { undo(c); return renderEncrypt(); }
-    if (t.closest('#dupBtn')) { duplicateChannel(c.id); return renderEncrypt(); }
-    if (t.closest('#popBtn')) { popOut(c.id); return renderEncrypt(); }
-    if (t.closest('#closeBtn')) { closeChannel(c.id); return renderEncrypt(); }
-    if (t.closest('#copyBtn')) { navigator.clipboard?.writeText(tapeOut(c).replace(/(.{5})/g, '$1 ').trim()); toast('Output copied'); return; }
+  if (t.closest('[data-close]')) { closeMessage(t.closest('[data-close]').dataset.close); return renderMessages(); }
+  if (tab) { ws.activeId = tab.dataset.tab; saveWs(); return renderMessages(); }
+  if (t.closest('#addTab') || t.closest('#emptyOpen')) return $('#newPop').hidden ? newMessagePop() : ($('#newPop').hidden = true);
+  const mb = t.closest('#modeSeg button'); if (mb) { ui.mode = mb.dataset.mode; keyUp(); return renderMessages(); }
+  const m = msg();
+  if (m) {
+    if (t.closest('#resetBtn')) { resetMessage(m); return renderMessages(); }
+    if (t.closest('#clearBtn')) { clearMessage(m); return renderMessages(); }
+    if (t.closest('#undoBtn')) { undo(m); return renderMessages(); }
+    if (t.closest('#popBtn')) { popOut(m.id); return renderMessages(); }
+    if (t.closest('#closeBtn')) { closeMessage(m.id); return renderMessages(); }
+    if (t.closest('#copyBtn')) { navigator.clipboard?.writeText(tapeOut(m).replace(/(.{5})/g, '$1 ').trim()); toast('Output copied'); return; }
     const st = t.closest('[data-stale]');
-    if (st) { if (st.dataset.stale === 'rekey') rekey(c); else if (st.dataset.stale === 'keep') c.dismissedRev = settingById(c.source.settingId).revision; else { settings.push({ id: 's-' + uid(), name: c.title, summary: 'Recovered from channel', date: today(), revision: 1, cfg: clone(c.key) }); saveSettings(); c.source = { kind: 'saved', settingId: settings[settings.length - 1].id, revision: 1 }; } saveWs(); return renderEncrypt(); }
-    const pm = t.closest('[data-pm]'); if (pm) { c.proc = { mode: pm.dataset.pm, grund: c.proc.grund, mkey: '', ind: '' }; saveWs(); return renderProc(c); }
-    const pr = t.closest('[data-proc]');
-    if (pr) {
-      const p = c.proc, n = windowsOf(c.key).length, rnd = () => [...Array(n)].map(() => A[Math.floor(Math.random() * 26)]).join('');
-      const act = pr.dataset.proc;
-      if (act === 'randGrund') p.grund = rnd();
-      if (act === 'randKey') p.mkey = rnd();
-      if (act === 'setGrund') setPositions(c, p.grund, `Grundstellung ${p.grund}`);
-      if (act === 'typeKey' || act === 'typeInd') {
-        const src = act === 'typeKey' ? p.mkey : p.ind; let out = '';
-        for (const l of src) { applyKey(c, l); out += c.tape[c.tape.length - 1].o; }
-        if (act === 'typeKey') p.ind = out; else p.mkey = out;
-        mark(c, act === 'typeKey' ? `message key ${p.mkey} → indicator ${p.ind}` : `indicator ${p.ind} → message key ${p.mkey}`);
-      }
-      if (act === 'setKey') setPositions(c, p.mkey, `Message key ${p.mkey}`);
-      saveWs(); return renderEncrypt();
-    }
+    if (st) { if (st.dataset.stale === 'rekey') rekey(m); else m.dismissedRev = settingById(m.source.settingId)?.revision ?? null; saveWs(); return renderMessages(); }
     if (t.closest('#encodeBtn')) {
-      try { const r = encodeMessage(c.key, $('#message').value); $('#resultOut').textContent = r.out; $('#resultPos').textContent = 'positions after message: ' + posString(c.key, r.st); $('#result').hidden = false; $('#pasteErr').hidden = true; }
+      const p = resolvePlugin(m.type);
+      try { const r = p.run(m.key, m.start, $('#message').value); $('#resultOut').textContent = r.out; $('#resultPos').textContent = r.after; $('#result').hidden = false; $('#pasteErr').hidden = true; }
       catch (err) { $('#pasteErr').textContent = err.message; $('#pasteErr').hidden = false; $('#result').hidden = true; }
       return;
+    }
+    // cipherCaesar machine: the direction is part of the start, so it locks with the offset wheel
+    const cd = t.closest('[data-cdir]'); if (cd) { if (setStart(m, { ...m.start, dir: cd.dataset.cdir })) m.events = []; return renderMessages(); }
+    // cipherEnigma machine: message key helper (start only, before the first letter)
+    const pm = t.closest('[data-pm]'); if (pm) { if (isLocked(m)) return; m.proc = { mode: pm.dataset.pm, grund: m.proc.grund, mkey: '', ind: '' }; saveWs(); return renderProc(m, false); }
+    const pr = t.closest('[data-proc]');
+    if (pr) {
+      if (isLocked(m)) return toast(`The start is locked after the first letter. ${LOCKED_HINT}.`);
+      const p = m.proc, n = windowsOf(m.key).length, rnd = () => [...Array(n)].map(() => A[Math.floor(Math.random() * 26)]).join('');
+      const act = pr.dataset.proc;
+      if (act === 'randGrund') p.grund = rnd();
+      if (act === 'randKey') { p.mkey = rnd(); p.ind = ''; }
+      if (act === 'setGrund') setStart(m, enigmaStartFrom(m.key, m.start, p.grund), `Grundstellung ${p.grund}`);
+      if (act === 'typeKey' || act === 'typeInd') {
+        try {
+          const out = encodeMessage(cfgAt(m.key, enigmaStartFrom(m.key, m.start, p.grund)), act === 'typeKey' ? p.mkey : p.ind).out;
+          if (act === 'typeKey') p.ind = out; else p.mkey = out;
+          mark(m, act === 'typeKey' ? `message key ${p.mkey} → indicator ${p.ind} (from ${p.grund})` : `indicator ${p.ind} → message key ${p.mkey} (from ${p.grund})`);
+        } catch (err) { toast(esc(err.message)); }
+      }
+      if (act === 'setKey') setStart(m, enigmaStartFrom(m.key, m.start, p.mkey), `Message key ${p.mkey}`);
+      saveWs(); return renderMessages();
     }
   }
   // ---- workspace menu
   if (t.closest('#wsBtn')) return $('#wsPop').hidden ? wsPopover() : ($('#wsPop').hidden = true);
   const wm = t.closest('[data-wsmerge]');
-  if (wm) { const o = readWs(wm.dataset.wsmerge); if (o) for (const id of o.order) { const ch = clone(o.channels[id]); ch.id = uid(); ch.title = uniqueTitle(ch.title); ws.channels[ch.id] = ch; ws.order.push(ch.id); ws.activeId = ch.id; } saveWs(); $('#wsPop').hidden = true; location.hash = '#/encrypt-decrypt'; return route(); }
+  if (wm) { const o = readWs(wm.dataset.wsmerge); if (o) for (const id of o.order) { const mm = clone(o.messages[id]); mm.id = uid(); mm.title = uniqueTitle(mm.title); ws.messages[mm.id] = mm; ws.order.push(mm.id); ws.activeId = mm.id; } saveWs(); $('#wsPop').hidden = true; location.hash = '#/encrypt-decrypt'; return route(); }
   const wo = t.closest('[data-wsopen]'); if (wo) { window.open(location.pathname + '?ws=' + wo.dataset.wsopen + '#/encrypt-decrypt', '_blank'); $('#wsPop').hidden = true; return; }
 });
-document.addEventListener('dblclick', (e) => { const tab = e.target.closest('.tab[data-tab]'); if (!tab) return; const c = ws.channels[tab.dataset.tab]; const t = prompt('Channel title', c.title); if (t) { c.title = t.trim() || c.title; saveWs(); renderEncrypt(); } });
-$('#chTitle').addEventListener('input', (e) => { const c = chan(); if (c) { c.title = e.target.value; saveWs(); renderTabs(); renderShell(); } });
-$('#procBody').addEventListener('input', (e) => { const c = chan(), v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); e.target.value = v; if (e.target.id === 'pGrund') c.proc.grund = v; if (e.target.id === 'pKey') { c.proc.mkey = v; c.proc.ind = ''; } if (e.target.id === 'pInd') { c.proc.ind = v; c.proc.mkey = ''; } saveWs(); const el = e.target, pos = el.selectionStart; renderProc(c); const again = $('#' + el.id); again?.focus(); again?.setSelectionRange(pos, pos); });
+document.addEventListener('dblclick', (e) => { const tab = e.target.closest('.tab[data-tab]'); if (!tab) return; const m = ws.messages[tab.dataset.tab]; const t = prompt('Message title', m.title); if (t) { m.title = t.trim() || m.title; saveWs(); renderMessages(); } });
+$('#msgTitle').addEventListener('input', (e) => { const m = msg(); if (m) { m.title = e.target.value; saveWs(); renderTabs(); renderShell(); } });
+$('#procBody').addEventListener('input', (e) => { const m = msg(); if (!m || isLocked(m)) return; const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); e.target.value = v; if (e.target.id === 'pGrund') m.proc.grund = v; if (e.target.id === 'pKey') { m.proc.mkey = v; m.proc.ind = ''; } if (e.target.id === 'pInd') { m.proc.ind = v; m.proc.mkey = ''; } saveWs(); const el = e.target, pos = el.selectionStart; renderProc(m, false); const again = $('#' + el.id); again?.focus(); again?.setSelectionRange(pos, pos); });
 
 // keys: pointer + physical keyboard
 document.addEventListener('pointerdown', (e) => {
-  const k = e.target.closest('#keyboard .key'); if (k) { e.preventDefault(); keyDown(k.dataset.key); return; }
+  const k = e.target.closest('.kbd .key'); if (k) { e.preventDefault(); keyDown(k.dataset.key); return; }
   const sock = e.target.closest('.plugboard .sock'); if (sock) { ui.drag = { board: boardOf(sock), from: sock.dataset.l, moved: false, x: e.clientX, y: e.clientY }; return; }
-  const win = e.target.closest('.wheel .w-win'); if (win) { const w = win.closest('.wheel'); w.focus(); ui.wdrag = { k: w.dataset.wheel, y: e.clientY, v: wheelGet(w.dataset.wheel) }; }
+  const win = e.target.closest('.wheel .w-win'); if (win) { const w = win.closest('.wheel'); if (w.classList.contains('locked')) return; w.focus(); ui.wdrag = { k: w.dataset.wheel, y: e.clientY, v: wheelGet(w.dataset.wheel) }; }
 });
 document.addEventListener('pointermove', (e) => {
   if (ui.drag) { if (Math.hypot(e.clientX - ui.drag.x, e.clientY - ui.drag.y) > 6) ui.drag.moved = true; if (ui.drag.moved) { const host = ui.drag.board.el.getBoundingClientRect(); ui.drag.board.drawCables({ x: e.clientX - host.left, y: e.clientY - host.top }); } }
@@ -1251,26 +1661,32 @@ document.addEventListener('pointerover', (e) => {
   boards.forEach((bd) => { const svg = $('svg', bd.el); svg.classList.toggle('focus', bd === b && !!pair); $$('.cable', svg).forEach((c) => c.classList.toggle('hl', c.dataset.pair === pair)); });
 });
 let wheelAcc = 0;
-document.addEventListener('wheel', (e) => { const w = e.target.closest('.wheel'); if (!w) return; e.preventDefault(); wheelAcc += e.deltaY; if (Math.abs(wheelAcc) < 30) return; const d = wheelAcc < 0 ? 1 : -1; wheelAcc = 0; wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + d); }, { passive: false });
+document.addEventListener('wheel', (e) => { const w = e.target.closest('.wheel'); if (!w || w.classList.contains('locked')) return; e.preventDefault(); wheelAcc += e.deltaY; if (Math.abs(wheelAcc) < 30) return; const d = wheelAcc < 0 ? 1 : -1; wheelAcc = 0; wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + d); }, { passive: false });
 document.addEventListener('keydown', (e) => {
-  const w = e.target.closest?.('.wheel'), onSettings = !$('#page-settings').hidden;
+  const w = e.target.closest?.('.wheel:not(.locked)'), onSettings = !$('#page-settings').hidden;
   if (w && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); return wheelSet(w.dataset.wheel, wheelGet(w.dataset.wheel) + (e.key === 'ArrowUp' ? 1 : -1)); }
   if (w && /^[a-z]$/i.test(e.key)) return wheelSet(w.dataset.wheel, A.indexOf(e.key.toUpperCase()));
   if (e.key === 'Escape') return $$('.pop').forEach((p) => (p.hidden = true));
-  if (onSettings || ui.mode !== 'keys' || e.ctrlKey || e.metaKey || e.altKey || !chan()) return;
+  const m = msg();
+  if (onSettings || ui.mode !== 'keys' || e.ctrlKey || e.metaKey || e.altKey || !m) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  if (e.key === 'Backspace') { e.preventDefault(); undo(chan()); return renderEncrypt(); }
-  if (/^[a-z]$/i.test(e.key) && !e.repeat) { e.preventDefault(); keyDown(e.key.toUpperCase()); }
+  if (e.key === 'Backspace') { e.preventDefault(); undo(m); return renderMessages(); }
+  const extra = resolvePlugin(m.type)?.extraKeys(m.key) ?? '';   // e.g. Caesar bypass characters
+  if (e.repeat) return;
+  if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); keyDown(e.key.toUpperCase()); }
+  else if (e.key.length === 1 && extra.includes(e.key)) { e.preventDefault(); keyDown(e.key); }
 });
-document.addEventListener('keyup', (e) => { if (ui.down && e.key.toUpperCase() === ui.down) keyUp(); });
+document.addEventListener('keyup', (e) => { if (ui.down && (e.key.toUpperCase() === ui.down || e.key === ui.down)) keyUp(); });
 // rotor drag (HTML5 DnD stands in for @angular/cdk/drag-drop)
 document.addEventListener('dragstart', (e) => { const r = e.target.closest?.('[data-rotor]'); if (!r) return; e.dataTransfer.setData('text/rotor', r.dataset.rotor); e.dataTransfer.effectAllowed = 'move'; });
 document.addEventListener('dragover', (e) => { const s = e.target.closest?.('.slot[data-slot]'); if (!s) return; e.preventDefault(); $$('.slot.drop').forEach((x) => x.classList.remove('drop')); s.classList.add('drop'); });
 document.addEventListener('drop', (e) => { const s = e.target.closest?.('.slot[data-slot]'); if (!s) return; e.preventDefault(); ui.selectedSlot = +s.dataset.slot; assignRotor(ui.selectedSlot, e.dataTransfer.getData('text/rotor')); });
 document.addEventListener('dragend', () => $$('.slot.drop').forEach((x) => x.classList.remove('drop')));
-// form inputs
-$('#fName').addEventListener('input', (e) => { draft().name = e.target.value; $('#saveBtn').disabled = !e.target.value.trim(); saveWs(); });
+// form inputs (generic)
+$('#fName').addEventListener('input', (e) => { draft().name = e.target.value; $('#saveBtn').disabled = !e.target.value.trim() || !resolvePlugin(draft().type); saveWs(); });
 $('#fSummary').addEventListener('input', (e) => { draft().summary = e.target.value; saveWs(); });
+$('#testIn').addEventListener('input', (e) => { ui.test.text = e.target.value; renderTest(); });
+// cipherEnigma configurator inputs
 $('#fStart').addEventListener('input', (e) => {
   const c = dcfg(), ls = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''), wins = windowsOf(c);
   [...ls].slice(0, wins.length).forEach((l, i) => { const w = wins[i]; if (w.k === 'ukw') c.ukw.pos = A.indexOf(l); else if (w.k === 'greek') c.greek.start = A.indexOf(l); else c.rotors[w.i].start = A.indexOf(l); });
@@ -1280,10 +1696,16 @@ $('#fPlugs').addEventListener('input', (e) => { const r = parsePairs(e.target.va
 $('#uhrCode').addEventListener('input', (e) => { const v = e.target.value.toUpperCase(); e.target.value = v; const p = uhrDecode(v); if (p == null) return showMsg(null, v.length === 4 ? 'Not a valid Uhr code: both letters of each pair must be in the same group.' : null); showMsg(); const c = dcfg(); c.uhr = p; c.uhrCode = v; saveWs(); renderSettings(); });
 $('#uhrRecode').addEventListener('click', () => { const c = dcfg(); c.uhrCode = uhrCode(c.uhr); saveWs(); renderSettings(); });
 $('#uhrToggle').addEventListener('change', (e) => { const c = dcfg(); c.uhr = e.target.checked ? 0 : null; saveWs(); renderSettings(); });
+// cipherCaesar configurator inputs
+$('#cMap').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 26); e.target.value = v; dcfg().map = v; showMsg(); saveWs(); renderSettings(); });
+$('#cBypass').addEventListener('input', (e) => { const v = [...new Set(e.target.value.replace(/[A-Za-z]/g, ''))].join(''); e.target.value = v; dcfg().bypass = v; saveWs(); renderSettings(); });
 $('#settingForm').addEventListener('submit', (e) => {
-  e.preventDefault(); const d = draft(), name = d.name.trim(); if (!name) return;
-  if (d.editingId) { const s = settingById(d.editingId); Object.assign(s, { name, summary: d.summary.trim(), cfg: clone(d.cfg), date: today(), revision: s.revision + 1 }); }
-  else settings.push({ id: 's-' + uid(), name, summary: d.summary.trim(), date: today(), revision: 1, cfg: clone(d.cfg) });
+  e.preventDefault(); if (e.submitter && e.submitter !== $('#saveBtn')) return;
+  const d = draft(), name = d.name.trim(), p = resolvePlugin(d.type); if (!name || !p) return;
+  const bad = p.validate(d.cfg); if (bad) return showMsg(null, bad);   // ICipherSettingValidator on the server
+  const s = d.editingId && settingById(d.editingId);
+  if (s) Object.assign(s, { name, summary: d.summary.trim(), cfg: clone(d.cfg), date: today(), revision: s.revision + 1 });
+  else settings.push({ id: 's-' + uid(), type: d.type, name, summary: d.summary.trim(), date: today(), revision: 1, cfg: clone(d.cfg) });
   saveSettings(); d.editingId = null; d.name = ''; d.summary = ''; saveWs(); showMsg(`Saved “${name}”.`); renderSettings();
 });
 $('#annot').addEventListener('change', (e) => document.body.classList.toggle('annotate', e.target.checked));
@@ -1295,10 +1717,15 @@ window.addEventListener('beforeunload', () => saveWs(true));
 (async () => {
   loadSettings(); buildBoards();
   await initWorkspace();
-  if (!ws.order.length && !localStorage.getItem('conundrum.mock.seeded')) { openFrom('s-barb'); localStorage.setItem('conundrum.mock.seeded', '1'); }
+  if (!ws.order.length && !localStorage.getItem(LS.seeded)) {   // first visit: one Enigma and one Caesar message
+    const barb = settingById('s-barb'), caesar = settingById('s-caesar');
+    if (barb) openMessage(barb); if (caesar) openMessage(caesar);
+    if (barb) { ws.activeId = ws.order[0]; ws.lastSettingId = barb.id; }
+    localStorage.setItem(LS.seeded, '1'); saveWs();
+  }
   if (!location.hash) location.hash = '#/encrypt-decrypt';
   route();
-  if (wsForked) toast('This looks like a duplicated tab — its channels were forked so the two tabs stay independent.');
+  if (wsForked) toast('This looks like a duplicated tab — its messages were forked so the two tabs stay independent.');
 })();
 </script>
 </body>
