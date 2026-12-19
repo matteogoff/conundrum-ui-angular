@@ -98,7 +98,7 @@ cd conundrum-ui-angular.client && npm ci && npm start   # https://localhost:5070
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # :50710
 ```
 
-Dev ports: host **50700**, encrypt/decrypt remote **50710**, settings-config
+Dev ports: host **50700**, Messages remote **50710**, Settings
 remote **50720**, Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020**
 (https) / **5080** (http).
 
@@ -116,6 +116,42 @@ cd conundrum-ui-angular.client
 npx nx run-many -t test
 npx nx run-many -t lint
 ```
+
+### End-to-end tests
+
+The suites in `Tests/E2E` drive a running app in the `Testing` environment, where
+an `X-Test-User` header replaces Microsoft sign-in. To run them the way CI does,
+against the production image (after `docker compose up -d mongo`):
+
+```bash
+docker build -t conundrum:e2e -f conundrum-ui-angular.Server/Dockerfile .
+docker run -d --name conundrum-e2e -p 8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Testing -e ASPNETCORE_HTTP_PORTS=8080 \
+  -e ConnectionStrings__ConundrumDBConnection=mongodb://host.docker.internal:27018 \
+  -e Mongo__DatabaseName=conundrum-e2e -e Mongo__SeedPresets=true \
+  -e "ApplicationInsights__ConnectionString=InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://localhost:9/;LiveEndpoint=http://localhost:9/" \
+  conundrum:e2e
+
+dotnet build Tests/E2E/Conundrum.E2E.sln
+pwsh Tests/E2E/Conundrum.E2E.Ui/bin/Debug/net10.0/playwright.ps1 install chromium   # once
+
+export CONUNDRUM_E2E_API_URL=http://localhost:8080 CONUNDRUM_E2E_UI_URL=http://localhost:8080
+export CONUNDRUM_E2E_TEST_SIGN_IN=true   # signs the browser in as a test user
+dotnet test Tests/E2E/Conundrum.E2E.sln
+```
+
+### Continuous integration
+
+[`ci.yml`](.github/workflows/ci.yml) runs these on GitHub:
+
+| | Every push | Pull request to `main` |
+| --- | --- | --- |
+| Lint (server, client) | yes | yes |
+| Unit tests (server, client) | yes | yes |
+| Integration tests | | yes |
+| End-to-end tests (API, browser) | | yes |
+
+### By hand
 
 For manual API checks use Swagger (<https://localhost:7020/swagger>) or the
 [`.http`](conundrum-ui-angular.Server/conundrum-ui-angular.Server.http) file.

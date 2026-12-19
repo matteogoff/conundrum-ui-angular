@@ -1,21 +1,23 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { CipherKeyStep, CipherMachineMessage, CipherMachineView, KeyboardComponent, LetterWheelComponent } from '@conundrum/cipher-kit';
 import { LampboardComponent } from './components/lampboard.component';
+import { MessageKeyComponent } from './components/message-key.component';
 import { SignalPathComponent } from './components/signal-path.component';
 import { EnigmaCatalog, modelOf } from './models/enigma-catalog';
 import { EnigmaKeyStep, EnigmaState } from './models/enigma-keys';
 import { EnigmaMachineSetting } from './models/enigma-setting';
 import { slotNames } from './models/enigma-setting.factory';
 import { reflectorLabel } from './models/key-sheet.pipe';
+import { MessageKeyProcedure } from './models/message-key';
 import { QWERTZ } from './models/plug-pairs';
 
 /**
- * The Enigma as its operator sees it: wheels in their windows, lamps, keys, and the way the current took. The
- * message-key helper and the Zählwerk counter come with the full Messages page (phase 5 of docs/ui/enigma-ui-plan.md).
+ * The Enigma as its operator sees it: wheels in their windows, the counter if it has one, lamps, keys, and the way the
+ * current took.
  */
 @Component({
   selector: 'enigma-machine',
-  imports: [KeyboardComponent, LampboardComponent, LetterWheelComponent, SignalPathComponent],
+  imports: [KeyboardComponent, LampboardComponent, LetterWheelComponent, MessageKeyComponent, SignalPathComponent],
   template: `
     <div class="windows">
       @if (message().state.reflectorPosition; as letter) {
@@ -38,22 +40,40 @@ import { QWERTZ } from './models/plug-pairs';
           />
         </div>
       }
+      @if (counter(); as count) {
+        <div class="counter"><span>Counter</span><b>{{ count }}</b></div>
+      }
     </div>
-    <p aria-live="polite">{{ event() }}</p>
-    <enigma-lampboard [lit]="lit()" />
-    <cipher-keyboard [rows]="rows" [extra]="message().key.bypassCharacters" (press)="onPress($event)" (release)="held.set(null)" />
+    <enigma-message-key
+      [setting]="message().key"
+      [start]="message().startState"
+      [locked]="locked()"
+      [procedure]="procedure()"
+      (procedureChange)="procedureChange.emit($event)"
+      (setStart)="setStart.emit($event)"
+    />
+    @if (typing()) {
+      <p class="event" aria-live="polite">{{ event() }}</p>
+      <enigma-lampboard [lit]="lit()" />
+      <cipher-keyboard [rows]="rows" [extra]="message().key.bypassCharacters" (press)="onPress($event)" (release)="held.set(null)" />
+    }
     @if (model()?.hasPlugboard ?? true) {
       <p>{{ message().key.uhr ? 'Uhr cables' : 'Plugboard' }}: <b>{{ message().key.plugboard.join(' ') || 'none' }}</b></p>
     }
-    <enigma-signal-path [step]="trace()" />
+    @if (typing()) {
+      <enigma-signal-path [step]="trace()" />
+    }
   `,
   styles: `
     :host { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 22px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
     .windows { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; padding: 14px 20px; background: var(--well); border: 1px solid var(--line); border-radius: 16px; }
     .windows div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .windows span { font: 700 13px var(--mono); color: var(--muted); }
-    p { min-height: 1.45em; margin: 0; color: var(--muted); font-size: 12.5px; }
+    .counter b { padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 20px; letter-spacing: 0.15em; }
+    p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    .event { min-height: 1.45em; }
     b { font-family: var(--mono); color: var(--text); }
+    enigma-message-key:empty { display: none; }
     enigma-signal-path { width: 100%; max-width: 520px; }
     @media (max-width: 760px) {
       :host { padding: 12px 6px; gap: 12px; }
@@ -65,13 +85,22 @@ export class EnigmaMachineComponent implements CipherMachineView<EnigmaMachineSe
   readonly message = input.required<CipherMachineMessage<EnigmaMachineSetting, EnigmaState>>();
   readonly catalog = input.required<EnigmaCatalog>();
   readonly locked = input.required<boolean>();
+  readonly typing = input(true);
   readonly press = output<string>();
   readonly setStart = output<EnigmaState>();
+  readonly procedureChange = output<unknown>();
 
   protected readonly rows = QWERTZ;
   protected readonly reflectorLabel = reflectorLabel;
   protected readonly model = computed(() => modelOf(this.message().key, this.catalog()));
   protected readonly trace = computed(() => this.message().lastStep?.trace as EnigmaKeyStep | undefined);
+
+  protected readonly procedure = computed(() => this.message().procedure as MessageKeyProcedure | undefined);
+  /** What the counter shows: its last four digits. */
+  protected readonly counter = computed(() => {
+    const { count } = this.message().state;
+    return count === undefined ? null : String(count % 10_000).padStart(4, '0');
+  });
 
   protected readonly windows = computed(() => {
     const { key, state } = this.message();

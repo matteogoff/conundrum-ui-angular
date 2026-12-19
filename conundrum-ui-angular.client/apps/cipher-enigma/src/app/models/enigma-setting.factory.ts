@@ -1,5 +1,5 @@
 import { letterAt, today } from '@conundrum/cipher-kit';
-import { EnigmaCatalog, modelOf } from './enigma-catalog';
+import { EnigmaCatalog, hasCounter, modelOf } from './enigma-catalog';
 import { EnigmaState } from './enigma-keys';
 import { EnigmaMachineSetting } from './enigma-setting';
 
@@ -27,10 +27,12 @@ export function newEnigmaSetting(catalog: EnigmaCatalog, date = today()): Enigma
 /** Where the setting's wheels start. A saved position wins over the key sheet's. */
 export function startState(setting: EnigmaMachineSetting, catalog: EnigmaCatalog): EnigmaState {
   const { rotors, reflector } = setting;
-  const positions = rotors.map(windowLetter).join('');
-  return modelOf(setting, catalog)?.reflectorSettable
-    ? { positions, reflectorPosition: windowLetter(reflector) }
-    : { positions };
+  const model = modelOf(setting, catalog);
+  return {
+    positions: rotors.map(windowLetter).join(''),
+    ...(model?.reflectorSettable ? { reflectorPosition: windowLetter(reflector) } : {}),
+    ...(hasCounter(model) ? { count: 0 } : {}),
+  };
 }
 
 /** The letter a wheel starts at. */

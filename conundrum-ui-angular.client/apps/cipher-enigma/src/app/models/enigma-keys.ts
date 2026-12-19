@@ -6,12 +6,33 @@ export interface EnigmaState {
   positions: string;
   /** The reflector's window letter, on a model whose reflector can be set. */
   reflectorPosition?: string;
+  /** How many letters the machine has counted since the start, on a model with a counter. The server has no part in it. */
+  count?: number;
 }
 
 /** The body of `POST /api/v2/ciphers/enigma/keys`. */
-export interface EnigmaKeysRequest extends EnigmaState {
+export interface EnigmaKeysRequest {
   setting: EnigmaMachineSetting;
+  positions: string;
+  reflectorPosition?: string;
   input: string;
+}
+
+export function keysRequest(
+  setting: EnigmaMachineSetting,
+  { positions, reflectorPosition }: EnigmaState,
+  input: string,
+): EnigmaKeysRequest {
+  return { setting, positions, reflectorPosition, input };
+}
+
+/** Where the wheels are after a key, and what the counter says. A bypass character doesn't move the machine. */
+export function stateAfter(step: EnigmaKeyStep, count: number | undefined): EnigmaState {
+  return {
+    positions: step.positions,
+    reflectorPosition: step.reflectorPosition ?? undefined,
+    count: count === undefined || !step.path.length ? count : count + 1,
+  };
 }
 
 export interface EnigmaKeysResponse {

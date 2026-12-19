@@ -13,7 +13,6 @@ describe('CiphersRepository', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    localStorage.clear();
     ciphersStore.reset();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -96,13 +95,51 @@ describe('CiphersRepository', () => {
     expect(repo.ciphers().map((c) => c.id)).toEqual(['b']);
   });
 
-  it('setActive() selects a setting and persists only the selection', () => {
-    repo.load().subscribe();
-    http.expectOne('/api/ciphersettings').flush([setting('a', 'Alpha')]);
+  describe('with the app open in another tab', () => {
+    let otherTab: BroadcastChannel;
 
-    repo.setActive('a');
+    beforeEach(() => {
+      otherTab = new BroadcastChannel('conundrum');
+      repo.load().subscribe();
+      http.expectOne('/api/ciphersettings').flush([setting('a', 'Alpha'), setting('b', 'Beta')]);
+    });
+    afterEach(() => otherTab.close());
 
-    expect(repo.active()?.name).toBe('Alpha');
-    expect(JSON.parse(localStorage.getItem('conundrum.ciphers') ?? '{}')).toEqual({ activeId: 'a' });
+    it('tells it about every change', async () => {
+      const heard: unknown[] = [];
+      otherTab.onmessage = ({ data }) => heard.push(data);
+
+      repo.create(setting('', 'New')).subscribe();
+      http.expectOne('/api/ciphersettings').flush(setting('c', 'New'));
+      repo.update(setting('a', 'Changed')).subscribe();
+      http.expectOne('/api/ciphersettings/a').flush(setting('a', 'Changed'));
+      repo.remove('b').subscribe();
+      http.expectOne('/api/ciphersettings/b').flush(null);
+
+      await vi.waitFor(() =>
+        expect(heard).toEqual([
+          { type: 'setting-saved', id: 'c' },
+          { type: 'setting-saved', id: 'a' },
+          { type: 'setting-deleted', id: 'b' },
+        ]),
+      );
+    });
+
+    it('follows its changes', async () => {
+      otherTab.postMessage({ type: 'setting-saved', id: 'a' });
+      await vi.waitFor(() => http.expectOne('/api/ciphersettings/a').flush(setting('a', 'Changed')));
+      otherTab.postMessage({ type: 'setting-deleted', id: 'b' });
+
+      await vi.waitFor(() => expect(repo.ciphers().map((c) => c.name)).toEqual(['Changed']));
+    });
+
+    it("ignores a setting that isn't this account's", async () => {
+      otherTab.postMessage({ type: 'setting-saved', id: 'x' });
+      await vi.waitFor(() =>
+        http.expectOne('/api/ciphersettings/x').flush('', { status: 404, statusText: 'Not Found' }),
+      );
+
+      expect(repo.ciphers().map((c) => c.id)).toEqual(['a', 'b']);
+    });
   });
 });

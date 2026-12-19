@@ -1,14 +1,7 @@
-# Conundrum user guide (mock)
-
-Status: **draft, 2026-12-05; revised 2026-12-18 for Caesar and the Settings / Messages split.** This
-guide describes the **planned** UI (see [enigma-ui-plan.md](enigma-ui-plan.md)), not the UI that
-ships today. The mockup, [`enigma-ui-mockup.html`](enigma-ui-mockup.html), shows the Enigma screens;
-open it in a browser to see the controls. Where today's app behaves differently, a **Today** note
-says so.
+# Conundrum user guide
 
 The Enigma examples use a real wartime key: the Army message of 7 July 1941 ("Barbarossa",
-reference **A2** in [enigma-models-reference.md](enigma-models-reference.md)). Their output is
-only correct once the historically accurate engine (plan phase 1) is in place.
+reference **A2** in [enigma-models-reference.md](enigma-models-reference.md)).
 
 **Contents**
 
@@ -84,8 +77,8 @@ in this version**. You can't edit it or start a message from it, but it stays in
 
 ### 1.4 Create your first Enigma setting
 
-We'll enter the 1941 key sheet. In **Settings**, choose **New setting**, then pick **Enigma** as the
-cipher type. The form opens with **Name** and **Summary** at the top and the Enigma controls below.
+We'll enter the 1941 key sheet. The form in **Settings** starts on a new setting; pick **Enigma** as the
+**Cipher type**. **Name** and **Summary** are at the top and the Enigma controls below.
 
 **Model.** Pick **Enigma I** (Army and Air Force). The card lists what the model has: three rotors
 chosen from I–V, reflector A, B or C, and a plugboard.
@@ -130,10 +123,6 @@ The Test panel is only a check. It never creates a message, and nothing you type
 Choose **Cancel** to throw the form away and start over instead. Your unsaved form is kept if you go to
 **Messages** and come back, or reload the page, in the same browser tab.
 
-> **Today:** this works as described, on a page called **Settings Config**. There is no **New setting**
-> button: the form always starts on a new setting. **New message** opens the **Encrypt / Decrypt** page
-> with the setting selected, and works for Enigma settings only.
-
 ---
 
 ## 2. Changing a cipher setting
@@ -150,23 +139,19 @@ Choose **Cancel** to throw the form away and start over instead. Your unsaved fo
 **Barbarossa 1941**, choose **Clear** on the plugboard, enter the new pairs, then **Save changes**.
 
 > **Changing a setting changes the cipher.** Messages encrypted with the old version won't decrypt
-> with the new one. To keep both, save the edited version as a new setting (below) instead of
-> overwriting.
+> with the new one. To keep both, make a new setting (below) instead of editing.
 
-### 2.2 Save a copy instead of overwriting
+### 2.2 Keep the original
 
-To keep the original, change the **Name** before saving. The edited version is saved as a new
-setting, and the original stays as it was.
-
-> **Today:** **Save changes** always changes the setting you opened, its name too. To keep the
-> original, make a new setting instead.
+**Save changes** always changes the setting you opened, its name too. To keep the original, make a
+new setting instead of editing.
 
 ### 2.3 What happens to messages already using the setting
 
 Each open message keeps its own frozen copy of the key it was started with, so an edit never
 changes a message halfway through. Instead, the message shows a banner:
 
-> “Barbarossa 1941” was edited (rev 4 → 5). **Re-key this message** · **Keep my copy**
+> “Barbarossa 1941” was edited after this message took its copy. **Re-key this message** · **Keep my copy**
 
 - **Re-key this message** loads the new version, resets the machine to its start positions, and
   marks the tape so you can see where the key changed.
@@ -198,13 +183,14 @@ never moves another, even when both use the same setting.
 
 - From **Settings**: choose **New message** on a saved setting. The message opens straight away.
 - From **Messages**: choose **+ New message** and pick a saved setting. The last setting you used
-  is already selected.
+  comes first, so Enter picks it.
 
 A message always starts from a **saved** setting. To use a new or changed setting, save it first.
 
 Start a message on **Barbarossa 1941**. The rotor windows show the start positions, **B L A**. The
-strip under the lampboard shows the plugboard (`AV BS CG DL FU HZ IN KM OW RX`) with a link to
-**Settings**, where you change it.
+line under the keys shows the plugboard (`AV BS CG DL FU HZ IN KM OW RX`). The link above the
+machine goes to **Settings**, where you change it. Click the title to give the message a name of its
+own.
 
 ### 3.2 Choose the start positions
 
@@ -214,7 +200,7 @@ start positions for each message. Conundrum works the same way:
 - **Before the first letter**, you can change the message's start positions. Turn the rotor
   wheels, or use the message-key helper ([3.6](#36-optional-the-wartime-message-key-procedure)).
 - **After the first letter**, the start positions are locked.
-- **Clear** empties the message and unlocks them again.
+- **Clear** empties the message and unlocks them again. So does undoing every letter.
 
 Everything else (model, rotors, rings, plugs) comes from the setting. To change any of it, edit the
 setting in **Settings**.
@@ -241,11 +227,14 @@ AUFKLXABTEILUNGX…      ("Aufkl. Abteilung …": reconnaissance battalion …)
 2. Type the message, either on your own keyboard or by clicking the keys on screen.
    - The right rotor steps **before** each letter is encoded, and the lit lamp is the ciphertext
      letter.
-   - The event line notes **Turnover** when a rotor carries the next one, and **Double step!** when
-     the middle rotor steps twice in a row.
+   - A line above the lamps notes a **Turnover** when a rotor carries the next one, and a **Double step**
+     when the middle rotor steps twice in a row.
    - The **Tape** records input and output in 5-letter groups. Letters waiting for the server show
      greyed out for a moment.
-   - The **Signal path** panel traces the last letter: forward path in amber, return in cyan.
+   - The drawing under the keys traces the last letter: forward path in amber, return in cyan.
+   - On the models with a counter (Zählwerk), it counts the letters.
+   - If the server can't be reached, the letters wait on the tape. Choose **Try again** when you are
+     back online.
 3. Made a mistake? **Undo** (or Backspace) removes the last letter **and** turns the rotors back.
 4. **Copy output** copies the ciphertext groups to the clipboard.
 
@@ -262,29 +251,29 @@ EDPUD NRGYS ZRCXN
 
 Switch to **Paste message** mode, paste the text into **Message**, and choose **Encode**. The result
 appears below. Paste mode starts from the message's start positions, so set those first if you
-want something other than the setting's.
+want something other than the setting's. The tape and the wheels stay as they are.
 
-> **Today:** this is the only mode, on the **Encrypt / Decrypt** page. Choose the setting, paste
-> the text into **Message**, and press **Encode**. Lower case is fine, but the message must be
-> letters only: a space or any other character is rejected with an error. Remove the spaces from
-> 5-letter groups before pasting.
+Lower case is fine, and spaces and line ends are dropped (or kept, if the setting's bypass
+characters include a space). Digits and punctuation are refused unless the setting bypasses them.
+Copy the result before you switch to another message: pasted text isn't kept.
 
 ### 3.6 Optional: the wartime message-key procedure
 
 Real operators didn't send every message from the key sheet's start position. For each message
-they picked a fresh **message key** and sent it, enciphered, in the header. The **Message key**
-panel guides you through it. Use it in a new message, before you type the first letter of the
-text. Choose **Sending**:
+they picked a fresh **message key** and sent it, enciphered, in the header. **Message key
+procedure**, under the rotor windows, guides you through it. Open it in a new message, before you
+type the first letter of the text. Choose **Sending**:
 
-1. **Set the Grundstellung.** Enter a base position, or use 🎲 for the operator's choice, and choose
+1. **Set the Grundstellung.** Enter a base position, or choose **Random**, and choose
    **Set rotors**. Example: `WXC`.
-2. **Choose a message key and type it.** Enter three letters (or 🎲), then **Type it**. The machine
+2. **Choose a message key and type it.** Enter three letters (or **Random**), then **Type it**. The machine
    encrypts it into the **indicator**. Example: message key `BLA` → indicator `KCH`.
 3. **Set rotors to BLA.** The windows now show the message key.
 4. Type the message as in 3.4.
 
-The panel then shows the **transmit header**: the Grundstellung in clear, then the indicator, then
-the ciphertext groups from the tape:
+The panel then shows what to send in front of the message, the Grundstellung in clear and then the
+indicator (`WXC KCH`). It stays in view while you type. With the ciphertext groups from the tape, the
+whole transmission is:
 
 ```
 WXC KCH   EDPUD NRGYS ZRCXN …
@@ -313,10 +302,10 @@ Here is the real intercepted header and the first groups from 7 July 1941:
 WXC KCH   EDPUD NRGYS ZRCXN UYTPO MRMBO …
 ```
 
-Start a new message on **Barbarossa 1941**. In the **Message key** panel, choose **Receiving**:
+Start a new message on **Barbarossa 1941**. Open **Message key procedure** and choose **Receiving**:
 
-1. **Set the Grundstellung** from the header: `WXC`, then **Set rotors**.
-2. **Type the received indicator**: `KCH`, then **Type it**. The panel reveals the message key, `BLA`.
+1. **Enter the Grundstellung** from the header: `WXC`. (**Set rotors** shows it in the windows.)
+2. **Enter the received indicator**: `KCH`, then **Type it**. The panel reveals the message key, `BLA`.
 3. **Set rotors to BLA.**
 4. Type the ciphertext groups. The tape reads:
 
@@ -350,7 +339,7 @@ a Caesar message, you **Decrypt** it with the same setting and the same start po
 
 ### 5.2 Create a Caesar setting
 
-In **Settings**, choose **New setting**, then pick **Caesar**. Fill in **Name** and **Summary**, then:
+In **Settings**, pick **Caesar** as the **Cipher type**. Fill in **Name** and **Summary**, then:
 
 - **Alphabet**: the 26-letter map. Each plaintext letter A–Z is paired with the letter below it in
   the strip. **Identity** sets the plain A–Z alphabet; **Random** shuffles it. Every letter must
@@ -391,14 +380,19 @@ Each message tab has these controls:
 | **Undo** (Backspace) | Removes the last letter and turns the machine back one step. |
 | **Copy output** | Copies the output groups to the clipboard. |
 | **Clear** | Empties the message: tape and undo history. The start positions unlock. |
-| **↺ Reset to start** | Turns the machine back to the message's start positions and marks the tape. The tape is kept, so the start positions stay locked. |
-| **↗ Pop out** | Moves the message to its own browser window. |
-| **Close** | Closes the tab. An undo prompt appears briefly in case you closed it by mistake. |
+| **Reset to start** | Turns the machine back to the message's start positions and marks the tape. The tape is kept, so the start positions stay locked. |
+| **Pop out** | Moves the message to a window of its own. |
+| **×** | Closes the tab. **Undo** appears for a few seconds in case you closed it by mistake. |
 
 **Where your messages are kept.** Messages are stored in this browser only. They are never saved on
 the Conundrum server, and they don't follow you to another browser or device.
 
 - Reloading the page, or closing and reopening the browser, brings them back.
+- They belong to your account. After you sign out they stay in this browser, but nobody who signs in
+  with another account sees them in Conundrum. On a computer you share, close the messages you
+  don't want to leave behind.
+- A set of messages that hasn't been open for 30 days is deleted.
+- Undo goes back 2,000 letters, and a tape keeps its last 20,000.
 - Each browser tab has its own set of messages. Duplicating a browser tab copies them, and the
   copies then change independently.
 - If you had several windows open when the browser closed, **Restore messages…** lists the other
@@ -420,6 +414,7 @@ the Conundrum server, and they don't follow you to another browser or device.
 | **Save changes** is refused | The setting was saved elsewhere since you opened it | Reload the latest version, then make your edit again |
 | A setting is greyed out, "Not supported in this version" | Its cipher type isn't available in this version of the app | Nothing to fix; it stays in your account |
 | "You can store at most 50 cipher settings" | The per-account limit | Delete a setting you no longer use |
-| **Encode** reports an invalid input | The message contains something other than A–Z (today, even spaces), or for Caesar a character that isn't in the bypass list | Remove spaces, digits and punctuation (see 3.3), or add them to the Caesar setting's bypass characters |
+| **Encode** reports an invalid input | The message contains something other than A–Z that isn't in the setting's bypass characters | Remove digits and punctuation (see 3.3), or add them to the setting's bypass characters |
+| Letters on the tape stay grey, and a banner says they haven't been typed | The server didn't answer | Choose **Try again**. Nothing is lost meanwhile |
 | An Enigma letter never comes out as itself | That's correct: an Enigma never encrypts a letter to itself | Nothing to fix |
 | Asked to sign in again | Your session expired | Sign in. Open messages are kept in the browser and come back afterwards |

@@ -17,6 +17,8 @@ export interface CipherSettingBase {
    * revision answers 409. Omit to overwrite whatever is stored.
    */
   revision?: number;
+  /** Characters that pass through a machine as they are, as one string (e.g. " -"). */
+  bypassCharacters?: string;
 }
 
 /** A cipher setting that has been persisted and therefore has an id. */

@@ -62,7 +62,7 @@ cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # one remote :50
 In VS Code, use the configs in `/.vscode/launch.json` (e.g. **Full stack (API +
 Web)**), backed by `/.vscode/tasks.json`.
 
-Ports: host **50700**, encrypt/decrypt **50710**, settings-config **50720**,
+Ports: host **50700**, encrypt-decrypt (Messages) **50710**, settings-config **50720**,
 Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020** (https) /
 **5080** (http).
 
@@ -81,12 +81,18 @@ npx nx test shared-domain         # one project
   container, so Docker must be running); client = Vitest everywhere.
 - Manual API checks: Swagger or the
   [`.http`](conundrum-ui-angular.Server/conundrum-ui-angular.Server.http) file.
-- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on PRs to
-  `main`: **Lint** (`dotnet format --verify-no-changes` + build with
-  `-warnaserror` for the server and its tests), then the server unit and
-  integration tests, rolled up into one **CI passed** check. It checks out
-  `Conundrum.Core` at `main` (override with the repo variable `CORE_REF`), so
-  merge Core changes the server needs first.
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): every push runs
+  **lint** (`dotnet format --verify-no-changes` + build with `-warnaserror` for
+  the server and all .NET tests; ESLint and a library type-check for the client)
+  and the server and client **unit tests**. PRs to `main` also run the server
+  **integration tests** and the **E2E** suites, which drive the Docker image.
+  **CI passed** rolls up a PR; a push reports **Push checks passed** instead. It
+  checks out `Conundrum.Core` at `main` (override with the repo variable
+  `CORE_REF`), so merge Core changes the server needs first.
+- **E2E** (`Tests/E2E`, Reqnroll + Playwright) is black-box: it needs a running
+  app in the `Testing` environment. `CONUNDRUM_E2E_TEST_SIGN_IN=true` signs the
+  browser in without Microsoft (`TestSignIn.cs`). Commands are in
+  [README.md](README.md#end-to-end-tests).
 
 ## Build
 

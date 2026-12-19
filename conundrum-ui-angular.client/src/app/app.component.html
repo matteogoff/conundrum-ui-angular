@@ -5,7 +5,11 @@
       <a [routerLink]="link.route" routerLinkActive="active">{{ link.name }}</a>
     }
   </nav>
-  <p class="shell-active">Active cipher: {{ ciphers.active()?.name ?? 'server preset' }}</p>
+  <p class="shell-active">
+    @if (messages.active(); as message) {
+      Active message: {{ message.title }}
+    }
+  </p>
   @if (account(); as signedIn) {
     <p class="shell-account">
       Signed in as {{ signedIn.name || signedIn.username }}

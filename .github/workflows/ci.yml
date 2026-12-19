@@ -1,14 +1,23 @@
-# Continuous integration for the Conundrum server (conundrum-ui-angular.Server).
+# Continuous integration for the Conundrum server and client.
 #
-# On every pull request to main: lints the server and its test projects, then runs the unit and integration
-# tests. The "CI passed" job is the single status check to require in a branch ruleset.
+#                        push (any branch)   pull request to main   manual run
+#   Lint                        x                     x                  x
+#   Unit tests                  x                     x                  x
+#   Integration tests                                 x                  x
+#   End-to-end tests                                  x                  x
+#
+# A pull request is tested as it would be after merging into main; a push is tested as it is. "CI passed" is the
+# single status check to require in a branch ruleset. It is reported for pull requests and manual runs only: a push
+# reports "Push checks passed", so a run without the slower suites can't satisfy the rule.
 #
 # The server references Conundrum.Core by relative path (../Conundrum.Core), and Core is a separate public
-# repository, so every job checks it out next to the server. It builds Core's main branch; set the repository
+# repository, so every .NET job checks it out next to the server. It builds Core's main branch; set the repository
 # variable CORE_REF (e.g. to dev) to build against another branch while a Core change is still in review.
 name: CI
 
 on:
+  push:
+    branches: ['**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,27 +25,34 @@ on:
 permissions:
   contents: read
 
+# A newer commit replaces a run that is still going, except on main, where every merge is checked.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  NX_DAEMON: false
+  NX_NO_CLOUD: true
   CONFIGURATION: Release
   CORE_REPOSITORY: matteogoff/Conundrum.Core
   CORE_REF: ${{ vars.CORE_REF || 'main' }}
+  # appsettings.json names the real Application Insights resource; test runs must not report to it.
+  ApplicationInsights__ConnectionString: InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://localhost:9/;LiveEndpoint=http://localhost:9/
 
 jobs:
-  lint:
-    name: Lint
+  lint-server:
+    name: Lint (server)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       PROJECTS: >-
         conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj
         Tests/Conundrum.Server.Tests.Unit/Conundrum.Server.Tests.Unit.csproj
         Tests/Conundrum.Server.Tests.Integration/Conundrum.Server.Tests.Integration.csproj
+        Tests/E2E/Conundrum.E2E.sln
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -60,27 +76,46 @@ jobs:
       - name: Check formatting
         run: |
           for project in $PROJECTS; do
-            dotnet format "$project" --verify-no-changes --no-restore \
-              --include conundrum-ui-angular.Server/ Tests/Conundrum.Server.Tests.Unit/ Tests/Conundrum.Server.Tests.Integration/
+            dotnet format "$project" --verify-no-changes --no-restore --include conundrum-ui-angular.Server/ Tests/
           done
 
       - name: Build with warnings as errors
         run: for project in $PROJECTS; do dotnet build "$project" --configuration "$CONFIGURATION" --no-restore -warnaserror; done
 
-  test:
-    name: ${{ matrix.suite }} tests
+  lint-client:
+    name: Lint (client)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - suite: Unit
-            name: Conundrum.Server.Tests.Unit
-            project: Tests/Conundrum.Server.Tests.Unit/Conundrum.Server.Tests.Unit.csproj
-          # Starts a mongo:7 container through Testcontainers (Docker is preinstalled on ubuntu-latest).
-          - suite: Integration
-            name: Conundrum.Server.Tests.Integration
-            project: Tests/Conundrum.Server.Tests.Integration/Conundrum.Server.Tests.Integration.csproj
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: conundrum-ui-angular.client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: conundrum-ui-angular.client/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint
+        run: npx nx run-many -t lint --output-style=static
+
+      # The builds and tests never read the libraries' own configs, so only an editor would notice a broken one.
+      - name: Type-check the libraries
+        run: for config in libs/*/tsconfig.lib.json libs/*/tsconfig.spec.json; do echo "$config"; npx ngc -p "$config" --noEmit; done
+
+  unit-server:
+    name: Unit tests (server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: Tests/Conundrum.Server.Tests.Unit/Conundrum.Server.Tests.Unit.csproj
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -97,18 +132,11 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore
-        run: dotnet restore "${{ matrix.project }}"
-
-      - name: Build
-        run: dotnet build "${{ matrix.project }}" --configuration "$CONFIGURATION" --no-restore
-
       - name: Test
         run: >
-          dotnet test "${{ matrix.project }}"
+          dotnet test "$PROJECT"
           --configuration "$CONFIGURATION"
-          --no-build
-          --logger "trx;LogFileName=${{ matrix.name }}.trx"
+          --logger "trx;LogFileName=unit.trx"
           --results-directory TestResults
           --collect:"XPlat Code Coverage"
 
@@ -116,21 +144,174 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-${{ matrix.name }}
+          name: test-results-unit-server
           path: TestResults
           retention-days: 14
 
-  ci-passed:
-    name: CI passed
-    if: always()
-    needs: [lint, test]
+  unit-client:
+    name: Unit tests (client)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: conundrum-ui-angular.client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: conundrum-ui-angular.client/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Vitest
+        run: npx nx run-many -t test --output-style=static
+
+  integration:
+    name: Integration tests
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: Tests/Conundrum.Server.Tests.Integration/Conundrum.Server.Tests.Integration.csproj
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout Conundrum.Core (${{ env.CORE_REF }})
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: ${{ env.CORE_REF }}
+          path: Conundrum.Core
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Starts a mongo:7 container through Testcontainers (Docker is preinstalled on ubuntu-latest).
+      - name: Test
+        run: >
+          dotnet test "$PROJECT"
+          --configuration "$CONFIGURATION"
+          --logger "trx;LogFileName=integration.trx"
+          --results-directory TestResults
+          --collect:"XPlat Code Coverage"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-integration
+          path: TestResults
+          retention-days: 14
+
+  # Runs the image that would be deployed (the production client served by the API), so the Dockerfile and the
+  # federation wiring are tested too. The Testing environment and the suite's test sign-in replace Entra ID, so the
+  # job needs no secrets.
+  e2e:
+    name: End-to-end tests
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mongo:
+        image: mongo:7
+        ports: ['27017:27017']
+    env:
+      CONUNDRUM_E2E_API_URL: http://localhost:8080
+      CONUNDRUM_E2E_UI_URL: http://localhost:8080
+      CONUNDRUM_E2E_TEST_SIGN_IN: 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout Conundrum.Core (${{ env.CORE_REF }})
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.CORE_REPOSITORY }}
+          ref: ${{ env.CORE_REF }}
+          path: Conundrum.Core
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the image
+        run: docker build --tag conundrum:e2e --file conundrum-ui-angular.Server/Dockerfile .
+
+      - name: Build the tests
+        run: dotnet build Tests/E2E/Conundrum.E2E.sln --configuration "$CONFIGURATION"
+
+      - name: Install Chromium
+        run: pwsh "Tests/E2E/Conundrum.E2E.Ui/bin/$CONFIGURATION/net10.0/playwright.ps1" install --with-deps --only-shell chromium
+
+      - name: Start the app
+        run: |
+          docker run --detach --name conundrum --network host \
+            --env ASPNETCORE_ENVIRONMENT=Testing \
+            --env ASPNETCORE_HTTP_PORTS=8080 \
+            --env ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27017 \
+            --env Mongo__SeedPresets=true \
+            --env ApplicationInsights__ConnectionString \
+            conundrum:e2e
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 30 --retry-delay 2 --retry-all-errors "$CONUNDRUM_E2E_UI_URL/"
+
+      - name: API tests
+        run: >
+          dotnet test Tests/E2E/Conundrum.E2E.Api/Conundrum.E2E.Api.csproj
+          --configuration "$CONFIGURATION" --no-build
+          --logger "trx;LogFileName=e2e-api.trx"
+          --results-directory TestResults
+
+      - name: Browser tests
+        if: success() || failure()
+        run: >
+          dotnet test Tests/E2E/Conundrum.E2E.Ui/Conundrum.E2E.Ui.csproj
+          --configuration "$CONFIGURATION" --no-build
+          --logger "trx;LogFileName=e2e-ui.trx"
+          --results-directory TestResults
+
+      - name: Server log
+        if: failure()
+        run: docker logs conundrum
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-e2e
+          # The browser suite saves a screenshot of each failed scenario next to its binaries.
+          path: |
+            TestResults
+            Tests/E2E/Conundrum.E2E.Ui/bin/**/TestResults/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ci-passed:
+    name: ${{ github.event_name == 'push' && 'Push checks passed' || 'CI passed' }}
+    if: always()
+    needs: [lint-server, lint-client, unit-server, unit-client, integration, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check job results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          # A push skips the slower suites on purpose; anywhere else, a skipped job is a failure.
+          ALLOWED: ${{ github.event_name == 'push' && 'success skipped' || 'success' }}
         run: |
-          echo "lint: ${{ needs.lint.result }}"
-          echo "test: ${{ needs.test.result }}"
-          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ]; then
+          echo "$RESULTS" | jq --raw-output 'to_entries[] | "\(.key): \(.value.result)"'
+          if ! echo "$RESULTS" | jq --exit-status --arg allowed "$ALLOWED" \
+            'all(.[]; .result as $result | $allowed | split(" ") | index($result) != null)' > /dev/null; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
           fi

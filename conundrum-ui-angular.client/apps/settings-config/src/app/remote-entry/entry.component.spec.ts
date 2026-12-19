@@ -7,10 +7,13 @@ import { CipherTypeDescriptor, provideCipherKit } from '@conundrum/cipher-kit';
 import {
   CipherSettingBase,
   CiphersRepository,
+  MessagesRepository,
   PersistedCipher,
   SettingDraftRepository,
+  WorkspaceService,
   ciphersStore,
   settingDraftStore,
+  workspaceStore,
 } from '@conundrum/shared-domain';
 import { RemoteEntryComponent } from './entry.component';
 
@@ -67,6 +70,7 @@ describe('Settings Config RemoteEntryComponent', () => {
     sessionStorage.clear();
     ciphersStore.reset();
     settingDraftStore.reset();
+    workspaceStore.reset();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     TestBed.configureTestingModule({
       imports: [RemoteEntryComponent],
@@ -313,19 +317,23 @@ describe('Settings Config RemoteEntryComponent', () => {
     expect(TestBed.inject(CiphersRepository).ciphers()).toMatchObject([{ name: 'Theirs', revision: 4 }]);
   });
 
-  it('starts a message from a setting, if its cipher is its own inverse', async () => {
-    const page = await open([saved, { ...saved, id: 'two-id', type: 'Two' }]);
+  it('starts a message from a setting of any cipher', async () => {
+    const page = await open([{ ...saved, id: 'two-id', type: 'Two' }, saved]);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     await vi.waitFor(async () => {
       await page.fixture.whenStable();
       expect(page.buttons('Edit').map((b) => b.disabled)).toEqual([false, false]);
     });
-    expect(page.buttons('New message').map((b) => b.disabled)).toEqual([false, true]);
+    expect(page.buttons('New message').map((b) => b.disabled)).toEqual([true, true]); // no messages to add to yet
 
+    await TestBed.inject(WorkspaceService).open('ada');
+    await page.fixture.whenStable();
     await page.click('New message');
+    await vi.waitFor(() => http.expectOne('/api/v2/ciphers/Two/catalog').flush({ key: 'two' }));
 
-    expect(TestBed.inject(CiphersRepository).active()?.id).toBe('saved-id');
-    expect(navigate).toHaveBeenCalledWith('/encrypt-decrypt');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/encrypt-decrypt'));
+    const { active } = TestBed.inject(MessagesRepository);
+    expect(active()).toMatchObject({ source: { settingId: 'two-id' }, startState: { at: 'monday' } });
   });
 
   describe('Test panel', () => {

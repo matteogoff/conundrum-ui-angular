@@ -101,7 +101,7 @@ describe('CaesarMachineComponent', () => {
       element.querySelector<HTMLButtonElement>('[aria-label="Direction"] button:last-child')?.click();
       element.querySelector('[aria-label="Position"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
     };
-    return { element, starts, change };
+    return { fixture, element, starts, change };
   }
 
   it('sets the direction and the position before the first letter', () => {
@@ -119,6 +119,17 @@ describe('CaesarMachineComponent', () => {
     const { starts, change } = open(true);
     change();
     expect(starts).toEqual([]);
+  });
+
+  it('has no keys while a message is pasted', () => {
+    const { fixture, element } = open(false);
+    expect(element.querySelector('cipher-keyboard')).not.toBeNull();
+
+    fixture.componentRef.setInput('typing', false);
+    fixture.detectChanges();
+
+    expect(element.querySelector('cipher-keyboard')).toBeNull();
+    expect(element.querySelector('[aria-label="Direction"]')).not.toBeNull();
   });
 
   it('points out the position on the strip', () => {

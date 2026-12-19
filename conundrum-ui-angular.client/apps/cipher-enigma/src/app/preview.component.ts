@@ -1,5 +1,6 @@
 import { Component, linkedSignal, signal } from '@angular/core';
-import { CipherMachineMessage } from '@conundrum/cipher-kit';
+import { CipherGateway, CipherMachineMessage } from '@conundrum/cipher-kit';
+import { of } from 'rxjs';
 import { EnigmaConfiguratorComponent } from './enigma-configurator.component';
 import { EnigmaMachineComponent } from './enigma-machine.component';
 import { EnigmaState } from './models/enigma-keys';
@@ -13,6 +14,7 @@ import { sampleCatalog, sampleStep } from './testing/enigma-samples';
  */
 @Component({
   selector: 'enigma-preview',
+  providers: [{ provide: CipherGateway, useValue: { keys: () => of({ steps: [sampleStep, sampleStep, sampleStep] }) } }],
   imports: [EnigmaConfiguratorComponent, EnigmaMachineComponent],
   template: `
     <h1>Enigma plug-in preview</h1>
@@ -21,7 +23,7 @@ import { sampleCatalog, sampleStep } from './testing/enigma-samples';
       <enigma-configurator [setting]="setting()" [catalog]="catalog" (settingChange)="setting.set($event)" />
     </fieldset>
     <h2>Machine view</h2>
-    <enigma-machine [message]="message()" [catalog]="catalog" [locked]="!!message().lastStep" (press)="answer($event)" (setStart)="start($event)" />
+    <enigma-machine [message]="message()" [catalog]="catalog" [locked]="!!message().lastStep" (press)="answer($event)" (setStart)="start($event)" (procedureChange)="keep($event)" />
   `,
   styles: `:host { display: block; max-width: 60rem; margin: 0 auto; padding: 1rem; }`,
 })
@@ -37,6 +39,10 @@ export class PreviewComponent {
 
   protected start(startState: EnigmaState): void {
     this.message.update((message) => ({ ...message, startState, state: startState }));
+  }
+
+  protected keep(procedure: unknown): void {
+    this.message.update((message) => ({ ...message, procedure }));
   }
 
   protected answer(input: string): void {

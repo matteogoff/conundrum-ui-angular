@@ -397,7 +397,7 @@ namespace Conundrum.E2E.Ui.Features
     await testRunner.WhenAsync("I start a new message with \"E2E For a message\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 55
-    await testRunner.ThenAsync("a new message opens with \"E2E For a message\" as the active cipher", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.ThenAsync("a new message opens from \"E2E For a message\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();

@@ -45,13 +45,21 @@ namespace Conundrum.E2E.Ui.Hooks
                 BaseURL = E2ESettings.UiBaseUrl,
                 IgnoreHTTPSErrors = true, // the ASP.NET dev certificate
             });
+            var apiHeaders = new Dictionary<string, string> { ["Accept"] = "application/json" };
+            if (E2ESettings.TestSignIn)
+            {
+                // The browser and the API client are the same new user, so scenarios never share settings.
+                var user = $"e2e-ui-{Guid.NewGuid()}";
+                await TestSignIn.SignInAsync(_context, user);
+                apiHeaders[TestSignIn.UserHeader] = user;
+            }
             container.RegisterInstanceAs(await _context.NewPageAsync());
 
             _request = await _playwright!.APIRequest.NewContextAsync(new APIRequestNewContextOptions
             {
                 BaseURL = E2ESettings.ApiBaseUrl,
                 IgnoreHTTPSErrors = true,
-                ExtraHTTPHeaders = new Dictionary<string, string> { ["Accept"] = "application/json" },
+                ExtraHTTPHeaders = apiHeaders,
             });
             container.RegisterInstanceAs(new CipherSettingsApi(_request));
         }

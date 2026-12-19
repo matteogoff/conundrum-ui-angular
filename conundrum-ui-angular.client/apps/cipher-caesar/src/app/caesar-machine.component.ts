@@ -35,14 +35,16 @@ import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
 
     <caesar-alphabet-strip [map]="message().key.map" [current]="message().state.position" />
 
-    <p aria-live="polite">
-      @if (message().lastStep; as step) {
-        <b>{{ step.input }}</b> became <b>{{ step.output }}</b>
-      } @else {
-        The alphabet moves on by one before every letter.
-      }
-    </p>
-    <cipher-keyboard [rows]="rows" [extra]="message().key.bypassCharacters" (press)="press.emit($event)" />
+    @if (typing()) {
+      <p>
+        @if (message().lastStep; as step) {
+          <b>{{ step.input }}</b> became <b>{{ step.output }}</b>
+        } @else {
+          The alphabet moves on by one before every letter.
+        }
+      </p>
+      <cipher-keyboard [rows]="rows" [extra]="message().key.bypassCharacters" (press)="press.emit($event)" />
+    }
   `,
   styles: `
     :host { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 22px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -55,6 +57,7 @@ export class CaesarMachineComponent implements CipherMachineView<CaesarSetting, 
   readonly message = input.required<CipherMachineMessage<CaesarSetting, CaesarState>>();
   readonly catalog = input.required<CaesarCatalog>();
   readonly locked = input.required<boolean>();
+  readonly typing = input(true);
   readonly press = output<string>();
   readonly setStart = output<CaesarState>();
 

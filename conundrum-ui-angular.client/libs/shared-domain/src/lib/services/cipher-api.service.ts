@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { EncodeRequest, EncodeResponse } from '../models/encode.models';
 import { CipherSettingBase, PersistedCipher } from '../models/cipher-setting';
 
 /**
@@ -15,12 +14,6 @@ import { CipherSettingBase, PersistedCipher } from '../models/cipher-setting';
 export class CipherApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api';
-
-  // --- Encrypt / Decrypt (the endpoint takes Enigma settings only; encode == decode) ---
-
-  encode(request: EncodeRequest): Observable<EncodeResponse> {
-    return this.http.post<EncodeResponse>(`${this.base}/encrypt`, request);
-  }
 
   // --- Cipher settings (the "Ciphers" document collection) ---
 

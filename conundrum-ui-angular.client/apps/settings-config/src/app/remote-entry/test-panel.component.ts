@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { CipherDirection, CipherGateway, CipherRegistry, DIRECTIONS, SegmentedComponent } from '@conundrum/cipher-kit';
+import { CipherDirection, CipherRegistry, CipherRunner, DIRECTIONS, SegmentedComponent } from '@conundrum/cipher-kit';
 import { CipherSettingBase, describeApiError } from '@conundrum/shared-domain';
 import { Observable, catchError, debounceTime, distinctUntilChanged, from, map, of, switchMap } from 'rxjs';
 
@@ -60,7 +60,7 @@ interface TestRun {
 })
 export class TestPanelComponent {
   private readonly registry = inject(CipherRegistry);
-  private readonly gateway = inject(CipherGateway);
+  private readonly runner = inject(CipherRunner);
 
   /** The unsaved setting from the form. */
   readonly setting = input.required<CipherSettingBase>();
@@ -87,21 +87,9 @@ export class TestPanelComponent {
   );
 
   private press({ setting, input: keys, direction }: TestRun): Observable<TestResult> {
-    const { type } = setting;
-    return from(this.registry.resolve(type)).pipe(
-      switchMap((plugin) => {
-        if (!plugin) {
-          return of({ problem: 'Not supported in this version.' });
-        }
-        return this.gateway.catalog(type).pipe(
-          switchMap((catalog) => {
-            const start = plugin.startState(setting, catalog);
-            return this.gateway
-              .keys(type, plugin.keysRequest(setting, start, keys, { direction }))
-              .pipe(map((response) => ({ output: plugin.readKeys(response, start).map((step) => step.output).join('') })));
-          }),
-        );
-      }),
+    return from(this.runner.start(setting)).pipe(
+      switchMap((start) => this.runner.press(setting, start, keys, { direction })),
+      map((steps) => ({ output: steps.map((step) => step.output).join('') })),
       catchError((error: unknown) => of({ problem: describeApiError(error, 'The test failed.') })),
     );
   }

@@ -239,7 +239,7 @@ registry. See <a href="#ciphers">Cipher types</a> and <a href="#models">Data mod
 <span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
 <span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
 cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
-<p>Caesar avoids the first: its presets come from its catalog provider. <b>Planned:</b> a client remote supplies each type's
+<p>Caesar avoids the first: its presets come from its catalog provider, and a client remote supplies each type's
 screens.</p>
 
 <h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>

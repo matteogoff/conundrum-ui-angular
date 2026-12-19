@@ -8,6 +8,8 @@ the federated remote that exposes its plug-in.
 | `CipherPlugin` | The contract a cipher remote implements and exports as `plugin` from its `./Plugin` module |
 | `CipherRegistry` | Loads `GET /api/v2/ciphers`, then each type's plug-in on demand. A type it can't load is `unsupported`. |
 | `CipherGateway` | `catalog(type)` (loaded once) and `keys(type, body)`. `HttpCipherGateway` calls the API. |
+| `CipherRunner` | Where a setting's machine starts, and what becomes of a row of keys, for any type |
+| `MessageStarter` | Opens a message on a saved setting, or re-keys one, with the start state from the plug-in |
 | `CipherConfiguratorHostComponent`, `CipherMachineHostComponent` | Render a plug-in's component for a setting or message of any type |
 | `LetterWheelComponent`, `KeyboardComponent`, `SegmentedComponent` | Building blocks more than one cipher uses |
 | `styles/theme.css` | Design tokens and base styles, listed in every project's `styles` |

@@ -56,7 +56,7 @@
       "presentation": { "group": "web" }
     },
     {
-      // Serves ONLY the encrypt/decrypt remote as a standalone app on :50710.
+      // Serves ONLY the Messages remote as a standalone app on :50710.
       "label": "serve-encrypt-decrypt",
       "type": "shell",
       "command": "npx nx serve encryptDecrypt",
