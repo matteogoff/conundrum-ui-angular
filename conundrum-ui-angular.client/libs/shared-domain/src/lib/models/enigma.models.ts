@@ -48,7 +48,7 @@ export interface CipherSettingBase {
   id?: string;
   /** ISO date (yyyy-MM-dd). */
   date: string;
-  /** Cipher discriminator; the API currently supports "Enigma". */
+  /** Cipher discriminator; the API supports "Enigma" and "Caesar". */
   type: string;
   name: string;
   /** Characters passed through unencoded, as one string (e.g. " -"). */

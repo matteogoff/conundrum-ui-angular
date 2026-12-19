@@ -242,6 +242,22 @@ namespace Conundrum.Server.Tests.Unit
         }
 
         [Fact]
+        public async Task Update_ToAnotherType_ReturnsValidationProblemAndKeepsStored()
+        {
+            // Arrange
+            var stored = await SeedAsync(UserA, "Enigma");
+            var dto = new CaesarSettingDto(stored.Id, stored.Date, "Caesar", "Caesar", null, null, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "A", stored.Revision);
+
+            // Act
+            var result = await CreateTarget(UserA).Update(stored.Id!, dto, CancellationToken.None);
+
+            // Assert
+            var problem = Assert.IsType<ValidationProblemDetails>(Assert.IsType<BadRequestObjectResult>(result.Result).Value);
+            Assert.Contains("can't be changed to 'Caesar'", Assert.Single(problem.Errors["setting"]));
+            Assert.Equal("Enigma", Assert.IsType<EnigmaMachineSetting>(_repository.All.Single()).Name);
+        }
+
+        [Fact]
         public async Task Update_MismatchedId_ReturnsValidationProblem()
         {
             // Arrange

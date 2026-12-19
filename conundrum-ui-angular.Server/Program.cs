@@ -1,6 +1,7 @@
 using Azure.Identity;
 using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Ciphers;
+using conundrum_ui_angular.Server.Ciphers.Caesar;
 using conundrum_ui_angular.Server.Ciphers.Enigma;
 using conundrum_ui_angular.Server.Controllers;
 using conundrum_ui_angular.Server.Persistence;
@@ -85,6 +86,7 @@ builder.Services.AddOptions<CipherSettingsOptions>()
 // The supported cipher types. A new one is a registration here plus its classes in Ciphers/<type>/.
 builder.Services.AddCipherTypes();
 builder.Services.AddEnigma();
+builder.Services.AddCaesar();
 
 // Document store: MongoDB locally, Azure Cosmos DB for MongoDB in Azure.
 MongoMappings.Register();

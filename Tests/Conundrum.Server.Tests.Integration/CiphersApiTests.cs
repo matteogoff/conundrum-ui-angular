@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using conundrum_ui_angular.Server.Models;
 using MongoDB.Bson;
+using MongoDB.Driver;
 using Swashbuckle.AspNetCore.Swagger;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,11 @@ namespace Conundrum.Server.Tests.Integration
               { "name": "III", "startingPosition": "A", "ringSetting": 0 }
             ],
             "reflector": { "name": "B" }
+            """;
+
+        private const string Caesar = """
+            "type": "Caesar", "date": "2026-12-18", "name": "Raw Caesar", "bypassCharacters": " ",
+            "map": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "startingPosition": "A"
             """;
 
         private readonly ConundrumApiFixture _fixture;
@@ -47,6 +53,9 @@ namespace Conundrum.Server.Tests.Integration
             return await JsonAsync(response);
         }
 
+        private static string Output(JsonElement body)
+            => string.Concat(body.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("output").GetString()));
+
         private static IEnumerable<string> ErrorKeys(JsonElement problem)
             => problem.GetProperty("errors").EnumerateObject().Select(e => e.Name);
 
@@ -56,8 +65,14 @@ namespace Conundrum.Server.Tests.Integration
             // Act
             var types = await _client.GetFromJsonAsync<List<CipherTypeDto>>("/api/v2/ciphers");
 
-            // Assert: Caesar isn't listed until the server can handle it.
-            Assert.Equal(new CipherTypeDto("Enigma", "Enigma", "cipherEnigma", Reciprocal: true), Assert.Single(types!));
+            // Assert
+            Assert.Equal(
+                new[]
+                {
+                    new CipherTypeDto("Enigma", "Enigma", "cipherEnigma", Reciprocal: true),
+                    new CipherTypeDto("Caesar", "Caesar", "cipherCaesar", Reciprocal: false),
+                },
+                types);
         }
 
         [Theory]
@@ -97,9 +112,125 @@ namespace Conundrum.Server.Tests.Integration
             // Assert: the response shape clients depend on
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var body = await JsonAsync(response);
-            Assert.Equal("BDZGO", string.Concat(body.GetProperty("steps").EnumerateArray().Select(s => s.GetProperty("output").GetString())));
+            Assert.Equal("BDZGO", Output(body));
             Assert.Equal("AAF", body.GetProperty("positions").GetString());
             Assert.Equal("EnigmaI", body.GetProperty("model").GetString());
+        }
+
+        [Fact]
+        public async Task Catalog_Caesar_ListsThePresets()
+        {
+            // Act
+            var catalog = await JsonAsync(await _client.GetAsync("/api/v2/ciphers/caesar/catalog"));
+
+            // Assert: the response shape clients depend on
+            var identity = catalog.GetProperty("presets")[0];
+            Assert.Equal(new[] { "description", "map", "name", "startingPosition" }, identity.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal("Identity", identity.GetProperty("name").GetString());
+        }
+
+        [Fact]
+        public async Task Keys_CaesarRawInlineSetting_EncryptsThenDecrypts()
+        {
+            // Act
+            var encrypted = await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "setting": { {{Caesar}} }, "direction": "encrypt", "input": "hello world" }""");
+            var decrypted = await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "setting": { {{Caesar}} }, "position": "A", "direction": "decrypt", "input": "IGOPT CVZUN" }""");
+
+            // Assert: the response shape clients depend on
+            Assert.Equal(HttpStatusCode.OK, encrypted.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, decrypted.StatusCode);
+            var body = await JsonAsync(encrypted);
+            Assert.Equal(new[] { "position", "steps" }, body.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal("K", body.GetProperty("position").GetString());
+            Assert.Equal("B", body.GetProperty("steps")[0].GetProperty("position").GetString());
+            Assert.Equal("H", body.GetProperty("steps")[0].GetProperty("input").GetString());
+            Assert.Equal("IGOPT CVZUN", Output(body));
+            Assert.Equal("HELLO WORLD", Output(await JsonAsync(decrypted)));
+        }
+
+        [Fact]
+        public async Task Keys_CaesarInvalidBody_ReturnsValidationProblem()
+        {
+            // Arrange
+            async Task<IEnumerable<string>> ErrorsAsync(string fields)
+                => ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "setting": { {{Caesar}} }, "input": "A"{{fields}} }""")));
+
+            // Act & Assert
+            Assert.Contains("Direction", await ErrorsAsync(""));
+            Assert.Contains("Direction", await ErrorsAsync(""", "direction": "sideways" """));
+            Assert.Contains("Position", await ErrorsAsync(""", "direction": "encrypt", "position": "" """));
+            Assert.Contains("Position", await ErrorsAsync(""", "direction": "encrypt", "position": "AB" """));
+            Assert.Contains("Position", await ErrorsAsync(""", "direction": "encrypt", "position": "1" """));
+        }
+
+        [Fact]
+        public async Task Keys_EnigmaEmptyReflectorPosition_ReturnsValidationProblem()
+        {
+            // Arrange: an Enigma K, whose reflector can be set to a position
+            const string body = """
+                { "setting": { "date": "2026-12-18", "name": "K", "model": "K",
+                    "rotors": [ { "name": "I", "startingPosition": "A", "ringSetting": 0 }, { "name": "II", "startingPosition": "A", "ringSetting": 0 }, { "name": "III", "startingPosition": "A", "ringSetting": 0 } ],
+                    "reflector": { "name": "UKW" } },
+                  "reflectorPosition": "", "input": "A" }
+                """;
+
+            // Act
+            var response = await PostAsync("/api/v2/ciphers/enigma/keys", body);
+
+            // Assert
+            Assert.Contains("ReflectorPosition", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, response)));
+        }
+
+        [Fact]
+        public async Task Settings_Caesar_IsStoredListedTypedOnAndKeepsItsType()
+        {
+            // Act: create
+            var created = await PostAsync("/api/ciphersettings", $$"""{ {{Caesar}} }""");
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await JsonAsync(created)).GetProperty("id").GetString()!;
+
+            // Assert: the stored and the fetched shapes
+            var raw = await _fixture.Ciphers.Find(new BsonDocument("_id", ObjectId.Parse(id))).SingleAsync();
+            Assert.Contains("Caesar", raw["_t"].AsBsonArray.Select(v => v.AsString));
+            Assert.Equal("A", raw["startingPosition"].AsString);
+            Assert.Equal(" ", raw["bypassCharacters"][0].AsString);
+            var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
+            Assert.Equal(
+                new[] { "bypassCharacters", "date", "id", "map", "name", "revision", "startingPosition", "summary", "type" },
+                fetched.EnumerateObject().Select(p => p.Name).Order());
+
+            // Assert: it is listed next to the two Enigma preset copies
+            var list = await JsonAsync(await _client.GetAsync("/api/ciphersettings"));
+            Assert.Equal(new[] { "Caesar", "Enigma", "Enigma" }, list.EnumerateArray().Select(s => s.GetProperty("type").GetString()).Order());
+
+            // Assert: it saves as a Caesar setting, but not as an Enigma
+            async Task<HttpResponseMessage> PutAsync(string json) => await _client.PutAsync($"/api/ciphersettings/{id}", new StringContent(json, Encoding.UTF8, "application/json"));
+            var asEnigma = await AssertProblemAsync(HttpStatusCode.BadRequest, await PutAsync($$"""{ "type": "Enigma", {{Machine}} }"""));
+            Assert.Contains("setting", ErrorKeys(asEnigma));
+            var saved = await PutAsync($$"""{ {{Caesar.Replace("\"startingPosition\": \"A\"", "\"startingPosition\": \"Z\"")}}, "revision": 1 }""");
+            Assert.Equal(2, (await JsonAsync(saved)).GetProperty("revision").GetInt32());
+
+            // Assert: typing uses the saved setting, only on its own type's route, and api/encrypt refuses it
+            var keys = await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "cipherSettingId": "{{id}}", "revision": 2, "direction": "encrypt", "input": "HELLO" }""");
+            Assert.Equal("HFNOS", Output(await JsonAsync(keys)));
+            var stale = await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "cipherSettingId": "{{id}}", "revision": 1, "direction": "encrypt", "input": "HELLO" }""");
+            await AssertProblemAsync(HttpStatusCode.Conflict, stale);
+            var enigmaKeys = await PostAsync("/api/v2/ciphers/enigma/keys", $$"""{ "cipherSettingId": "{{id}}", "input": "A" }""");
+            Assert.Contains("cipherSettingId", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, enigmaKeys)));
+            var encrypt = await PostAsync("/api/encrypt", $$"""{ "cipherSettingId": "{{id}}", "input": "A" }""");
+            Assert.Contains("cipherSettingId", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, encrypt)));
+        }
+
+        [Fact]
+        public async Task Settings_CaesarInvalidOrIncomplete_ReturnsValidationProblem()
+        {
+            // Act
+            var invalid = await PostAsync("/api/ciphersettings", $$"""{ {{Caesar.Replace("XYZ", "XYY")}} }""");
+            var incomplete = await PostAsync("/api/ciphersettings", """{ "type": "Caesar", "date": "2026-12-18", "name": "No map" }""");
+
+            // Assert
+            Assert.Contains("setting", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, invalid)));
+            await AssertProblemAsync(HttpStatusCode.BadRequest, incomplete);
         }
 
         [Fact]
@@ -152,11 +283,11 @@ namespace Conundrum.Server.Tests.Integration
         public async Task Settings_UnsupportedType_ReturnsValidationProblem()
         {
             // Act
-            var response = await PostAsync("/api/ciphersettings", $$"""{ "type": "Caesar", {{Machine}} }""");
+            var response = await PostAsync("/api/ciphersettings", $$"""{ "type": "Playfair", {{Machine}} }""");
 
             // Assert
             var problem = await AssertProblemAsync(HttpStatusCode.BadRequest, response);
-            Assert.Contains("'Caesar' is not a supported cipher type", problem.GetProperty("errors").ToString().Replace("\\u0027", "'"));
+            Assert.Contains("'Playfair' is not a supported cipher type", problem.GetProperty("errors").ToString().Replace("\\u0027", "'"));
         }
 
         [Fact]
@@ -170,7 +301,7 @@ namespace Conundrum.Server.Tests.Integration
         }
 
         [Theory]
-        [InlineData("Caesar")]
+        [InlineData("Playfair")]
         [InlineData("Ceasar")]
         public async Task Settings_StoredDocumentOfAnUnsupportedType_IsHidden(string type)
         {
@@ -205,7 +336,7 @@ namespace Conundrum.Server.Tests.Integration
 
             // Assert
             var body = document.Paths["/api/CipherSettings"].Operations[Microsoft.OpenApi.Models.OperationType.Post].RequestBody.Content["application/json"].Schema;
-            Assert.Equal("EnigmaSettingDto", Assert.Single(body.OneOf).Reference.Id);
+            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto" }, body.OneOf.Select(s => s.Reference.Id));
         }
     }
 }

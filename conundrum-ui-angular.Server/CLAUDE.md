@@ -25,7 +25,8 @@ web/hosting/persistence layer.
   (`ICipherCatalogProvider`, `ICipherKeysHandler`, `ICipherSettingMapper`),
   `CipherSettingMapper` (hands a setting of any type to its type's mapper),
   `CipherKeysHandler<…>` (the part of key presses every type shares) and
-  `AddCipherTypes`/`AddCipher`. One folder per type: `Ciphers/Enigma/`.
+  `AddCipherTypes`/`AddCipher`. One folder per type: `Ciphers/Enigma/`,
+  `Ciphers/Caesar/`.
 - **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
   Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
 - **`Users/`** — `UserProvisioner` (copies preset templates into a user's account
@@ -38,10 +39,10 @@ web/hosting/persistence layer.
   (`CreateSetting`, wirings from Core's `EnigmaCatalog`) and machines built from
   them (`Create`).
 - **`Models/`** — web DTOs: the abstract `CipherSettingDto` with
-  `EnigmaSettingDto` (+ rotor/reflector/Uhr records) and
+  `EnigmaSettingDto` (+ rotor/reflector/Uhr records), `CaesarSettingDto` and
   `CipherSettingDtoConverter`, `CipherTypeDto`, `EncodeRequest`/`EncodeResponse`,
-  `EnigmaCatalogDto`, and `CipherKeysRequest<T>` with
-  `EnigmaKeysRequest`/`EnigmaKeysResponse` (`EnigmaKeysModels.cs`).
+  `EnigmaCatalogDto`, `CaesarCatalogDto`, and `CipherKeysRequest<T>` with each
+  type's request and response (`EnigmaKeysModels.cs`, `CaesarKeysModels.cs`).
 - **`Program.cs`** — bootstrap, DI, middleware pipeline.
 
 ## Key facts (read before editing)
@@ -105,8 +106,12 @@ web/hosting/persistence layer.
 - **Machines are stateful**, so every request builds a fresh machine (from the
   stored setting, an inline one or the preset). `api/encrypt` starts at the
   setting's positions; `api/v2/ciphers/enigma/keys` starts at the `positions` the
-  client sends and returns where the wheels end up. The server keeps no session.
-- **Setting shape.** `Model` set and rotors **left to right**. Documents without
+  client sends and returns where the wheels end up; `caesar/keys` does the same
+  with `position`, and needs a `direction` because Caesar isn't reciprocal. The
+  server keeps no session.
+- **A stored setting keeps its type.** A PUT that would change it answers 400:
+  messages hold state that only fits the type they were started with.
+- **Enigma setting shape.** `Model` set and rotors **left to right**. Documents without
   a `Model` are legacy (rotors right to left): `EnigmaSettingMapper.ToDto`
   upgrades them on read (via Core's `EnigmaSettingUpgrader`), `TryToDomain`
   upgrades a model-less request before it's stored, and `UserProvisioner`
@@ -117,8 +122,8 @@ web/hosting/persistence layer.
   current one and always wins. Documents with no `revision` element count as 1
   (`RevisionIs` in the Mongo repository). `TouchAsync` (last-used date) never
   changes the revision.
-- **Validation** uses Core's validator for the type (`EnigmaSettingValidator`)
-  through `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
+- **Validation** uses Core's validator for the type (`EnigmaSettingValidator`,
+  `CaesarSettingValidator`) through `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
   (400). Invalid characters in encode input also return 400.
 - **Cosmos DB for MongoDB:** connection strings need `retryWrites=false`; sorting
   needs an index (the initializer creates `{ownerUserId, name}`); enable server-side
@@ -144,7 +149,8 @@ web/hosting/persistence layer.
 
 ### A new cipher type
 1. Core: the machine, a `CipherSetting` subclass with a `MachineType`, and a
-   validator. Register its class map in `MongoMappings.Register()`.
+   validator. Register its class map in `MongoMappings.Register()`. A new Core
+   project also needs a `ProjectReference` and a `COPY` line in the `Dockerfile`.
 2. `Models/`: a setting record deriving from `CipherSettingDto`, a request class
    deriving from `CipherKeysRequest<T>`, and the response.
 3. `Ciphers/<Type>/`: an `ICipherSettingMapper`, an `ICipherCatalogProvider`, a

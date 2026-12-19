@@ -39,6 +39,7 @@ WORKDIR /src
 COPY ["conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj", "conundrum-ui-angular.Server/"]
 COPY ["Conundrum.Core/Conundrum.Model/Conundrum.Model.csproj", "Conundrum.Core/Conundrum.Model/"]
 COPY ["Conundrum.Core/Conundrum.Crypto/Conundrum.Crypto.csproj", "Conundrum.Core/Conundrum.Crypto/"]
+COPY ["Conundrum.Core/Conundrum.Caesar/Conundrum.Caesar.csproj", "Conundrum.Core/Conundrum.Caesar/"]
 COPY ["Conundrum.Core/Conundrum.Enyigma/Conundrum.Enigma.csproj", "Conundrum.Core/Conundrum.Enyigma/"]
 RUN dotnet restore "./conundrum-ui-angular.Server/conundrum-ui-angular.Server.csproj"
 COPY conundrum-ui-angular.Server/ conundrum-ui-angular.Server/

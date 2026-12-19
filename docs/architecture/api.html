@@ -104,24 +104,24 @@ a useful message without knowing which endpoint failed. An update carries the re
 setting has been saved since, the answer is 409 and nothing is saved.</p>
 
 <!-- ======================================================= CIPHER TYPES -->
-<h2 id="ciphers">Cipher types and routes <span class="badge partly">partly</span></h2>
+<h2 id="ciphers">Cipher types and routes <span class="badge today">today</span></h2>
 <p>The API is built so a new cipher type is new classes, not edits. The client asks the server which types exist, and
-each route names its type in the URL. <b>Enigma</b> is served today; <b>Caesar</b> is planned as the second type.</p>
+each route names its type in the URL. <b>Enigma</b> and <b>Caesar</b> are served today.</p>
 
 <h3>Routes</h3>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:38%">Route</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
-    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar (planned): presets such as the identity alphabet.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made alphabets, such as the identity.</td></tr>
     <tr><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
-    <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type.</td></tr>
+    <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type. A saved setting keeps its type: a PUT that would change it answers 400.</td></tr>
     <tr><td><code>POST /api/encrypt</code></td><td>Enigma-only.</td></tr>
   </tbody>
 </table></div>
 <p><code>{type}</code> is the setting discriminator (<code>Enigma</code>, <code>Caesar</code>), matched case-insensitively.
 An unknown type answers 404 with a problem details body.</p>
-<pre><code><span class="c">// GET /api/v2/ciphers. The Caesar entry is planned: a type is listed once the server can handle it.</span>
+<pre><code><span class="c">// GET /api/v2/ciphers</span>
 [
   { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>, <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> },
   { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
@@ -157,15 +157,15 @@ same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (
     </div>
     <div class="node group" id="k-caesar"><b>key "Caesar"</b>
       <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
-        <div class="node planned"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small><code>CaesarCatalogProvider</code>: presets.</small></div>
-        <div class="node planned"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>CaesarKeysHandler</code>: encrypt or decrypt.</small></div>
-        <div class="node planned"><span class="tag">ICipherSettingMapper</span><b>Mapper</b><small>Checks <code>map</code> is a permutation of A–Z.</small></div>
+        <div class="node"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small><code>CaesarCatalogProvider</code>: presets.</small></div>
+        <div class="node"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>CaesarKeysHandler</code>: encrypt or decrypt.</small></div>
+        <div class="node"><span class="tag">ICipherSettingMapper</span><b>Mapper</b><small>Checks <code>map</code> is a permutation of A–Z.</small></div>
       </div>
     </div>
   </div>
   <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px; margin-top:44px">
     <div class="node amber" id="k-core-e"><span class="tag">Conundrum.Core</span><b>Enigma engine</b><small><code>EnigmaMachine</code>, <code>EnigmaCatalog</code>, traced encoding.</small></div>
-    <div class="node amber" id="k-core-c"><span class="tag">Conundrum.Core</span><b>Caesar engine</b><small><code>CaesarMachine</code> with <code>Encode</code> and a new <code>Decode</code>.</small></div>
+    <div class="node amber" id="k-core-c"><span class="tag">Conundrum.Core</span><b>Caesar engine</b><small><code>CaesarMachine</code> with <code>Encode</code> and <code>Decode</code>.</small></div>
   </div>
   <script type="application/json" class="edge-list">[
     {"from":"k-ctl","to":"k-enigma","type":"load","label":"resolved by key"},
@@ -174,11 +174,12 @@ same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (
     {"from":"k-caesar","to":"k-core-c","label":"calls"}
   ]</script>
 </div>
-<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="load"></i>resolved by key from DI</span><span><i class="box"></i>planned</span></div>
+<div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="load"></i>resolved by key from DI</span></div>
 
 <pre><code><span class="c">// Program.cs</span>
 builder.Services.AddCipherTypes();   <span class="c">// the registry and what every type shares</span>
-builder.Services.AddEnigma();        <span class="c">// a new type adds one line here</span>
+builder.Services.AddEnigma();
+builder.Services.AddCaesar();        <span class="c">// a new type adds one line here</span>
 
 <span class="c">// AddEnigma(): one call registers the descriptor and the three keyed services.</span>
 services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">EnigmaSettingDto</span>, <span class="t">EnigmaSettingMapper</span>, <span class="t">EnigmaCatalogProvider</span>, <span class="t">EnigmaKeysHandler</span>&gt;(
@@ -188,7 +189,7 @@ services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="
 <span class="k">var</span> handler = provider.GetRequiredKeyedService&lt;<span class="t">ICipherKeysHandler</span>&gt;(cipher.Type);</code></pre>
 <ul>
   <li><b>Each handler owns its body.</b> The keys request and response are per type. Enigma's: positions in,
-  steps with the signal path out. Caesar's planned request is <code>{ cipherSettingId? | setting?, revision?, position?,
+  steps with the signal path out. Caesar's request is <code>{ cipherSettingId? | setting?, revision?, position?,
   direction: "encrypt" | "decrypt", input }</code>, and its response is <code>{ steps: [{ input, output, position }],
   position }</code>, where <code>position</code> is the current offset letter.</li>
   <li><b>The common part is written once.</b> <code>CipherKeysHandler&lt;…&gt;</code> finds the setting, checks its revision
@@ -205,8 +206,9 @@ services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="
 <p>A Caesar setting is a 26-letter substitution <code>map</code> and a <code>startingPosition</code> (A is offset 0). The
 offset advances by one before every letter, so the same plaintext letter encrypts differently each time. It is not
 reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
-<code>Caesar</code> on 2026-12-18 (stored data didn't change). Phase 2c adds to Core: <code>Decode</code>, a validator, and
-test vectors including encode → decode round trips. The setting shape leaves room for a <code>variant</code> field when
+<code>Caesar</code> on 2026-12-18 (stored data didn't change). Core's
+validator checks that the map is a permutation and that no bypass character is a letter, and test vectors cover both
+directions. The setting shape leaves room for a <code>variant</code> field when
 a second variant arrives.</p>
 
 <!-- ======================================================= SOLID -->
@@ -237,7 +239,8 @@ registry. See <a href="#ciphers">Cipher types</a> and <a href="#models">Data mod
 <span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
 <span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
 cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
-<p><b>Planned:</b> presets for a new type come from its catalog provider, and a client remote supplies its screens.</p>
+<p>Caesar avoids the first: its presets come from its catalog provider. <b>Planned:</b> a client remote supplies each type's
+screens.</p>
 
 <h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>
 <p><b>Today:</b> the unit tests swap MongoDB for <code>InMemoryCipherSettingsRepository</code>, and the controllers can't
@@ -398,7 +401,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
     <span class="t">DateOnly</span> Date, <span class="k">int</span>? Revision, <span class="k">string</span>? BypassCharacters);
 
 <span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);
-<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);   <span class="c">// planned</span></code></pre>
+<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);</code></pre>
 <ul>
   <li><b>Existing clients keep working.</b> The Enigma's fields didn't change on the wire, and a missing
   <code>type</code> still reads as <code>Enigma</code>. An unsupported one answers 400.</li>
@@ -430,7 +433,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
   <tbody>
     <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, hidden documents of unsupported types, and 404 for an unknown type. Planned: the same for Caesar, with keys in both directions.</td><td><span class="badge partly">partly</span></td></tr>
+    <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, keys for both types (Caesar in both directions), hidden documents of unsupported types, and 404 for an unknown type.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Architecture rules</b></td><td>ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge planned">planned</span></td></tr>
@@ -445,14 +448,14 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 <b>Conundrum.Core/</b><br>
 ├─ <b>Conundrum.Domain/</b> settings, catalog definitions, value objects<br>
 ├─ <b>Conundrum.Enigma/</b> machine · Strategies · Catalog · <em>Factories/</em><br>
-├─ <b>Conundrum.Caesar/</b> (renamed from Ceasar) machine · <em>Decode</em> · <em>validator</em><br>
+├─ <b>Conundrum.Caesar/</b> machine · validator<br>
 ├─ <b>Conundrum.Crypto/</b> machine and factory interfaces<br>
 ├─ <em>Conundrum.Application/</em> use cases, validators, ports<br>
 └─ Tests/ unit · vectors · <em>contract suites</em><br>
 <br>
 <b>Conundrum.Api/</b> (today: conundrum-ui-angular.Server)<br>
 ├─ Contracts/ V1 · V2 · polymorphic settings<br>
-├─ Ciphers/ CipherTypeRegistry · Enigma (mapper, catalog provider, keys handler) · <em>Caesar</em><br>
+├─ Ciphers/ CipherTypeRegistry · Enigma (mapper, catalog provider, keys handler) · Caesar (the same)<br>
 ├─ Endpoints/ V1 · V2<br>
 ├─ Authentication/ · Users/ · Program.cs<br>
 <em>Conundrum.Infrastructure.Mongo/</em><br>

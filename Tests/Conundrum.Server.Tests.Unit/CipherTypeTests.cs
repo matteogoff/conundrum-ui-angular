@@ -10,14 +10,15 @@ namespace Conundrum.Server.Tests.Unit
     public class CipherTypeRegistryTests
     {
         [Theory]
-        [InlineData("Enigma")]
-        [InlineData("enigma")]
-        [InlineData("ENIGMA")]
-        public void TryFind_AnyCase_ReturnsTheCanonicalType(string type)
+        [InlineData("Enigma", "Enigma")]
+        [InlineData("enigma", "Enigma")]
+        [InlineData("ENIGMA", "Enigma")]
+        [InlineData("caesar", "Caesar")]
+        public void TryFind_AnyCase_ReturnsTheCanonicalType(string type, string expected)
         {
             // Act & Assert
             Assert.True(TestCiphers.Types.TryFind(type, out var descriptor));
-            Assert.Equal("Enigma", descriptor.Type);
+            Assert.Equal(expected, descriptor.Type);
         }
 
         [Theory]
@@ -34,7 +35,7 @@ namespace Conundrum.Server.Tests.Unit
         public void Constructor_TypeRegisteredTwice_Throws()
         {
             // Arrange
-            var enigma = TestCiphers.Types.Types.Single();
+            Assert.True(TestCiphers.Types.TryFind("Enigma", out var enigma));
 
             // Act & Assert
             Assert.Throws<InvalidOperationException>(() => new CipherTypeRegistry(new[] { enigma, enigma with { Type = "ENIGMA" } }));
@@ -43,11 +44,23 @@ namespace Conundrum.Server.Tests.Unit
 
     public class CipherSettingMapperTests
     {
+        private sealed class OtherSetting : CipherSetting
+        {
+        }
+
+        [Fact]
+        public void ToDto_PicksTheMapperByClass()
+        {
+            // Act & Assert
+            Assert.IsType<EnigmaSettingDto>(TestCiphers.Mapper.ToDto(new EnigmaMachineSetting()));
+            Assert.IsType<CaesarSettingDto>(TestCiphers.Mapper.ToDto(new CaesarMachineSetting()));
+        }
+
         [Fact]
         public void ToDto_SettingOfAnUnregisteredType_Throws()
         {
             // Act & Assert
-            Assert.Throws<InvalidOperationException>(() => TestCiphers.Mapper.ToDto(new CaesarMachineSetting()));
+            Assert.Throws<InvalidOperationException>(() => TestCiphers.Mapper.ToDto(new OtherSetting()));
         }
     }
 
@@ -75,7 +88,7 @@ namespace Conundrum.Server.Tests.Unit
 
     public class CipherSettingDtoConverterTests
     {
-        /// <summary>A second type, to prove the converter follows the registry rather than knowing Enigma.</summary>
+        /// <summary>A made-up type, to prove the converter follows the registry rather than knowing Enigma.</summary>
         private record OtherSettingDto(string? Id, DateOnly Date, string? Type, string Name, string? Summary, string? BypassCharacters, int? Revision, int Shift)
             : CipherSettingDto(Id, Date, Type, Name, Summary, BypassCharacters, Revision);
 
@@ -85,7 +98,7 @@ namespace Conundrum.Server.Tests.Unit
             {
                 new CipherSettingDtoConverter(new CipherTypeRegistry(new[]
                 {
-                    TestCiphers.Types.Types.Single(),
+                    TestCiphers.Types.Types.Single(t => t.Type == "Enigma"),
                     new CipherTypeDescriptor("Other", "Other", "cipherOther", false, typeof(CaesarMachineSetting), typeof(OtherSettingDto)),
                 })),
             },

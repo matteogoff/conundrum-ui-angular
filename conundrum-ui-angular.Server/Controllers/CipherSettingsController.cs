@@ -81,7 +81,8 @@ namespace conundrum_ui_angular.Server.Controllers
         /// <summary>
         /// Replaces one of the user's settings and bumps its revision. When the body carries a
         /// <see cref="CipherSettingDto.Revision"/> that is no longer the stored one, nothing is saved and the answer
-        /// is 409; without a revision the save always wins.
+        /// is 409; without a revision the save always wins. A setting keeps its cipher type: changing it answers 400,
+        /// because messages started with the setting hold state that only fits that type.
         /// </summary>
         [HttpPut("{id}")]
         public async Task<ActionResult<CipherSettingDto>> Update(string id, CipherSettingDto dto, CancellationToken cancellationToken)
@@ -93,6 +94,17 @@ namespace conundrum_ui_angular.Server.Controllers
             if (!_mapper.TryToDomain(dto, out var setting, out var errors))
             {
                 return SettingValidationProblem(errors);
+            }
+
+            // A stored setting's type never changes, so reading it before the replace leaves no race.
+            var stored = await _repository.GetAsync(_currentUser.Id, id, cancellationToken);
+            if (stored is null)
+            {
+                return NotFound();
+            }
+            if (stored.GetType() != setting.GetType())
+            {
+                return SettingValidationProblem(new[] { $"This is a setting of type '{stored.Type}', which can't be changed to '{setting.Type}'. Create a new setting instead." });
             }
 
             return await _repository.ReplaceAsync(_currentUser.Id, id, setting, dto.Revision, cancellationToken) switch
