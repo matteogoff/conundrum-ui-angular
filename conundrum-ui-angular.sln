@@ -21,9 +21,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma", "Conundr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Crypto", "Conundrum.Core\Conundrum.Crypto\Conundrum.Crypto.csproj", "{31531DCA-7F66-7A8B-6D3D-1135DFAEB2B4}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Ceasar", "Conundrum.Core\Conundrum.Ceasar\Conundrum.Ceasar.csproj", "{E9547724-3453-1D8E-9539-AFAAA655AFDD}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Caesar", "Conundrum.Core\Conundrum.Caesar\Conundrum.Caesar.csproj", "{E9547724-3453-1D8E-9539-AFAAA655AFDD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Ceasar.Test.Unit", "Conundrum.Core\Tests\Conundrum.Ceasar.Test.Unit\Conundrum.Ceasar.Test.Unit.csproj", "{965A5884-D352-8592-4BE4-117B293BA239}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Caesar.Test.Unit", "Conundrum.Core\Tests\Conundrum.Caesar.Test.Unit\Conundrum.Caesar.Test.Unit.csproj", "{965A5884-D352-8592-4BE4-117B293BA239}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma.Test.Unit", "Conundrum.Core\Tests\Conundrum.Enyigma.Tests.Unit\Conundrum.Enigma.Test.Unit.csproj", "{238F1C88-C3DF-C222-E873-9A90DAA9DB87}"
 EndProject

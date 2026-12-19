@@ -53,10 +53,10 @@ namespace conundrum_ui_angular.Server.Persistence
                 cm.SetDiscriminator(EnigmaMachineSetting.MachineType);
             });
 
-            BsonClassMap.TryRegisterClassMap<CeasarMachineSetting>(cm =>
+            BsonClassMap.TryRegisterClassMap<CaesarMachineSetting>(cm =>
             {
                 cm.AutoMap();
-                cm.SetDiscriminator(CeasarMachineSetting.MachineType);
+                cm.SetDiscriminator(CaesarMachineSetting.MachineType);
             });
 
             // A user's _id is their identity-provider object id (a GUID string), not an ObjectId, so the

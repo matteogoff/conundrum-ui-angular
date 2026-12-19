@@ -27,7 +27,7 @@ conundrum-ui-angular.client  (Angular host :50700 + remotes :50710/:50720)
 conundrum-ui-angular.Server  (ASP.NET Core Web API)
    │  references
    ▼
-Conundrum.Core  (Conundrum.Model · Conundrum.Crypto · Conundrum.Ceasar · Conundrum.Enigma)
+Conundrum.Core  (Conundrum.Model · Conundrum.Crypto · Conundrum.Caesar · Conundrum.Enigma)
    │
    ▼
 MongoDB / Cosmos DB for MongoDB   +   Azure Key Vault (optional)   +   App Insights
