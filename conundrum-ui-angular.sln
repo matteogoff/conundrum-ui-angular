@@ -17,7 +17,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Libs", "Libs", "{BEFF2613-5
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Model", "Conundrum.Core\Conundrum.Model\Conundrum.Model.csproj", "{81BCAF48-D4B6-1D67-9B53-E4B7F1E2D0CB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma", "Conundrum.Core\Conundrum.Enyigma\Conundrum.Enigma.csproj", "{39D9B1B8-2F81-2B13-D4AE-12CFF5C3AAA0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma", "Conundrum.Core\Conundrum.Enigma\Conundrum.Enigma.csproj", "{39D9B1B8-2F81-2B13-D4AE-12CFF5C3AAA0}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Crypto", "Conundrum.Core\Conundrum.Crypto\Conundrum.Crypto.csproj", "{31531DCA-7F66-7A8B-6D3D-1135DFAEB2B4}"
 EndProject
@@ -25,7 +25,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Caesar", "Conundr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Caesar.Test.Unit", "Conundrum.Core\Tests\Conundrum.Caesar.Test.Unit\Conundrum.Caesar.Test.Unit.csproj", "{965A5884-D352-8592-4BE4-117B293BA239}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma.Test.Unit", "Conundrum.Core\Tests\Conundrum.Enyigma.Tests.Unit\Conundrum.Enigma.Test.Unit.csproj", "{238F1C88-C3DF-C222-E873-9A90DAA9DB87}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Conundrum.Enigma.Test.Unit", "Conundrum.Core\Tests\Conundrum.Enigma.Test.Unit\Conundrum.Enigma.Test.Unit.csproj", "{238F1C88-C3DF-C222-E873-9A90DAA9DB87}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{208BA388-4CEE-2CBF-559C-5607C099C1F8}"
 EndProject
