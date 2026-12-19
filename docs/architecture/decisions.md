@@ -1,0 +1,75 @@
+# Architecture decisions
+
+One dated entry per decision that shapes the architecture rules. The rules
+themselves are in the `CLAUDE.md` guides (root, Core, Server, Client), and a
+rule that comes from a decision cites its id (`D-n`).
+
+- Add new entries at the end and never renumber.
+- To reverse a decision, add an entry that names the one it replaces.
+- Earlier decisions about the UI and the ciphers are in the
+  [UI plan's resolved questions](../ui/enigma-ui-plan.md#resolved-questions).
+
+Entries D-1 to D-6 settle the open decisions of the
+[architecture review](https://claude.ai/artifact/VD2VercL79vvwqEr2S8YJE) of
+2026-12-19.
+
+## D-1 New API routes go under `api/v2/` (2026-12-19)
+
+`api/encrypt` and `api/ciphersettings` are the first, unversioned version and
+get no new actions. A released route keeps its path and its existing fields.
+
+- **Why:** unversioned and `api/v2/` routes already coexist, and nothing said
+  where a new one goes.
+- **Rule:** S-17.
+- **Still to do:** a frozen OpenAPI snapshot per version, so a released shape
+  can't change silently.
+
+## D-2 Core owns every cipher type's reference data (2026-12-19)
+
+Wirings, alphabets and presets are catalog data in the type's Core project.
+The server and client read them and never define their own.
+
+- **Why:** the Enigma catalog is in Core, but Caesar's presets are hard-coded
+  in the server's `CaesarCatalogProvider`, so the two types follow different
+  rules.
+- **Rules:** X-2, C-13.
+- **Still to do:** move Caesar's three presets into `Conundrum.Caesar`. Until
+  then the provider is a documented exception in the Server guide.
+
+## D-3 `api/encrypt` stays, and delegates (2026-12-19)
+
+The route is kept for existing callers. Its controller should hold no machine
+logic: it hands the work to the Enigma keys handler.
+
+- **Why:** `EncryptController` picks the preset, builds the machine, runs the
+  loop and records last use, which is the job `CipherKeysHandler` does for
+  `api/v2`.
+- **Rules:** S-1, S-3.
+- **Still to do:** the delegation. Until then the controller is a documented
+  exception in the Server guide.
+
+## D-4 `Conundrum.Core/` stays an untracked nested repository (2026-12-19)
+
+It is never added to the app repository. It becomes a git submodule when CI
+needs a pinned Core commit instead of the `CORE_REF` variable.
+
+- **Why not `.gitignore`:** the review first recommended ignoring the folder.
+  Ignore files also hide it from workspace search (ripgrep, VS Code), and
+  working across both repositories from one workspace is the normal case.
+- **Rule:** the root guide's key facts.
+
+## D-5 The architecture reviewer advises before it gates (2026-12-19)
+
+The reviewer agent's verdict is advisory until it passes its calibration set:
+it reports the known gaps in the guides' "Documented exceptions" and stays
+silent on the accepted ones. After that it becomes a required check on pull
+requests to `main`.
+
+- **Why:** a reviewer that misses real drift or flags designed behaviour
+  costs more than it saves.
+- **Still to do:** the agent file and `REVIEW.md`.
+
+## D-6 Decisions are logged in this file (2026-12-19)
+
+- **Why:** the UI plan's resolved-questions list was the decision log, and
+  the plan closes with its last phase.

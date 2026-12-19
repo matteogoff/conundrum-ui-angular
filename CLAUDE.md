@@ -19,12 +19,63 @@ Dependency direction: **Client → Server → Core**. The client never imports
 server/core code (it shares only JSON shapes); the server references Core; Core
 depends on neither.
 
-## Golden rules
+## Architecture rules
 
-- **Cipher logic lives in `Conundrum.Core` only.** Don't reimplement encoding in
-  the server or client — call the engine / the API.
-- **Don't break the Client → Server → Core direction.** No web concerns in Core;
-  no server/core imports in the client.
+These ten rules hold in every layer. Each layer's guide adds its own: `C-n`
+(Core), `S-n` (Server), `U-n` (Client). **The ids are stable**: cite them in
+reviews and pull requests, add new rules at the end, and never renumber or
+reuse one. A concern that no rule covers is a proposal for a new rule, not a
+violation.
+
+- **X-1 One-way dependencies.** Client → Server → Core. Core has no web,
+  storage or logging concerns. *Violation:* a Core project referencing ASP.NET,
+  MongoDB or a logging package; client code importing server or Core code.
+- **X-2 Cipher rules live in Core.** Every cipher transformation, and every
+  type's reference data (wirings, alphabets, presets), lives in
+  `Conundrum.Core` and runs on the server. *Violation:* substitution, stepping
+  or wiring maths in a controller, a handler or any TypeScript file.
+- **X-3 Add, don't edit.** A new cipher type, Enigma model, preset or page
+  arrives as new classes plus one registration. *Violation:* a new `if` or
+  `switch` arm on a type or model name in code that existed before the change.
+- **X-4 One seam per cipher type.** Server: keyed services under the setting
+  discriminator. Client: one federated remote exposing a `CipherPlugin`. Core:
+  catalog data plus parts behind interfaces. *Violation:* the words Enigma or
+  Caesar in a controller, repository, page, host or shared library.
+- **X-5 Private by default.** Every `/api` call needs a token. Every query
+  takes the owner, which comes from `ICurrentUser`. Another user's id answers
+  404. *Violation:* a repository method with no owner argument; `OwnerUserId`
+  read from a request body; a 403 that confirms an id exists.
+- **X-6 Three shapes, mapped at the edges.** Wire DTOs
+  (`conundrum_ui_angular.Server.Models`), domain models (`Conundrum.Model`) and
+  storage mapping (`Persistence/MongoMappings.cs`) stay separate. The two model
+  families are not interchangeable; check the namespace. *Violation:* a
+  controller returning a `Conundrum.Model` type; a BSON or Newtonsoft attribute
+  on a domain class.
+- **X-7 Stateless server, stateful machines.** Every request builds a fresh
+  machine; the client sends the setting and the state with each keys call.
+  *Violation:* a machine registered in DI or cached between requests; a
+  server-side session for a message.
+- **X-8 Stored strings are permanent.** Discriminators (`"Enigma"`,
+  `"Caesar"`), collection names and document shapes are data, so a model change
+  is a storage change. *Violation:* a renamed `MachineType`; a new model
+  property with no class map, DTO and upgrade path.
+- **X-9 Fail fast, no secrets in source.** Missing sign-in or database
+  configuration stops start-up. Connection strings and keys come from Key
+  Vault, user secrets or environment variables. *Violation:* a secret in
+  `appsettings*.json` or source; a request-time null check for configuration
+  that start-up should have validated.
+- **X-10 Errors are problem details.** Every API failure returns problem
+  details, and the client turns them into one sentence with `describeApiError`.
+  *Violation:* a bare string or anonymous object as an error body; a status
+  code shown to the user.
+
+Each layer guide ends its rules with **Documented exceptions** (departures that
+exist today, with what retires each one) and **Planned direction** (work that
+isn't a rule yet). Don't copy an exception into new code, and don't flag the
+absence of planned work, only a change that makes it harder.
+
+## Key facts
+
 - **The server needs a MongoDB connection string.** Cipher settings live in a
   document DB (local MongoDB via `docker compose up -d mongo` on :27018, or Azure
   Cosmos DB for MongoDB). `VaultUri` is optional: when set (the run profiles set
@@ -38,14 +89,23 @@ depends on neither.
   (`infra/stacks/local`); their ids are committed in
   `appsettings.Development.json` and the client's `auth.settings.development.ts`
   (see [infra/README.md](infra/README.md#local-sign-in)).
-- **Secrets never get committed.** DB connection strings and keys come from Key
-  Vault / user secrets / env vars, not `appsettings.json` or source.
-- **Two parallel model families exist** — `Conundrum.Model` (domain/persistence)
-  and `conundrum_ui_angular.Server.Models` (web DTOs). They are not
-  interchangeable; check the namespace. Keep `Conundrum.Model` storage-agnostic:
-  BSON mapping lives in the server's `Persistence/MongoMappings.cs`.
-- **`Conundrum.Core` is a separate git repo** (nested, not yet a submodule of this
-  one). Commit Core changes there.
+- **`Conundrum.Core` is a separate git repo**, nested here and untracked (not a
+  submodule). Commit Core changes there, and never `git add` the folder to this
+  repo. It is deliberately not in `.gitignore`: ignore files would hide it from
+  workspace search.
+
+## Changes that cross layers
+
+| Change | Touches, in order |
+| --- | --- |
+| A model property (add or rename) | `Conundrum.Model` (Core repo) → `Persistence/MongoMappings.cs` → the DTO in `Models/` → the type's mapper in `Ciphers/<Type>/` → the model in the cipher's client remote → `WorkspaceService`'s `VERSION` if saved messages hold the shape → the docs. |
+| A new cipher type | A Core project → the server's `Ciphers/<Type>/`, `Add<Type>()`, class map and `Dockerfile` → a client remote, both federation manifests, the host's `serve.dependsOn`, the `Dockerfile` build list and `/.vscode`. Each guide has the steps under "A new cipher type". |
+| A new Enigma model | A catalog entry and its historical vectors in Core. The server and client read the catalog, so neither changes. |
+| An API route or shape | The DTO and controller → the `.http` file → `CipherApiService` or the plug-in's model → the API E2E suite. |
+
+**Merge order:** Core first (`dev` → `main` in its repo), then this repo. CI
+here builds against Core's `main`; set the repository variable `CORE_REF` while
+a Core change is still in review.
 
 ## Run
 
@@ -93,6 +153,11 @@ npx nx test shared-domain         # one project
   app in the `Testing` environment. `CONUNDRUM_E2E_TEST_SIGN_IN=true` signs the
   browser in without Microsoft (`TestSignIn.cs`). Commands are in
   [README.md](README.md#end-to-end-tests).
+- **Before calling a change done**, run what CI runs for the layers it touches:
+  Core `dotnet format Conundrum.Core.sln --verify-no-changes` and `dotnet test`;
+  server `dotnet format` on the project, then `dotnet test`; client
+  `npx nx run-many -t lint test`. A change to routes, sign-in or federation
+  wiring also needs the E2E suites.
 
 ## Build
 
@@ -124,9 +189,24 @@ the SPA and the API. See [infra/README.md](infra/README.md).
   public members.
 - **Angular:** Nx-driven, standalone + OnPush; import shared code via
   `@conundrum/shared-domain` and `@conundrum/cipher-kit`; anything about one
-  cipher lives in its own remote (`apps/cipher-*`), which the pages find by type; all API access goes through `CipherApiService` at
-  relative `/api`, and shared state through the Elf `CiphersRepository`. Remote
-  names are wired in multiple places — see the client `CLAUDE.md` before
-  renaming/adding. Use `npm ci` (npm 10.9 `npm install` without a lockfile
-  crashes; use `npx npm@11 install` to change deps).
-- Commit only when asked; this is a single-`master`-branch repo.
+  cipher lives in its own remote (`apps/cipher-*`), which the pages find by type;
+  settings CRUD goes through `CipherApiService` at relative `/api`, and shared
+  state through the Elf repositories. Remote names are wired in multiple places —
+  see the client `CLAUDE.md` before renaming/adding. Use `npm ci` (npm 10.9
+  `npm install` without a lockfile crashes; use `npx npm@11 install` to change
+  deps).
+- **Branches:** the default branch is `main` in both repos, and changes reach it
+  by pull request. Here, work on a feature branch; in Core, work on `dev`.
+  (`origin/master` in this repo is stale.) Commit only when asked.
+- **Prefer the extensible design.** The app is a demo of complex software
+  design, so when a shortcut and a seam both work, build the seam (X-3, X-4).
+- **Docs move with code.** A change to a pattern updates its rule in the
+  matching guide and the today / partly / planned badges on the pages in
+  [`docs/architecture/`](docs/architecture/).
+- **Reviews cite the rules.** [REVIEW.md](REVIEW.md) says how a change is
+  reviewed against them, and the `architecture-reviewer` agent
+  (`.claude/agents/`) does it adversarially: ask for it before opening a pull
+  request. Its verdict is advice (D-5).
+- **Decisions are logged** in
+  [docs/architecture/decisions.md](docs/architecture/decisions.md), one dated
+  entry each. A rule that comes from a decision cites it (`D-n`).
