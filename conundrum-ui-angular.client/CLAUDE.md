@@ -206,6 +206,10 @@ npx nx run-many -t lint         # ESLint
 > peers. `npm ci` is fine; to change dependencies use `npx npm@11 install ...`.
 > Angular 22 requires Node `^22.22.3 || ^24.15.0`.
 
+> **Overrides:** `overrides` in `package.json` replaces the vulnerable
+> `minimatch`, `semver` and `undici` that Nx 23 pins. Remove them when moving to
+> an Nx version that ships the fixes (24.1.1 or later).
+
 ## Don'ts
 
 - Don't add cipher/encryption logic to the client, cipher remotes included — it
