@@ -31,12 +31,12 @@ get no new actions. A released route keeps its path and its existing fields.
 Wirings, alphabets and presets are catalog data in the type's Core project.
 The server and client read them and never define their own.
 
-- **Why:** the Enigma catalog is in Core, but Caesar's presets are hard-coded
-  in the server's `CaesarCatalogProvider`, so the two types follow different
+- **Why:** the Enigma catalog was in Core, but Caesar's presets were hard-coded
+  in the server's `CaesarCatalogProvider`, so the two types followed different
   rules.
 - **Rules:** X-2, C-13.
-- **Still to do:** move Caesar's three presets into `Conundrum.Caesar`. Until
-  then the provider is a documented exception in the Server guide.
+- **Done 2026-12-20:** Caesar's presets are in `CaesarCatalog`, in
+  `Conundrum.Caesar`.
 
 ## D-3 `api/encrypt` stays, and delegates (2026-12-19)
 
@@ -77,3 +77,46 @@ requests to `main`.
 
 - **Why:** the UI plan's resolved-questions list was the decision log, and
   the plan closes with its last phase.
+
+## D-7 Caesar varies by a `step`, not a `variant` (2026-12-20)
+
+A Caesar setting says how far its shift moves before each letter: 0 for the
+classic cipher, 1 for the progressive one. A setting with no `step` means 1. A
+new setting starts as the classic shift of 3. The form's keyword box builds its
+alphabet in the browser.
+
+- **Why a number:** it covers both kinds and every step between, and the
+  machine needs no branch on a name (X-3).
+- **Why the keyword box is allowed** (X-2, U-4): it fills a form field, as
+  **Random map** does. The setting stores the finished map, and Core validates
+  it.
+- **Replaces** answers 16 and 21 of the UI plan's resolved questions
+  (progressive only, and a `variant` field).
+- **Still to do:** all of it. See the
+  [Caesar and Vigenère plan](../ui/caesar-and-vigenere-plan.md).
+
+## D-8 A cipher that needs more than a position letter is its own type (2026-12-20)
+
+If one position letter says where the machine is in a message, the cipher is a
+Caesar setting. If it takes more, or uses another alphabet, it is a new type.
+So Vigenère and its relatives are one new type, `Vigenere`.
+
+- **Why:** a type owns the shape of its state, and the pages never look inside
+  it (U-3). One type with two state shapes would need a check in every part.
+- **Replaces** answer 20 of the UI plan's resolved questions (no other
+  classical ciphers named).
+- **Still to do:** the type. See the
+  [Caesar and Vigenère plan](../ui/caesar-and-vigenere-plan.md).
+
+## D-9 Glyphs are Unicode characters in fonts we ship (2026-12-20)
+
+The `Glyph` type gives each letter one symbol from a catalog of Unicode
+characters, drawn in openly licensed fonts that ship with the app. It is a
+single replacement, not a layer over other ciphers.
+
+- **Why real characters:** a letter drawn in a symbol font is still that
+  letter, so copying the output would give away the plaintext.
+- **Why our own fonts:** the fonts on a device differ, and only some browsers
+  can list them. Uploaded ones bring storage, licensing and security work.
+- **Still to do:** all of it. See the
+  [glyph cipher plan](../ui/glyph-cipher-plan.md).

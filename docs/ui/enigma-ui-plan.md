@@ -77,8 +77,9 @@ also listed under [Resolved questions](#resolved-questions).
   is a progressive Caesar, not the classic fixed shift.
 - It is **not reciprocal**: encrypting the ciphertext again doesn't give the plaintext. Decrypting needs its own
   direction, so the Caesar machine view has an **Encrypt / Decrypt** switch, and Core gains a `Decode`.
-- Classic shift, keyword alphabets, ROT13 and Atbash are not planned yet. The settings shape leaves room for a `variant`
-  field when the second variant arrives.
+- Classic shift, keyword alphabets, ROT13 and Atbash are planned in the
+  [Caesar and Vigenère plan](caesar-and-vigenere-plan.md), with a `step` field rather than a `variant`
+  ([D-7](../architecture/decisions.md)).
 
 ## Where we are today (gaps)
 
@@ -422,15 +423,15 @@ From the [review doc](https://claude.ai/artifact/Ra7aRMxPNfH5sDYLVQXzaY), 2026-1
 13. Q5 Starting a message → a "New message" action on each saved setting opens Messages with it selected.
 14. Q6 Default setting → no default flag for now; the last-used setting is preselected.
 15. R2, Q7–Q12 Browser engine → on hold; the `CipherGateway` seam stays.
-16. Q13 Caesar variants → Core's progressive variant only, for now, with a `Decode`; the design stays open to more variants.
+16. Q13 Caesar variants → Core's progressive variant only, for now, with a `Decode`; the design stays open to more variants. Replaced by [D-7](../architecture/decisions.md).
 17. Q17 Plug-ins → one federated remote per cipher type, named by `GET /api/v2/ciphers`. The app is a demo of complex software design.
 18. Q22 Routes → rename to `/api/v2/ciphers/{type}/…` now.
 19. Q15 Spelling → rename `Ceasar` to `Caesar` in Core; done 2026-12-18.
 
 Suggested answers in use until changed (the review doc lists them too):
 
-20. Q14 Other classical ciphers → none named; the contracts don't assume one letter in, one letter out.
-21. Q16 Caesar settings → `map` and `startingPosition`; a `variant` field arrives with the second variant.
+20. Q14 Other classical ciphers → none named; the contracts don't assume one letter in, one letter out. Replaced by [D-8 and D-9](../architecture/decisions.md).
+21. Q16 Caesar settings → `map` and `startingPosition`; a `variant` field arrives with the second variant. Replaced by [D-7](../architecture/decisions.md): a `step`.
 22. Q18 Where plug-ins live → settled by Q17; `cipher-kit` and `shared-domain` are federation singletons.
 23. Q19 Generic JSON Schema form → no; every type supplies its own components.
 24. Q20 Unknown type → listed but disabled, "Not supported in this version".
