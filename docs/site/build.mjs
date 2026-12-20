@@ -52,6 +52,14 @@ const pages = [
     blurb: 'Everything these pages mark partly or planned, and every known gap in the code, in one checked list.',
   },
   {
+    src: 'ui/caesar-and-vigenere-plan.md', nav: 'Caesar plan', title: 'Caesar options and Vigenère plan', group: 'Where it is going',
+    blurb: 'Which classical cipher goes where, a step that gives the classic Caesar, ROT13 and Atbash, and a Vigenère type. Planned, with test vectors.',
+  },
+  {
+    src: 'ui/glyph-cipher-plan.md', nav: 'Glyph plan', title: 'Glyph cipher plan', group: 'Where it is going',
+    blurb: 'A cipher you make yourself, with a rune or another symbol for each letter: which symbols and fonts, and what has to change. Planned.',
+  },
+  {
     src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Cipher UI plan', group: 'How the UI was designed',
     blurb: 'Decisions and phases for the Settings and Messages pages, with Enigma and Caesar as plug-in remotes. Built, apart from the last tests.',
   },

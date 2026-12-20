@@ -11,14 +11,8 @@ checked against the code on 2026-12-19.
 
 ## Core (`Conundrum.Core` repository)
 
-- [ ] **`CaesarMachine.GetSettings()` keeps the identity fields** (C-4). It drops `Id`, `Date`, `Summary`, `OwnerUserId`
-  and `Revision`, so a Caesar setting doesn't survive build → `GetSettings()` → save. Needs a test.
-- [ ] **Caesar's presets move to Core** (D-2, C-13). Identity, Trithemius and Reversed are written in the server's
-  `CaesarCatalogProvider`. They become catalog data in `Conundrum.Caesar`, and the provider reads them.
 - [ ] **One contract test that every `ICipherMachine` passes**: the settings round trip with identity fields, `Reset()`,
   and bypass characters. Today each cipher has its own tests for these.
-- [ ] **The alphabet checks are written once.** Caesar repeats the letter and permutation checks that Enigma keeps in its
-  internal `Alphabet` class. They move to `Conundrum.Crypto`.
 - [ ] **`PlugBoard.Add` stops being public** (C-15), so a plugboard can't change after its machine is built.
 - [ ] **A machine factory is the only code that builds a machine**, and the machine constructors become `internal`. Today
   `EnigmaMachine` has two public constructors, the server builds machines with `new` in four places (both keys
@@ -106,6 +100,17 @@ scenarios, the accessibility checks) aren't repeated here.
 - [ ] **Browser suite: what goes wrong and what spans tabs.** No scenario for an API error, a page whose remote is down
   (U-21, unit-tested only), the re-key notice after a setting is edited, undo, clear and reset, pop out, or a second tab. It runs in Chromium at desktop size only.
 
+## New ciphers
+
+Planned. The groundwork in Core is done. The plans have the detail: [Caesar and Vigenère](../ui/caesar-and-vigenere-plan.md) and
+[glyphs](../ui/glyph-cipher-plan.md).
+
+- [ ] **Caesar gets a `step`** (D-7), with presets for the classic Caesar, ROT13, Atbash, keyword and affine ciphers.
+- [ ] **A plug-in can supply its symbols, their font and their spoken names** (U-17, U-29). Glyphs need it.
+- [ ] **The `Glyph` type** (D-9): one symbol for each letter, in fonts that ship with the app.
+- [ ] **The `Vigenere` type** (D-8): Vigenère, Gronsfeld, Beaufort, Variant Beaufort and Autokey.
+- [ ] Later: Quagmire III, which reads the Kryptos sculpture's first panel, and Porta.
+
 ## Guides, reviews and these pages
 
 - [ ] **The architecture reviewer's calibration** (D-5): it must report the known gaps and stay silent on the accepted
@@ -123,6 +128,14 @@ scenarios, the accessibility checks) aren't repeated here.
   - whether X-4's "the words Enigma or Caesar" covers READMEs and comments in a shared library, or only code;
   - a line in `REVIEW.md` on how this list relates to the guides' documented exceptions. Two items here are in no
     guide: the missing `/api/v2` scenarios, and the `switch` in `Steppers.For`, which C-13 describes as the pattern.
+- [ ] **Four proposals from the review of 2026-12-20, to decide:**
+  - a line in U-4 that a configurator may fill a form field with a key the user could have typed, such as a shuffled or
+    keyword alphabet (D-7). Caesar's `step` needs it first;
+  - a line in U-17 that an optional plug-in member needs no change in the existing remotes, but needs made-up plug-ins in
+    the specs with it and without it. The glyph plan needs it first;
+  - C-13 asks every catalog record for a string-constant id, and should ask only for one that a setting stores. Caesar's
+    presets and Enigma's wheels have none;
+  - C-14 says "the catalog", and the server now reads two.
 - [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`.
 - [ ] **The UI plan closes** when the scenarios and checks above are done (D-6). Until then it is the record of how the
   two pages were designed.

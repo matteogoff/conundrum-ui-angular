@@ -147,8 +147,6 @@ Accepted, with what retires each:
   A new preset is a new arm.
 - **`CipherSettingDtoConverter`** reads a missing `type` as Enigma (X-4):
   settings and clients from before types existed.
-- **`CaesarCatalogProvider`** hard-codes Caesar's three presets (X-2).
-  Retired when they move to Core (D-2).
 
 Gaps to fix, not to copy:
 

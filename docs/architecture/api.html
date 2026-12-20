@@ -174,7 +174,7 @@ matched letter for letter.</p>
     </div>
     <div class="node group" id="k-caesar"><b>key "Caesar"</b>
       <div class="row" style="grid-template-columns:repeat(3,1fr); margin-top:14px">
-        <div class="node"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small><code>CaesarCatalogProvider</code>: presets.</small></div>
+        <div class="node"><span class="tag">ICipherCatalogProvider</span><b>Catalog</b><small>Ready-made alphabets.</small></div>
         <div class="node"><span class="tag">ICipherKeysHandler</span><b>Keys</b><small><code>CaesarKeysHandler</code>: encrypt or decrypt.</small></div>
         <div class="node"><span class="tag">ICipherSettingMapper</span><b>Mapper</b><small>Checks <code>map</code> is a permutation of A–Z.</small></div>
       </div>
@@ -182,7 +182,7 @@ matched letter for letter.</p>
   </div>
   <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px; margin-top:44px">
     <div class="node amber" id="k-core-e"><span class="tag">Conundrum.Core</span><b>Enigma engine</b><small><code>EnigmaMachine</code>, <code>EnigmaCatalog</code>, traced encoding.</small></div>
-    <div class="node amber" id="k-core-c"><span class="tag">Conundrum.Core</span><b>Caesar engine</b><small><code>CaesarMachine</code> with <code>Encode</code> and <code>Decode</code>.</small></div>
+    <div class="node amber" id="k-core-c"><span class="tag">Conundrum.Core</span><b>Caesar engine</b><small><code>CaesarMachine</code> with <code>Encode</code> and <code>Decode</code>, <code>CaesarCatalog</code>.</small></div>
   </div>
   <script type="application/json" class="edge-list">[
     {"from":"k-ctl","to":"k-enigma","type":"load","label":"resolved by key"},
@@ -260,8 +260,8 @@ first letter isn't shifted. Start from Z instead of A and the offset wraps round
 “Trithemius” preset. The cipher is not reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
 <code>Caesar</code> on 2026-12-18 (stored data didn't change). Core's
 validator checks that the map is a permutation and that no bypass character is a letter, and test vectors cover both
-directions. The setting shape leaves room for a <code>variant</code> field when
-a second variant arrives.</p>
+directions. A <code>step</code> field, which lets the shift stay fixed as in
+Caesar's own cipher, is <a href="../ui/caesar-and-vigenere-plan.md">planned</a>.</p>
 
 <!-- ======================================================= SOLID -->
 <h2 id="solid">SOLID in the API</h2>
@@ -311,8 +311,8 @@ handler. The controllers, the repository and the JSON converter follow the regis
 <span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
 <span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
 cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
-<p>Caesar avoids the first: its presets come from its catalog provider. (They are still written in the server,
-though; the plan moves them to Core, where the Enigma's are.) A third, smaller one is in Core: <code>Steppers.For</code>
+<p>Caesar avoids the first: its presets are data in Core's <code>CaesarCatalog</code>, so a new one is a new entry.
+A third, smaller one is in Core: <code>Steppers.For</code>
 turns the catalog's <code>Lever</code> or <code>CogWheel</code> into a stepper with a <code>switch</code>. The
 <a href="#factory">factory design</a> below replaces it with a lookup.</p>
 
@@ -535,7 +535,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 <b>Conundrum.Core/</b><br>
 ├─ <b>Conundrum.Domain/</b> settings, catalog definitions, value objects<br>
 ├─ <b>Conundrum.Enigma/</b> machine · Strategies · Catalog · <em>Factories/</em><br>
-├─ <b>Conundrum.Caesar/</b> machine · validator<br>
+├─ <b>Conundrum.Caesar/</b> machine · validator · catalog<br>
 ├─ <b>Conundrum.Crypto/</b> machine and factory interfaces<br>
 ├─ <em>Conundrum.Application/</em> use cases, validators, ports<br>
 └─ Tests/ unit · vectors · <em>contract suites</em><br>
