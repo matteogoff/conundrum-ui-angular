@@ -194,9 +194,9 @@ harder, such as new logic in a controller or a MongoDB type outside
   profiles don't), Key Vault is
   added to configuration via `DefaultAzureCredential`; without it the app uses
   appsettings / user secrets / env vars only. In **Development**, an Azure sign-in
-  failure (e.g. Visual Studio's expired token inside the "Container (Dockerfile)"
-  profile, where `az`/PowerShell aren't available) logs a warning and skips Key
-  Vault; in other environments it still fails startup.
+  failure (e.g. an expired Visual Studio token when you set `VaultUri` yourself)
+  logs a warning and skips Key Vault; in other environments it still fails
+  startup.
 - **Connection string resolution:** `Mongo:ConnectionString` →
   `ConnectionStrings:ConundrumDBConnection` (Key Vault secret
   `ConnectionStrings--ConundrumDBConnection`). Database: `Mongo:DatabaseName` →

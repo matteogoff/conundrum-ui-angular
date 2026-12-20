@@ -59,9 +59,10 @@ $buildArgs = @(
 Write-Host "Building $loginServer/$image"
 Push-Location $repoRoot
 # The build log has characters outside the Windows code page (Nx prints check marks). With its
-# output redirected, the Azure CLI then fails while the build carries on in the registry.
-$previousEncoding = $env:PYTHONIOENCODING
-$env:PYTHONIOENCODING = 'utf-8'
+# output redirected, the Azure CLI fails to print them while the build carries on in the registry.
+# So the log is streamed only to a console; otherwise the CLI waits for the run without it, and a
+# failed run still fails the command (the error names the run for `az acr task logs`).
+$logArgs = if ([Console]::IsOutputRedirected) { @('--no-logs', '--output', 'none') } else { @() }
 try {
     if ($LocalDocker) {
         Invoke-Checked docker (@('build', '--tag', "$loginServer/$image", '--file', $dockerfile) + $buildArgs + @('.'))
@@ -69,11 +70,10 @@ try {
         Invoke-Checked docker @('push', "$loginServer/$image")
     }
     else {
-        Invoke-Checked az (@('acr', 'build', '--registry', $registry, '--image', $image, '--file', $dockerfile) + $buildArgs + @('.'))
+        Invoke-Checked az (@('acr', 'build', '--registry', $registry, '--image', $image, '--file', $dockerfile) + $buildArgs + $logArgs + @('.'))
     }
 }
 finally {
-    $env:PYTHONIOENCODING = $previousEncoding
     Pop-Location
 }
 

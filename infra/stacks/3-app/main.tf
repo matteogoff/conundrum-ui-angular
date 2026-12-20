@@ -88,7 +88,7 @@ resource "azurerm_linux_web_app" "main" {
     Mongo__SeedPresets  = tostring(var.seed_presets)
 
     APPLICATIONINSIGHTS_CONNECTION_STRING = local.foundation.application_insights_connection_string
-    # Overrides the dev resource in appsettings.json.
+    # The server reads this name; appsettings.json holds no connection string.
     ApplicationInsights__ConnectionString = local.foundation.application_insights_connection_string
   }
 
