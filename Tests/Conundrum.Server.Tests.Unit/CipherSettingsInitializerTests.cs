@@ -1,7 +1,7 @@
 using Conundrum.Enigma.Catalog;
 using Conundrum.Model;
 using conundrum_ui_angular.Server.Persistence;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Conundrum.Server.Tests.Unit
@@ -10,8 +10,10 @@ namespace Conundrum.Server.Tests.Unit
     {
         private readonly InMemoryCipherSettingsRepository _repository = new();
 
+        private readonly RecordingLogger<CipherSettingsInitializer> _logger = new();
+
         private CipherSettingsInitializer CreateTarget(bool seedPresets = true)
-            => new(_repository, Options.Create(new MongoOptions { SeedPresets = seedPresets }), NullLogger<CipherSettingsInitializer>.Instance);
+            => new(_repository, Options.Create(new MongoOptions { SeedPresets = seedPresets }), _logger);
 
         private static EnigmaMachineSetting LegacyTemplate() => new()
         {
@@ -76,6 +78,34 @@ namespace Conundrum.Server.Tests.Unit
 
             // Assert
             Assert.Equal("Old preset", Assert.Single(await _repository.ListTemplatesAsync()).Name);
+        }
+
+        [Fact]
+        public async Task Start_StoreCannotBeOpened_ReportsItAndLetsTheSiteStart()
+        {
+            // Arrange
+            var failure = new TimeoutException("No server answered.");
+            _repository.OpenFailure = failure;
+
+            // Act: must not throw, or the host would stop and take the static site down with it
+            await CreateTarget().StartAsync(CancellationToken.None);
+
+            // Assert
+            var entry = Assert.Single(_logger.Entries);
+            Assert.Equal(LogLevel.Error, entry.Level);
+            Assert.Same(failure, entry.Exception);
+            Assert.Empty(_repository.All);
+        }
+
+        [Fact]
+        public async Task Start_Cancelled_IsNotReportedAsAFailure()
+        {
+            // Arrange
+            _repository.OpenFailure = new OperationCanceledException();
+
+            // Act and assert: a host that is shutting down hears the cancellation
+            await Assert.ThrowsAsync<OperationCanceledException>(() => CreateTarget().StartAsync(CancellationToken.None));
+            Assert.Empty(_logger.Entries);
         }
     }
 }

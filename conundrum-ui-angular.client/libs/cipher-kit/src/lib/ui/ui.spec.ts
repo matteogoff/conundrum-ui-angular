@@ -139,6 +139,12 @@ describe('KeyboardComponent', () => {
     expect(rows).toEqual(['QWE', 'ASD', '␣-']);
   });
 
+  it('sizes its keys to the longest row of letters, and wraps a longer row of extras', () => {
+    const { element } = keyboard({ extra: ' -.,' });
+    expect(element.style.getPropertyValue('--key-cols')).toBe('3');
+    expect([...element.querySelectorAll('.row')].map((row) => row.classList.contains('wraps'))).toEqual([false, false, true]);
+  });
+
   it('holds a key of the physical keyboard, ignoring its repeats', () => {
     const { events, type } = keyboard();
 

@@ -24,36 +24,44 @@ const homeUrl = process.env.HOME_URL?.trim() || '';
 /** Every page on the site, in navigation order. `src` is relative to docs/. */
 const pages = [
   {
-    src: 'ui/user-guide.md', nav: 'User guide', title: 'User guide', group: 'Use it', draft: true,
-    blurb: 'Sign in, set up a cipher setting, then encrypt and decrypt a message, worked through with a real 1941 Army key. Describes the planned UI.',
+    src: 'ui/user-guide.md', nav: 'User guide', title: 'User guide', group: 'Use it',
+    blurb: 'Sign in, set up a cipher setting, then encrypt and decrypt a message, worked through with a real 1941 Army key.',
   },
   {
     src: 'architecture/overview.html', nav: 'Architecture', title: 'Architecture overview', group: 'How it is built', copy: true,
-    blurb: 'The three parts of the app, how a request moves through them, and the design patterns it uses (SOLID, factory, repository and more) in plain terms.',
+    blurb: 'The three parts of the app, one key press followed through all of them, and the design patterns it uses (SOLID, factory, strategy, repository and more), each with an example from the ciphers.',
   },
   {
     src: 'architecture/api.html', nav: 'API design', title: 'API design', group: 'How it is built', copy: true,
-    blurb: 'Component diagrams of the server, a request step by step, SOLID with real code, the factory and strategy design, data models and tests.',
+    blurb: 'Component diagrams of the server, a request step by step, the same route answering for two ciphers, SOLID with real code, the factory and strategy design, data models and tests.',
   },
   {
     src: 'architecture/ux.html', nav: 'UX design', title: 'UX design', group: 'How it is built', copy: true,
-    blurb: 'The shell and its features, state management with Elf, component design, SOLID in Angular, and the UX patterns behind it.',
+    blurb: 'The shell, its pages and the cipher plug-ins (one of them shown whole), state management with Elf, component design, SOLID in Angular, and the UX patterns behind it.',
   },
   {
     src: 'ui/enigma-models-reference.md', nav: 'Models', title: 'Enigma models reference', group: 'How it is built',
-    blurb: 'Wirings, stepping rules and test vectors for every Enigma model the simulator will support, each checked against several sources.',
+    blurb: 'Wirings, stepping rules and test vectors for every Enigma model the simulator supports, each checked against several sources.',
   },
   {
-    src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Cipher UI plan', group: 'The planned UI', draft: true,
-    blurb: 'Decisions and phases for the Settings and Messages pages, with Enigma and Caesar as plug-in remotes.',
+    src: 'architecture/decisions.md', nav: 'Decisions', title: 'Architecture decisions', group: 'Where it is going',
+    blurb: 'The decisions that shape the architecture rules, one dated entry each, with what is still to do for each.',
   },
   {
-    src: 'ui/enigma-ui-state.md', nav: 'State', title: 'UI state design', group: 'The planned UI', draft: true,
+    src: 'architecture/pending.md', nav: 'Pending', title: 'Pending work', group: 'Where it is going',
+    blurb: 'Everything these pages mark partly or planned, and every known gap in the code, in one checked list.',
+  },
+  {
+    src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Cipher UI plan', group: 'How the UI was designed',
+    blurb: 'Decisions and phases for the Settings and Messages pages, with Enigma and Caesar as plug-in remotes. Built, apart from the last tests.',
+  },
+  {
+    src: 'ui/enigma-ui-state.md', nav: 'State', title: 'UI state design', group: 'How the UI was designed',
     blurb: 'How messages, browser-tab isolation and persistence on the device work, using Elf.',
   },
   {
-    src: 'ui/enigma-ui-mockup.html', nav: 'Mockup', title: 'Cipher UI mockup', group: 'The planned UI', copy: true,
-    blurb: 'An interactive mockup of the planned UI that runs in the browser. Tick Component map to see which component each region becomes.',
+    src: 'ui/enigma-ui-mockup.html', nav: 'Mockup', title: 'Cipher UI mockup', group: 'How the UI was designed', copy: true,
+    blurb: 'The interactive mockup both pages were built from. It runs in the browser, with its own demo engine. Tick Component map to see which component each region became.',
   },
 ];
 

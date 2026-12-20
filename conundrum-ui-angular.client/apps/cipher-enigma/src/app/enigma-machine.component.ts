@@ -76,7 +76,7 @@ import { QWERTZ } from './models/plug-pairs';
     enigma-message-key:empty { display: none; }
     enigma-signal-path { width: 100%; max-width: 520px; }
     @media (max-width: 760px) {
-      :host { padding: 12px 6px; gap: 12px; }
+      :host { padding: 12px 4px; gap: 12px; }
       .windows { gap: 8px; padding: 10px; }
     }
   `,

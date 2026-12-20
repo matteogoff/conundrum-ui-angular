@@ -43,6 +43,9 @@ main.with-toc { display:grid; grid-template-columns:220px minmax(0,1fr); gap:48p
 .doc h3 { font-size:17px; margin:30px 0 8px; }
 .doc h4 { font-size:15px; margin:22px 0 6px; color:var(--muted); }
 .doc p, .doc li { color:var(--text); }
+/* A task list (- [ ] item): the checkbox stands in for the bullet. */
+.doc li:has(> input[type="checkbox"]) { list-style:none; margin-left:-1.4em; }
+.doc li > input[type="checkbox"] { margin-right:6px; }
 .doc hr { border:0; border-top:1px solid var(--line); margin:36px 0; }
 .doc hr + h2 { border-top:0; padding-top:0; margin-top:0; }
 .doc code { font-family:var(--mono); font-size:.88em; background:var(--panel-2); border:1px solid var(--line); padding:1px 5px; border-radius:5px; }

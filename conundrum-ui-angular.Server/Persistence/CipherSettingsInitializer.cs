@@ -9,8 +9,9 @@ namespace conundrum_ui_angular.Server.Persistence
     /// Creates indexes and (optionally) seeds the preset templates when the app starts.
     /// </summary>
     /// <remarks>
-    /// Failures are logged rather than thrown so the API still starts (and preset encoding still works)
-    /// when the database is temporarily unreachable.
+    /// Failures are logged rather than thrown, so the site still starts when the database is unreachable: the
+    /// SPA is served, and API calls answer 500 problem details until the database is back. This runs once, so
+    /// indexes and templates that couldn't be created then are created at the next start.
     /// </remarks>
     public class CipherSettingsInitializer : IHostedService
     {

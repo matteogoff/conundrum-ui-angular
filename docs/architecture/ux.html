@@ -19,10 +19,12 @@
 data layer, plus one plug-in per cipher type. This page covers how the pieces fit, how state is managed, how
 components are designed, and the experience those choices are meant to produce.</p>
 <p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
-<span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
+<span class="badge today">today</span> is in the code; <span class="badge partly">partly</span> means part of it is,
+and the text says which; <span class="badge planned">planned</span> isn't built, and is on the
+<a href="pending.md">pending work</a> list.</p>
 <nav class="toc" aria-label="On this page">
   <a href="#goals">Experience goals</a><a href="#components">Components</a><a href="#federation">Micro-frontends</a><a href="#plugins">Cipher plug-ins</a>
-  <a href="#state">State management</a><a href="#components-planned">Component design</a><a href="#solid">SOLID</a><a href="#factory">Factories</a>
+  <a href="#state">State management</a><a href="#component-design">Component design</a><a href="#solid">SOLID</a><a href="#factory">Factories</a>
   <a href="#ux">UX patterns</a><a href="#keypress">A key press</a><a href="#tests">Tests</a>
 </nav>
 
@@ -36,7 +38,7 @@ components are designed, and the experience those choices are meant to produce.<
   <div class="card"><h4>Tabs don't fight <span class="badge today">today</span></h4><p class="why">Two browser tabs, or two messages in one tab, never change each other's work.</p><p class="eg"><b>Drives:</b> per-tab workspaces and per-message state.</p></div>
   <div class="card"><h4>Keys are set before typing <span class="badge today">today</span></h4><p class="why">A setting is built and tried on the Settings page. A message only picks its start positions, and only before the first letter.</p><p class="eg"><b>Drives:</b> separate Settings and Messages pages; a start-state lock.</p></div>
   <div class="card"><h4>New ciphers, same shell <span class="badge today">today</span></h4><p class="why">A new cipher type arrives without changes to the shell or the pages.</p><p class="eg"><b>Drives:</b> one federated remote per cipher type, found through the type the server returns.</p></div>
-  <div class="card"><h4>Usable by everyone <span class="badge partly">partly</span></h4><p class="why">Works with a keyboard and a screen reader, on a phone as well as a desktop.</p><p class="eg"><b>Drives:</b> presentational components with accessible defaults, tested in Phase 6 of the plan.</p></div>
+  <div class="card"><h4>Usable by everyone <span class="badge partly">partly</span></h4><p class="why">Works with a keyboard and a screen reader, on a phone as well as a desktop.</p><p class="eg"><b>Drives:</b> wheels that are spin buttons, a tape that a screen reader hears grow, a text field beside the plugboard's cables, and phone layouts. All built. What is missing is an automated check that they stay that way.</p></div>
   <div class="card"><h4>Errors make sense <span class="badge today">today</span></h4><p class="why">Messages say what went wrong in plain words, not a status code.</p><p class="eg"><b>Drives:</b> problem details from the API and one helper that turns them into text.</p></div>
 </div>
 
@@ -63,7 +65,7 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
   </div>
   <div class="lane"><span class="lt">shared library · @conundrum/shared-domain</span>
     <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
-      <div class="node cyan" id="u-store"><span class="tag">Elf stores</span><b>ciphers, workspace</b><small>Saved settings with their loading status, and the open messages. One copy shared by every feature.</small></div>
+      <div class="node cyan" id="u-store"><span class="tag">Elf stores</span><b>ciphers, workspace</b><small>Saved settings with their loading status, and the open messages. One copy shared by every feature. A third, <code>settingDraft</code>, holds the Settings page's unsaved form.</small></div>
       <div class="node cyan" id="u-repo"><span class="tag">facades</span><b>Repositories</b><small><code>CiphersRepository</code> for saved settings, <code>MessagesRepository</code> for messages. Signals for templates.</small></div>
       <div class="node cyan" id="u-api"><span class="tag">service</span><b>CipherApiService</b><small>The HTTP calls for saved settings, in one place. Running a cipher goes through <code>cipher-kit</code>.</small></div>
       <div class="node cyan" id="u-models"><span class="tag">models · helpers</span><b>Models and errors</b><small>TypeScript shapes of the JSON, and <code>describeApiError</code> for readable messages.</small></div>
@@ -90,9 +92,11 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
 
 <!-- ======================================================= FEDERATION -->
 <h2 id="federation">Micro-frontends <span class="badge today">today</span></h2>
-<div class="plain"><b>In plain terms</b>
-  <p>A food court. Each stall (feature) is built and run by itself, but they share the entrance, the seating and the till
-  (the shell, Angular itself and the data layer). A stall can close without closing the food court.</p>
+<div class="plain"><b>See it for yourself</b>
+  <p>Run the app locally: five dev servers start, on ports 50700 to 50740. Stop the one on 50720 and reload. The shell
+  still opens, Messages still types, and the Settings link shows “This feature is currently unavailable”. Each
+  feature is a separate build that the shell fetches when someone opens its route, so one of them can be missing, or
+  a version behind, without the rest noticing.</p>
 </div>
 <ul>
   <li><b>Built separately.</b> Each feature is its own Nx application with its own dev server and build. One feature can be developed, tested and served without the others.</li>
@@ -103,7 +107,7 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
 </ul>
 <pre><code><span class="c">// app.routes.ts: a small factory that makes the loader for each feature, fallback included.</span>
 <span class="k">function</span> <span class="t">loadRemoteRoutes</span>(remoteName: <span class="k">string</span>) {
-  <span class="k">return</span> () =&gt; loadRemoteModule(remoteName, <span class="s">'./Routes'</span>)
+  <span class="k">return</span> () =&gt; inject(<span class="t">REMOTE_MODULE_LOADER</span>)(remoteName, <span class="s">'./Routes'</span>)
     .then((m) =&gt; m.remoteRoutes)
     .catch(() =&gt; [{ path: <span class="s">'**'</span>, component: <span class="t">RemoteUnavailableComponent</span> }]);
 }
@@ -117,10 +121,11 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
 
 <!-- ======================================================= PLUG-INS -->
 <h2 id="plugins">Cipher plug-ins <span class="badge today">today</span></h2>
-<div class="plain"><b>In plain terms</b>
-  <p>The food court's directory. The shell and the pages don't cook any cuisine themselves. They look up which stall
-  serves “Enigma” or “Caesar”, and show whatever that stall hands over. A new cuisine is a new stall plus a line in the
-  directory.</p>
+<div class="plain"><b>The test of the idea</b>
+  <p>Search the shell, the Settings page and the Messages page for the words “Enigma” and “Caesar”. Outside
+  their tests, the words aren't there, not even in a comment. A page gets a setting whose <code>type</code> is some string, asks the
+  registry for the plug-in of that name, and draws whatever component it is handed. That is why the pages' own tests
+  run with a made-up cipher, and why a third cipher needs no change to them.</p>
 </div>
 <p>Each cipher type is its own federated remote. The server's <code>GET /api/v2/ciphers</code> lists the types and names
 each one's remote. The shell, the Settings page and the Messages page know only the <code>type</code> string; everything
@@ -225,6 +230,39 @@ exports one <code>CipherPlugin</code> object. The contract has no Enigma or Caes
   the generic settings CRUD in <code>CipherApiService</code>, and the generic store. <code>EnigmaMachineSetting</code>,
   the Enigma catalog types and the settings factory live in <code>apps/cipher-enigma</code>.</li>
 </ul>
+<h3>A whole plug-in</h3>
+<p>This is all of Caesar's, apart from its two components and its models. The Messages page holds a message's
+<code>state</code> without looking inside it; the plug-in is the only code that knows it is a position letter and a
+direction.</p>
+<pre><code><span class="c">// apps/cipher-caesar/src/app/plugin.ts</span>
+<span class="k">export const</span> plugin: <span class="t">CipherPlugin</span>&lt;<span class="t">CaesarSetting</span>, <span class="t">CaesarState</span>, <span class="t">CaesarCatalog</span>&gt; = {
+  type: <span class="s">'Caesar'</span>,
+  configurator: <span class="t">CaesarConfiguratorComponent</span>,
+  machine: <span class="t">CaesarMachineComponent</span>,
+  summarize,
+  newSetting: (catalog) =&gt; newCaesarSetting(catalog),
+  startState: (setting) =&gt; ({ position: setting.startingPosition, direction: <span class="s">'encrypt'</span> }),
+
+  <span class="c">// "HELLO" from position A becomes the request body shown on the API page.</span>
+  keysRequest: (setting, state, input, options): <span class="t">CaesarKeysRequest</span> =&gt; ({
+    setting,
+    position: state.position,
+    direction: options?.direction ?? state.direction,
+    input,
+  }),
+
+  <span class="c">// One step per key. Each carries the state to go on from: after H, { position: 'B', direction: 'encrypt' }.</span>
+  readKeys: (response, { direction }) =&gt;
+    (response <span class="k">as</span> <span class="t">CaesarKeysResponse</span>).steps.map(({ input, output, position }) =&gt; ({
+      input,
+      output,
+      state: { position, direction },
+    })),
+};</code></pre>
+<p>The Enigma's is the same eight members. Its state is the window letters and a count of the letters typed, and each step also carries a
+<code>trace</code>: which wheels moved and the letter after every part, which its signal-path drawing reads. The
+<a href="api.html#ciphers">API page</a> shows both bodies.</p>
+
 <div class="plain"><b>Watch out: shared means listed</b>
   <p>The registry only works if every remote uses the <em>same</em> copy of <code>@conundrum/cipher-kit</code>. A remote
   that bundled its own copy would get an empty registry and find no plug-ins, with no error. So no app has its own list:
@@ -233,9 +271,10 @@ exports one <code>CipherPlugin</code> object. The contract has no Enigma or Caes
 
 <!-- ======================================================= STATE -->
 <h2 id="state">State management</h2>
-<div class="plain"><b>In plain terms</b>
-  <p>The order board on the wall. Every screen reads from it, so they all agree. Only the head waiter (the repository)
-  writes on it, and only after the kitchen (the API) confirms the order.</p>
+<div class="plain"><b>What it buys</b>
+  <p>Save “Barbarossa 1941” on the Settings page, then open Messages: it is already in the list, with no second request. Edit its plugboard in another browser tab: a message that was started from it shows “was edited after this
+  message took its copy” a moment later. No screen told another. Each reads the one store, and only the repository
+  writes to it, with what the server answered.</p>
 </div>
 
 <h3>Saved settings <span class="badge today">today</span></h3>
@@ -315,6 +354,13 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
   <li><b>Per-tab workspaces.</b> Each browser tab holds a lock (<code>navigator.locks</code>) on its workspace for as long as it lives, so tabs restore their own messages and never overwrite each other. A duplicated tab gets a copy. A message can be popped out to a window of its own.</li>
   <li><b>Cipher-agnostic.</b> The stores hold start state, state and trace as <code>unknown</code>. Only the cipher's plug-in reads inside them.</li>
 </ul>
+<div class="plain"><b>Why every answer carries an epoch</b>
+  <p>Type <code>HELLO</code> quickly, then press <b>Clear</b> while the request for the last letters is still out. The
+  message is now empty and back at its start. A moment later the server answers with three steps that belong to a
+  message that no longer exists. Each message counts its resets in <code>epoch</code>. The request went out at epoch
+  0, Clear made it 1, and <code>answer(id, 0, steps)</code> is dropped. Without the count the tape would show
+  <code>OPT</code> under nothing, and the wheels would stand three places on.</p>
+</div>
 <pre><code><span class="c">// libs/shared-domain/src/lib/state/messages.repository.ts (shortened). Every method takes an explicit message id.</span>
 <span class="k">export class</span> <span class="t">MessagesRepository</span> {
   <span class="k">readonly</span> messages: <span class="t">Signal</span>&lt;<span class="t">Message</span>[]&gt;;                <span class="c">// in tab order</span>
@@ -329,7 +375,7 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
 <p>The full design, with the entity shapes and persistence limits, is in <a href="../ui/enigma-ui-state.md">UI state design</a>.</p>
 
 <!-- ======================================================= COMPONENT DESIGN -->
-<h2 id="components-planned">Component design</h2>
+<h2 id="component-design">Component design</h2>
 <p>Every component is standalone. Templates read signals from the repositories, and small signals of their own hold
 <code>busy</code>, <code>error</code> and the latest result. Templates use Angular's built-in control flow
 (<code>@if</code>, <code>@for</code>) so each state (loading, empty, error, done) has an explicit view.</p>
@@ -371,7 +417,7 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
   <li><b>Generic parts in the page, cipher parts in the plug-in.</b> The tab strip, tape, stale-key banner and Paste mode belong to the Messages page. The machine parts live in their cipher remote: <code>apps/cipher-enigma</code> holds the plugboard, lampboard and signal path; the Caesar plug-in draws an alphabet strip with the current offset, a keyboard and an Encrypt / Decrypt switch. The letter wheel and the keyboard, which both use, are in <code>cipher-kit</code>.</li>
   <li><b>The page owns the lock.</b> The page passes <code>locked</code> to the machine view; <code>CipherMachineHost</code> drops a start change while locked, and the repository refuses one. A plug-in can't type past the rule.</li>
   <li><b>Boundaries by lint.</b> Nx tags: <code>type:page</code> (settings-config, encrypt-decrypt) and the host may import <code>cipher-kit</code> and <code>shared-domain</code>, never a cipher remote. <code>type:cipher</code> (cipher-enigma, cipher-caesar) may import the same two libraries, never each other or a page. <span class="badge today">today</span></li>
-  <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object.</li>
+  <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object. The lampboard takes one: the letter to light.</li>
   <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
 </ul>
 <p>The Settings page has the same shape: the page owns Name, Summary, Save and the Test panel, and
@@ -381,23 +427,23 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
 <!-- ======================================================= SOLID -->
 <h2 id="solid">SOLID in Angular</h2>
 <div class="table-scroll"><table>
-  <thead><tr><th style="width:16%">Principle</th><th>Today</th><th>Gap and plan</th></tr></thead>
+  <thead><tr><th style="width:16%">Principle</th><th>Today</th><th style="width:26%">Known gap</th></tr></thead>
   <tbody>
     <tr><td><span class="letter">S</span><b>Single responsibility</b></td>
       <td><code>CipherApiService</code> only makes HTTP calls; <code>CiphersRepository</code> only keeps the store in step; <code>describeApiError</code> only writes messages. Plug-ins own everything about one cipher; the Settings page owns saving; the Messages page owns the lifecycle (tabs, lock); <code>KeyQueue</code> only sends letters; presentational parts only display.</td>
-      <td></td></tr>
+      <td><code>CipherRunner</code> also knows that the server takes at most 500 keys in one request. That limit belongs to the gateway, which is the only part that talks to the server.</td></tr>
     <tr><td><span class="letter">O</span><b>Open / closed</b></td>
       <td>A new feature is a new remote plus one route and one manifest entry. A new cipher type is a new cipher remote plus a server handler. The shell and the pages don't change; the registry finds the plug-in by its <code>type</code>.</td>
-      <td></td></tr>
+      <td>No code changes, but a new remote is still listed by hand in two manifests, the Dockerfile and the dev tasks.</td></tr>
     <tr><td><span class="letter">L</span><b>Liskov substitution</b></td>
       <td>Tests replace the real network with Angular's testing backend, and the code under test can't tell. Every plug-in honours the same <code>CipherPlugin</code> contract, so the host components and both pages are tested with a made-up cipher.</td>
       <td>A browser engine would have to answer like <code>HttpCipherGateway</code>.</td></tr>
     <tr><td><span class="letter">I</span><b>Interface segregation</b></td>
       <td>Templates read the specific signals they need (<code>ciphers()</code>, <code>status()</code>), not the whole store. Presentational parts take narrow signal inputs. The plug-in contract is a handful of functions and two components, not access to the stores.</td>
-      <td></td></tr>
+      <td>None known.</td></tr>
     <tr><td><span class="letter">D</span><b>Dependency inversion</b></td>
       <td>Both pages depend on the repositories, <code>CipherRunner</code> and <code>CipherRegistry</code>, never on a concrete plug-in or <code>HttpClient</code>. The app config hands <code>cipher-kit</code> the module loader it needs.</td>
-      <td></td></tr>
+      <td>Lint stops a page importing a cipher remote. The rule that only <code>shared-domain</code> touches its stores is checked by review, not yet by lint.</td></tr>
   </tbody>
 </table></div>
 <pre><code><span class="c">// An abstract class is the socket. Which implementation fills it is decided once, in the app's config.</span>
@@ -434,7 +480,7 @@ providers: [{ provide: <span class="t">CipherGateway</span>, useClass: <span cla
     <tr><td><b>Unsupported, not broken</b></td><td>A saved setting whose cipher type this version can't load is listed but disabled, as “Not supported in this version”. It can still be deleted.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields. The wheels and the plugboard are on the Settings page; the keyboard and lamps are on Messages.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Undo and restore</b></td><td>Each message keeps an undo history, and messages come back after closing the browser, on the same device. A closed message can be brought back for a few seconds. Letters the server didn't answer wait, with <b>Try again</b>.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Accessible by default</b></td><td>Keyboard operation, visible focus, screen-reader labels and reduced-motion support for every machine part.</td><td><span class="badge partly">partly</span></td></tr>
+    <tr><td><b>Accessible by default</b></td><td>Built: every wheel is a spin button that turns with the arrow keys and jumps to a typed letter; the tape and the Enigma's turnover line are read out as they change; the plugboard has a text field beside its cables; animations stop when the system asks for reduced motion. Not built: an automated check, and keyboard-only test scenarios.</td><td><span class="badge partly">partly</span></td></tr>
   </tbody>
 </table></div>
 <p>The flows are walked through in the <a href="../ui/user-guide.md">user guide</a>.</p>
@@ -466,13 +512,13 @@ carries the message's setting and current state, so messages can't interfere wit
     <tr><td><b>Unit</b></td><td>Vitest in every project: the repository against a fake HTTP backend, the feature components and the sign-in config.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Plug-ins</b></td><td>Vitest: <code>CipherRegistry</code> resolves and caches, and gives “unsupported” for an unknown type or a remote that fails to load; the host components render a fake plug-in and relay its outputs; the Settings page works with a made-up cipher; each plug-in's components and keys body.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Messages</b></td><td>Vitest: the start-state lock (locked after one letter, unlocked after Clear); <code>KeyQueue</code> batching and late answers; workspace reload, duplicated tab, adopting and restoring.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen. Covered: saving settings of both types, building and trying an M4, an Enigma message typed and typed back, the start lock, Paste mode, reload, and undoing a close. Still to add: the 1941 message, a Caesar round trip and a phone-sized screen.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Boundaries</b></td><td>Nx tags <code>type:page</code> and <code>type:cipher</code>, with lint rules that stop a page importing a cipher remote, or one cipher remote importing another.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Accessibility</b></td><td>Automated checks plus keyboard-only scenarios for each machine part.</td><td><span class="badge planned">planned</span></td></tr>
   </tbody>
 </table></div>
 
-<footer>Back to the <a href="overview.html">overview</a> · <a href="api.html">API design</a> · Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-ui-mockup.html">mockup</a></footer>
+<footer>Back to the <a href="overview.html">overview</a> · <a href="api.html">API design</a> · Related: <a href="pending.md">pending work</a> · <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-ui-mockup.html">mockup</a></footer>
 </div>
 <script src="arch.js"></script>
 </body>

@@ -1,0 +1,130 @@
+# Pending work
+
+Everything the documentation marks **partly** or **planned**, and every known gap in the code, in one list. Each item was
+checked against the code on 2026-12-19.
+
+- An item names the rule (`X-n`, `C-n`, `S-n`, `U-n`) or decision (`D-n`) it comes from. The rules are in the `CLAUDE.md`
+  guides (root, Core, Server, Client); the decisions are in [decisions.md](decisions.md).
+- When an item is done, delete it here, and update the badge on the page that describes it and the exception in the guide
+  that excuses it.
+- Within a section, the items nearer the top are smaller or unblock others.
+
+## Core (`Conundrum.Core` repository)
+
+- [ ] **`CaesarMachine.GetSettings()` keeps the identity fields** (C-4). It drops `Id`, `Date`, `Summary`, `OwnerUserId`
+  and `Revision`, so a Caesar setting doesn't survive build → `GetSettings()` → save. Needs a test.
+- [ ] **Caesar's presets move to Core** (D-2, C-13). Identity, Trithemius and Reversed are written in the server's
+  `CaesarCatalogProvider`. They become catalog data in `Conundrum.Caesar`, and the provider reads them.
+- [ ] **One contract test that every `ICipherMachine` passes**: the settings round trip with identity fields, `Reset()`,
+  and bypass characters. Today each cipher has its own tests for these.
+- [ ] **The alphabet checks are written once.** Caesar repeats the letter and permutation checks that Enigma keeps in its
+  internal `Alphabet` class. They move to `Conundrum.Crypto`.
+- [ ] **`PlugBoard.Add` stops being public** (C-15), so a plugboard can't change after its machine is built.
+- [ ] **A machine factory is the only code that builds a machine**, and the machine constructors become `internal`. Today
+  `EnigmaMachine` has two public constructors, the server builds machines with `new` in four places (both keys
+  handlers, `EncryptController` and `EnigmaMachineFactory`), and `Steppers.For` picks the stepper with a `switch`. Design: [API design](api.html#factory).
+- [ ] **`ICipherMachine` is split** into pressing keys, and reporting settings and positions. Today a caller that only
+  types also gets `GetSettings()`, `GetPositions()` and a settable bypass list.
+- [ ] Tidying: the `using` lines that implicit usings already cover, in `CaesarMachine.cs`, `ICipherMachine.cs`,
+  `ICipherSetting.cs` and `IContainerCollection.cs`; and `Tests/Conundrum.Enigma.Test.Unit/scenarios.json`, which no test
+  reads.
+- [ ] Later: an Application project that owns the ports, and `Conundrum.Model` renamed `Conundrum.Domain`.
+
+## Server
+
+- [ ] **A second user gets 404 from `POST /api/v2/ciphers/{type}/keys`, as an integration test** (S-20). The check exists
+  at unit level only.
+- [ ] **API end-to-end scenarios for the `/api/v2/ciphers` routes.** `Tests/E2E/Conundrum.E2E.Api` covers saved settings
+  only: the type list, the catalogs and `keys` have no scenario of their own.
+- [ ] **`api/encrypt` hands its work to the Enigma keys handler** (D-3; S-1, S-3). `EncryptController` still picks the
+  preset, builds the machine, runs the loop and records the last use.
+- [ ] **`EnigmaKeysHandler` stops turning position letters into indexes itself** (X-2). That is engine knowledge.
+- [ ] **`UserProvisioner` forgets users it has provisioned** (S-16). It keeps a dictionary entry for each one until the
+  process restarts.
+- [ ] **A type supplies its own starter settings** (S-3, X-3). `CipherSettingsInitializer` seeds only Enigma presets, and
+  `EnigmaMachineFactory.CreateSetting` grows a `switch` arm for each preset.
+- [ ] **A frozen OpenAPI snapshot for each API version** (D-1, S-17), so a released shape can't change without the build
+  failing.
+- [ ] **Architecture tests** (ArchUnitNET) for S-5, S-6 and X-4, and one contract test that every repository
+  implementation passes.
+- [ ] **Application Insights 3.** The server is on `Microsoft.ApplicationInsights.AspNetCore` 2.23.
+- [ ] Later: use cases move out of the controllers into an Application layer; a separate Mongo project with document
+  classes of their own and a `schemaVersion`. Today one old shape is upgraded as it's read (an Enigma setting with no
+  `model`), by `EnigmaSettingUpgrader`.
+
+## Client
+
+- [ ] **The server's limit of 500 keys is stated by the gateway** (U-30). `MAX_KEYS` in `cipher-runner.ts` doesn't name
+  `CipherKeysRequest.MaxInput`, and it sits above the `CipherGateway` seam.
+- [ ] **The plugboard's cable colours become tokens** (U-14). `plugboard.component.ts` in `apps/cipher-enigma` holds them
+  as literals.
+- [ ] **Angular lint for the host's `src/`.** It is linted with the root config only, which has no Angular or template
+  rules.
+- [ ] **Lint restrictions** for U-8, U-9, U-11, U-16 and U-28, which are checked by review today.
+- [ ] **End-to-end scenarios** still on the UI plan's list: the 1941 message with its message key, a Caesar encrypt then
+  decrypt, a phone-sized screen, and plugging cables by clicking.
+- [ ] **Accessibility checks.** The parts are built (spin-button wheels, a tape that is read out, a text field beside the
+  cables, reduced motion). Nothing checks them automatically, and there is no keyboard-only scenario.
+- [ ] **"This feature is currently unavailable" is announced** (U-19). `RemoteUnavailableComponent` in `app.routes.ts`
+  has no `role="alert"`.
+- [ ] Known limit, not scheduled: rotors can't be dragged on a touch screen. Clicking a slot and then a rotor works.
+
+## Tests
+
+Measured on 2026-12-19 by running every suite with coverage switched on. All of them passed.
+
+| Layer | Tests | Lines | Branches |
+| --- | --- | --- | --- |
+| Core | 221 unit, 12 integration | 93% | 78% |
+| Server | 108 unit, 44 integration | 95% | 84% |
+| Client | 201 in 22 spec files | 94% | 90% |
+| End to end | 8 API scenarios, 16 browser scenarios | not measured | not measured |
+
+The items in the sections above that are tests (the second user on `keys`, the `/api/v2` scenarios, the browser
+scenarios, the accessibility checks) aren't repeated here.
+
+- [ ] **The client's coverage is measured.** No coverage package is installed, so the figures above came from a one-off
+  run. `@vitest/coverage-v8` becomes a dev dependency and the CI job runs with `--coverage`.
+- [ ] **CI reads the coverage it collects.** The server jobs upload a Cobertura file that nothing opens. A pull request
+  shows one summary, and each layer gets a floor once these figures are agreed as the baseline.
+- [ ] **Core: the refusals are tested.** Almost every missed branch is a rejection that no test triggers: twelve of
+  `EnigmaSettingValidator`'s messages (a missing rotor, notches that don't match the wheel, a reflector position out of
+  range), and the argument checks in `Rotor`, `Reflector`, `PlugBoard`, `UhrPlugboard`, `UkwD` and `PlugBoardSetting`.
+- [ ] **Server: a database that comes back.** `CipherSettingsInitializer` runs once. If the database was unreachable at
+  start-up, the indexes and the preset templates aren't created until the next restart, and nothing says so after the
+  first log line. Until then every API call answers 500, `api/encrypt` with a preset included, because signing a user
+  in to the API writes their record first. A user first seen after such a start, while the templates are missing, is
+  recorded with no presets and never gets them. To decide: retry the initializer, and answer 503 for a store that is
+  down.
+- [ ] **Server: the edges of the Mongo repositories.** An update with no revision for a setting that is gone, deleting
+  the templates, an empty batch, and two first requests that both try to insert the same user.
+- [ ] **Server: a token with no object id**, and the e-mail claim that `HttpContextCurrentUser` falls back to.
+- [ ] **Client: dragging.** A cable on the plugboard, a rotor into a slot and a wheel are each tested through their
+  buttons and keys only. The pointer paths belong in the browser suite.
+- [ ] **API end to end beyond the happy path.** All eight scenarios are for `/api/ciphersettings`. None calls
+  `/api/encrypt`, calls without signing in, saves over a newer revision (409) or signs in as a second user.
+- [ ] **Browser suite: what goes wrong and what spans tabs.** No scenario for an API error, a page whose remote is down
+  (U-21, unit-tested only), the re-key notice after a setting is edited, undo, clear and reset, pop out, or a second tab. It runs in Chromium at desktop size only.
+
+## Guides, reviews and these pages
+
+- [ ] **The architecture reviewer's calibration** (D-5): it must report the known gaps and stay silent on the accepted
+  exceptions before its verdict becomes a required check.
+- [ ] **Three proposals from the reviewer's first run, to decide:** a rule that a page which waits on
+  `WorkspaceService` shows its failure and a retry; an addition to U-28 that specs outside the library don't write
+  `conundrum.ws.*` keys; and the line in `.claude/agents/architecture-reviewer.md` that still mentions `master`.
+- [ ] **Five proposals from the review of 2026-12-19, to decide:**
+  - a server rule that an unreachable store doesn't stop the site, and that its error bodies name no host or
+    credential (X-9 can be read the other way);
+  - an addition to U-5 that only an app's `app.config.ts` imports the federation runtime's loader, and everything
+    else injects `REMOTE_MODULE_LOADER`;
+  - a client rule that a style a remote shares with a `cipher-kit` component is an exported constant of the library
+    (`KEY_BOARD_STYLES` is the first);
+  - whether X-4's "the words Enigma or Caesar" covers READMEs and comments in a shared library, or only code;
+  - a line in `REVIEW.md` on how this list relates to the guides' documented exceptions. Two items here are in no
+    guide: the missing `/api/v2` scenarios, and the `switch` in `Steppers.For`, which C-13 describes as the pattern.
+- [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`.
+- [ ] **The UI plan closes** when the scenarios and checks above are done (D-6). Until then it is the record of how the
+  two pages were designed.
+- [ ] The [architecture review](https://claude.ai/artifact/VD2VercL79vvwqEr2S8YJE) of 2026-12-19 still shows the first
+  draft of the reviewer's instructions.

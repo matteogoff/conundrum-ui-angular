@@ -6,6 +6,8 @@ rule that comes from a decision cites its id (`D-n`).
 
 - Add new entries at the end and never renumber.
 - To reverse a decision, add an entry that names the one it replaces.
+- What a decision leaves to do is tracked, with the rest of the open work, in
+  [pending work](pending.md).
 - Earlier decisions about the UI and the ciphers are in the
   [UI plan's resolved questions](../ui/enigma-ui-plan.md#resolved-questions).
 

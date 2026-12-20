@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Conundrum.Model;
 using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Persistence;
+using Microsoft.Extensions.Logging;
 
 namespace Conundrum.Server.Tests.Unit
 {
@@ -16,6 +17,21 @@ namespace Conundrum.Server.Tests.Unit
     internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    /// <summary>
+    /// A logger that keeps what it is given, for tests of what a class reports.
+    /// </summary>
+    internal sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, Exception? Exception, string Message)> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Entries.Add((logLevel, exception, formatter(state, exception)));
     }
 
     /// <summary>

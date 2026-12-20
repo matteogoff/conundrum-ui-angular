@@ -51,6 +51,9 @@ import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
     .windows { display: flex; align-items: center; gap: 24px; padding: 14px 20px; background: var(--well); border: 1px solid var(--line); border-radius: 16px; }
     p { margin: 0; color: var(--muted); }
     b { font-family: var(--mono); font-size: 1.2em; color: var(--amber); }
+    @media (max-width: 760px) {
+      :host { padding: 12px 4px; gap: 12px; }
+    }
   `,
 })
 export class CaesarMachineComponent implements CipherMachineView<CaesarSetting, CaesarState, CaesarCatalog> {

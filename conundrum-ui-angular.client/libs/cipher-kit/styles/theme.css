@@ -32,16 +32,14 @@
   --sans: Inter, 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
 
+  /* A key at full size. A keyboard makes its keys smaller where a row wouldn't fit (KEY_BOARD_STYLES). */
   --key: 50px;
-  --lamp: 46px;
   --key-gap: 10px;
 }
 
 @media (max-width: 760px) {
   :root {
-    --key: 32px;
-    --lamp: 30px;
-    --key-gap: 5px;
+    --key-gap: 4px;
   }
 }
 
