@@ -42,7 +42,9 @@ and incomplete elsewhere. Check every change for these:
 - **A renamed or added remote** without every place its name is wired: see
   "Native Federation" in the client guide.
 - **A new project reference, package or library export.** Check its
-  direction against X-1, C-1, U-15 and U-16.
+  direction against X-1, C-1, U-15 and U-16, and a store export against U-28.
+- **A server limit** such as `CipherKeysRequest.MaxInput` changed without the
+  client's copy, or the copy without the limit (U-30).
 - **A server change that needs an unmerged Core change.** CI builds against
   Core's `main`, so the pull request must say which Core change it waits for.
 - **A pattern changed** with no update to its rule in the guide, or to the

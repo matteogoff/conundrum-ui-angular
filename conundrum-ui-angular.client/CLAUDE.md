@@ -46,7 +46,9 @@ reimplement it here.
 
 The cross-layer rules `X-1` to `X-10` are in the [root guide](../CLAUDE.md).
 These add to them; the sections below have the detail behind several. The ids
-are stable: cite them, add new ones at the end, and never renumber.
+are stable: cite them and never renumber. A new rule takes the next id and
+goes at the end of the section it belongs to, so `U-28` onwards follow `U-18`
+under Structure.
 
 ### Structure
 
@@ -127,6 +129,31 @@ are stable: cite them, add new ones at the end, and never renumber.
   import a real cipher remote, and they register made-up plug-ins. A real
   type name in test data (`type: 'Enigma'`) is tolerated; new specs use a
   made-up one.
+- **U-28 Stores are exported for specs.** The index of `shared-domain` exports
+  the Elf stores (`ciphersStore`, `workspaceStore`, `settingDraftStore`) so
+  that a spec can reset and seed them. `uniqueTitle` and `removeMessage`,
+  which work on the store directly, come out through the same `export *` and
+  are for the library alone. Everything else goes through the repositories
+  (U-7). *Violation:* a file outside `libs/shared-domain` that imports a
+  store and isn't a spec, or that imports either helper.
+- **U-29 One alphabet until a cipher needs another.** Pages and libraries may
+  assume upper-case A–Z and five-letter groups, in the places that do today:
+  `ALPHABET` and the letter wheel in `cipher-kit`, the upper-casing in Paste
+  mode and the Test panel, and `inGroups` on the tape. The keyboard's rows
+  come from the plug-in and the extra keys from the setting's
+  `bypassCharacters`. Which characters a machine accepts stays the server's
+  answer (X-2). When a cipher needs another alphabet or tape format, it comes
+  from the plug-in (U-17). *Violation:* an alphabet or tape format chosen by
+  a type check (U-2); a page or `shared-domain` dropping typed text because
+  it isn't A–Z; a new A–Z literal in a page or `shared-domain`.
+- **U-30 A server limit is named once.** A limit the server enforces and the
+  client plans around is one named constant, with a comment that names the
+  server's constant. Today there is one: `MAX_KEYS` in `cipher-runner.ts`
+  copies `CipherKeysRequest.MaxInput`, and every sender goes through
+  `CipherRunner.press`. A limit that belongs to the transport is
+  `CipherGateway`'s to state (U-4). The client still shows the server's
+  refusal (U-20). *Violation:* a server limit as a bare number; a second
+  copy; a limit changed on one side only.
 
 ### Experience
 
@@ -185,13 +212,17 @@ Gaps to fix, not to copy:
 - The host's `src/` is linted with the root config only, which has no Angular
   or template rules, so nothing checks U-13 there. The remotes and libraries
   have `flat/angular` and `flat/angular-template`.
+- `MAX_KEYS` in `cipher-runner.ts` doesn't name the server's
+  `CipherKeysRequest.MaxInput`, and it sits in `CipherRunner`, above the
+  `CipherGateway` seam (U-30). The gateway can't split a request, because the
+  plug-in builds the body, so the fix is for the gateway to state the limit.
 
 ### Planned direction
 
 Not rules yet, so don't flag their absence.
 
-- Lint restrictions for U-8, U-9, U-11 and U-16, and Angular lint for the
-  host.
+- Lint restrictions for U-8, U-9, U-11, U-16 and U-28, and Angular lint for
+  the host.
 - A TypeScript engine in the browser is on hold (U-4); the `CipherGateway`
   seam stays so one can be added behind it.
 
