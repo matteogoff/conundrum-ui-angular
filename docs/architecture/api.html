@@ -19,7 +19,9 @@
 database. This page shows its components, follows a request through them, shows how each cipher type plugs in, and
 shows how SOLID and the factory pattern apply. Each section separates what is built today from what is planned.</p>
 <p class="muted" style="font-size:13px">Start with the <a href="overview.html">overview</a> if you haven't. Badges:
-<span class="badge today">today</span> <span class="badge planned">planned</span> <span class="badge partly">partly</span>.</p>
+<span class="badge today">today</span> is in the code; <span class="badge partly">partly</span> means part of it is,
+and the text says which; <span class="badge planned">planned</span> isn't built, and is on the
+<a href="pending.md">pending work</a> list. Every value in the examples was checked against the engine.</p>
 <nav class="toc" aria-label="On this page">
   <a href="#components">Components</a><a href="#request">A request</a><a href="#ciphers">Cipher types</a><a href="#solid">SOLID</a>
   <a href="#factory">Factory and strategy</a><a href="#models">Data models</a><a href="#cross">Security and cross-cutting</a>
@@ -65,9 +67,13 @@ engine to do the work.</p>
 </div>
 <div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>request flow</span><span><i class="map"></i>translates data</span></div>
 
-<div class="plain"><b>In plain terms</b>
-  <p>The controller is a waiter: it takes the order, checks it with the mapper, fetches ingredients through the
-  repository and hands the cooking to the engine. It never cooks and never goes into the pantry itself.</p>
+<div class="plain"><b>One call, start to finish</b>
+  <p><code>POST /api/v2/ciphers/caesar/keys</code> with the input <code>HELLO</code>. The pipeline checks the token.
+  <code>CiphersController</code> asks the registry whether <code>caesar</code> is a type it serves, and gets back the
+  exact name, <code>Caesar</code>. It asks dependency injection for the keys handler registered under that name. The
+  handler checks the setting with Caesar's mapper, builds a <code>CaesarMachine</code> from Core and presses five keys.
+  The controller turns the result into a 200 with <code>IGOPT</code> in it. At no point does the controller learn what
+  a Caesar cipher is.</p>
 </div>
 
 <h3>Who does what</h3>
@@ -102,6 +108,18 @@ engine to do the work.</p>
 <p>Errors use the standard <a href="https://www.rfc-editor.org/rfc/rfc9457">problem details</a> format, so the UI can show
 a useful message without knowing which endpoint failed. An update carries the revision the client loaded; if the
 setting has been saved since, the answer is 409 and nothing is saved.</p>
+<p>For example, two browser tabs both load “Barbarossa 1941” at revision 3. The first changes the plugboard and saves,
+which makes it revision 4. The second, still holding revision 3, changes the name and saves:</p>
+<pre><code><span class="c">// PUT /api/ciphersettings/{id}     { …, "name": "Barbarossa", "revision": 3 }</span>
+<span class="c">// 409 Conflict. The first tab's plugboard is safe.</span>
+{
+  <span class="s">"title"</span>: <span class="s">"Setting changed"</span>,
+  <span class="s">"detail"</span>: <span class="s">"This setting was saved somewhere else after you loaded it. Reload it, then make your change again."</span>,
+  <span class="s">"status"</span>: 409
+}</code></pre>
+<p>The Settings page shows the <code>detail</code> sentence as it is and offers to reload. The repository does the
+check in the same database call as the write (“replace this document, but only if its revision is still 3”), so there
+is no moment between checking and saving for a third save to slip into.</p>
 
 <!-- ======================================================= CIPHER TYPES -->
 <h2 id="ciphers">Cipher types and routes <span class="badge today">today</span></h2>
@@ -131,12 +149,11 @@ environment, so the server never knows where the client is deployed. <code>recip
 same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar).</p>
 
 <h3>One handler per type: keyed DI</h3>
-<div class="plain"><b>In plain terms</b>
-  <p>A row of labelled hooks. Each cipher type hangs its three tools on its own hook. The waiter reads the label on the
-  order and takes the tools from that hook. A new cipher is a new hook; nobody rearranges the old ones.</p>
-</div>
-<p>Each type registers three services under its name. The route's <code>{type}</code> picks them. A
-<code>CipherTypeRegistry</code> holds the registered descriptors and builds the <code>GET /api/v2/ciphers</code> list.</p>
+<p>Each type registers three services under its name, and the route's <code>{type}</code> picks them. Nothing in
+between decides: the name in the URL <em>is</em> the key the services were registered under. A
+<code>CipherTypeRegistry</code> holds the registered descriptors and builds the <code>GET /api/v2/ciphers</code> list.
+It also turns <code>caesar</code> or <code>CAESAR</code> into <code>Caesar</code> first, because keyed services are
+matched letter for letter.</p>
 
 <div class="diagram" id="d-keyed">
   <svg class="edges"></svg><span class="cap">fig 3 · keyed services per cipher type</span>
@@ -202,10 +219,45 @@ services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="
   own.</li>
 </ul>
 
+<h3>Two bodies, side by side</h3>
+<p>The same route with two types. The first is the Caesar cipher on the plain alphabet. The shift moves on before each
+letter, so the two Ls of <code>HELLO</code> come out as O and P:</p>
+<pre><code><span class="c">// POST /api/v2/ciphers/Caesar/keys</span>
+{ <span class="s">"setting"</span>: { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"date"</span>: <span class="s">"2026-12-19"</span>, <span class="s">"name"</span>: <span class="s">"Plain"</span>,
+               <span class="s">"map"</span>: <span class="s">"ABCDEFGHIJKLMNOPQRSTUVWXYZ"</span>, <span class="s">"startingPosition"</span>: <span class="s">"A"</span> },
+  <span class="s">"position"</span>: <span class="s">"A"</span>, <span class="s">"direction"</span>: <span class="s">"encrypt"</span>, <span class="s">"input"</span>: <span class="s">"HELLO"</span> }
+
+<span class="c">// 200: one step per key, then where the machine stands now</span>
+{ <span class="s">"steps"</span>: [ { <span class="s">"input"</span>: <span class="s">"H"</span>, <span class="s">"output"</span>: <span class="s">"I"</span>, <span class="s">"position"</span>: <span class="s">"B"</span> },
+             { <span class="s">"input"</span>: <span class="s">"E"</span>, <span class="s">"output"</span>: <span class="s">"G"</span>, <span class="s">"position"</span>: <span class="s">"C"</span> },
+             { <span class="s">"input"</span>: <span class="s">"L"</span>, <span class="s">"output"</span>: <span class="s">"O"</span>, <span class="s">"position"</span>: <span class="s">"D"</span> },
+             { <span class="s">"input"</span>: <span class="s">"L"</span>, <span class="s">"output"</span>: <span class="s">"P"</span>, <span class="s">"position"</span>: <span class="s">"E"</span> },
+             { <span class="s">"input"</span>: <span class="s">"O"</span>, <span class="s">"output"</span>: <span class="s">"T"</span>, <span class="s">"position"</span>: <span class="s">"F"</span> } ],
+  <span class="s">"position"</span>: <span class="s">"F"</span> }</code></pre>
+<p>The second is an Enigma I with wheels I-II-III and reflector B, saved earlier, with its wheels set to
+<code>ADU</code>. Three presses of A show the famous double step: the middle wheel moves on the second press and
+again on the third.</p>
+<pre><code><span class="c">// POST /api/v2/ciphers/Enigma/keys</span>
+{ <span class="s">"cipherSettingId"</span>: <span class="s">"…"</span>, <span class="s">"positions"</span>: <span class="s">"ADU"</span>, <span class="s">"input"</span>: <span class="s">"AAA"</span> }
+
+<span class="c">// 200. Each step also has a "path": the letter after every part the signal passed. Left out here.</span>
+{ <span class="s">"model"</span>: <span class="s">"EnigmaI"</span>,
+  <span class="s">"steps"</span>: [
+    { <span class="s">"input"</span>: <span class="s">"A"</span>, <span class="s">"output"</span>: <span class="s">"E"</span>, <span class="s">"positions"</span>: <span class="s">"ADV"</span>, <span class="s">"steppedRotors"</span>: [2],       <span class="s">"doubleStep"</span>: <span class="k">false</span> },
+    { <span class="s">"input"</span>: <span class="s">"A"</span>, <span class="s">"output"</span>: <span class="s">"Q"</span>, <span class="s">"positions"</span>: <span class="s">"AEW"</span>, <span class="s">"steppedRotors"</span>: [1, 2],    <span class="s">"doubleStep"</span>: <span class="k">false</span> },
+    { <span class="s">"input"</span>: <span class="s">"A"</span>, <span class="s">"output"</span>: <span class="s">"I"</span>, <span class="s">"positions"</span>: <span class="s">"BFX"</span>, <span class="s">"steppedRotors"</span>: [0, 1, 2], <span class="s">"doubleStep"</span>: <span class="k">true</span> } ],
+  <span class="s">"positions"</span>: <span class="s">"BFX"</span> }</code></pre>
+<p>Neither body means anything to the other handler, and the controller reads neither. What they share is the idea:
+send the setting and where the machine stands, get back each step and where it stands now. The client sends
+<code>BFX</code> with its next request, which is how the server gets by without remembering anything.</p>
+
 <h3>Caesar, as Core implements it</h3>
 <p>A Caesar setting is a 26-letter substitution <code>map</code> and a <code>startingPosition</code> (A is offset 0). The
-offset advances by one before every letter, so the same plaintext letter encrypts differently each time. It is not
-reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
+offset advances by one before every letter, so the same plaintext letter encrypts differently each time. With the
+plain alphabet that is the cipher Johannes Trithemius described in 1508, the <em>tabula recta</em>, except that his
+first letter isn't shifted. Start from Z instead of A and the offset wraps round to nothing before the first letter:
+<code>HELLO</code> becomes <code>HFNOS</code>, as it does in his table, not <code>IGOPT</code>. That is the catalog's
+“Trithemius” preset. The cipher is not reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
 <code>Caesar</code> on 2026-12-18 (stored data didn't change). Core's
 validator checks that the map is a permutation and that no bypass character is a letter, and test vectors cover both
 directions. The setting shape leaves room for a <code>variant</code> field when
@@ -224,9 +276,29 @@ returns a result that knows nothing about HTTP.</p>
 
 <h3><span class="letter">O</span>Open / closed <span class="badge partly">partly</span></h3>
 <p><b>Today:</b> Enigma machine models are data. Core's <code>EnigmaCatalog</code> lists each model and the parts it
-uses, so a new model is a new catalog entry. A new cipher type is new classes and one registration: a setting record,
-a mapper, a catalog provider and a keys handler. The controllers, the repository and the JSON converter follow the
-registry. See <a href="#ciphers">Cipher types</a> and <a href="#models">Data models</a>.</p>
+uses, so a new model is a new catalog entry. This is the whole of the U-boats' four-wheel M4:</p>
+<pre><code><span class="c">// Conundrum.Enigma/Catalog/EnigmaCatalog.cs</span>
+<span class="k">new</span>()
+{
+    Id = <span class="t">EnigmaModels</span>.M4,
+    Name = <span class="s">"Enigma M4"</span>,
+    EntryWheel = <span class="t">EntryWheel</span>.AlphabeticalWiring,
+    Stepping = <span class="t">StepperKind</span>.Lever,
+    Rotors = MilitaryRotors,                      <span class="c">// I to VIII, shared with the M3</span>
+    GreekWheels = <span class="k">new</span> <span class="t">WheelDefinition</span>[]
+    {
+        <span class="k">new</span>(<span class="s">"Beta"</span>,  <span class="s">"LEYJVCNIXWPBQMDRTAKZGFUHOS"</span>, <span class="k">string</span>.Empty),   <span class="c">// no turnover letters: it never steps</span>
+        <span class="k">new</span>(<span class="s">"Gamma"</span>, <span class="s">"FSOKANUERHMBTIYCWLQPZXVGJD"</span>, <span class="k">string</span>.Empty),
+    },
+    Reflectors = <span class="k">new</span>[] { UkwBThin, UkwCThin, UkwDora },
+    HasPlugboard = <span class="k">true</span>,
+},</code></pre>
+<p>The navy designed the M4 so that it could still talk to three-wheel machines: with the thin B reflector and the
+Beta wheel at A, it behaves like an M3 with reflector B. A test holds the catalog to that. Set up that way, an M4
+must turn <code>AAAAA</code> into the same <code>BDZGO</code> as the three-wheel machine.</p>
+<p>A new cipher type is new classes and one registration: a setting record, a mapper, a catalog provider and a keys
+handler. The controllers, the repository and the JSON converter follow the registry. See
+<a href="#ciphers">Cipher types</a> and <a href="#models">Data models</a>.</p>
 <p><b>Gap:</b> two places still branch on the kind of setting:</p>
 <pre><code><span class="c">// Factory/EnigmaMachineFactory.cs: every new preset is another case</span>
 <span class="k">return</span> preset <span class="k">switch</span>
@@ -239,16 +311,22 @@ registry. See <a href="#ciphers">Cipher types</a> and <a href="#models">Data mod
 <span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
 <span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
 cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
-<p>Caesar avoids the first: its presets come from its catalog provider, and a client remote supplies each type's
-screens.</p>
+<p>Caesar avoids the first: its presets come from its catalog provider. (They are still written in the server,
+though; the plan moves them to Core, where the Enigma's are.) A third, smaller one is in Core: <code>Steppers.For</code>
+turns the catalog's <code>Lever</code> or <code>CogWheel</code> into a stepper with a <code>switch</code>. The
+<a href="#factory">factory design</a> below replaces it with a lookup.</p>
 
 <h3><span class="letter">L</span>Liskov substitution <span class="badge today">today</span></h3>
 <p><b>Today:</b> the unit tests swap MongoDB for <code>InMemoryCipherSettingsRepository</code>, and the controllers can't
 tell the difference. That only works because both honour the same promises, written as comments on the interface: for
 example, another person's setting “behaves as if it does not exist”. The integration tests then run the real MongoDB
 repository against a throwaway database to prove it keeps those promises too.</p>
-<p><b>Planned:</b> one shared set of contract tests that every implementation of an interface must pass, so a new
-storage back end, engine part or cipher handler can't quietly break a promise.</p>
+<p>The engine's parts are held to the same standard. The lever stepper and the cog-wheel stepper move the wheels very
+differently, but both keep <code>IStepper</code>'s promise: move before the signal passes, and report what moved. One
+test in Core runs over every model in the catalog and requires that the machine, whatever parts it has, decodes its
+own output.</p>
+<p><b>Planned:</b> the promises written down once, as a shared set of contract tests that every implementation of an
+interface must pass, so a new storage back end, engine part or cipher handler can't quietly break one.</p>
 
 <h3><span class="letter">I</span>Interface segregation <span class="badge partly">partly</span></h3>
 <p><b>Today:</b> code that needs to know who's calling depends on a three-property interface, not on the whole web
@@ -260,7 +338,9 @@ request:</p>
     <span class="k">string</span>? Email { <span class="k">get</span>; }
 }</code></pre>
 <p><b>Gap:</b> the engine's <code>ICipherMachine</code> mixes encoding with reporting the machine's settings and
-positions. <b>Planned:</b> a machine interface that only presses keys, with building, validating and tracing as separate
+positions. A caller that only wants to press keys also gets <code>GetSettings()</code>, <code>GetPositions()</code>
+and a settable list of bypass characters, and <code>CaesarMachine</code> has to answer “the positions of your
+rotors” with a one-entry dictionary, because it has no rotors. <b>Planned:</b> a machine interface that only presses keys, with building, validating and tracing as separate
 small interfaces. The three keyed handler interfaces follow the same idea: catalog, keys and validation are separate, so
 a type can be given each one on its own.</p>
 
@@ -297,6 +377,9 @@ database projects plug in from outside.</p>
   <p>A <b>factory</b> is the one place that knows how to put something complicated together. Everyone else asks for
   “a machine like this” and gets a ready-to-use one. A <b>strategy</b> is one interchangeable part behind a standard
   socket. The factory reads a parts list and plugs the right part into each socket.</p>
+  <p>The Enigma shows why both are worth having. Wirings aside, a Zählwerk and an Enigma I differ in four places:
+  the order the keys are wired to the first wheel, how the wheels step, whether the reflector turns, and whether
+  there is a plugboard. Everything else about them is the same machine.</p>
 </div>
 <p>Strategy works at two levels. Per cipher type, the keyed handlers above pick everything type-specific. Inside the
 Enigma engine, each way the historical models differ is a part behind its own interface.</p>
@@ -383,14 +466,18 @@ change it, and a mapper translates between them.</p>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
   <tbody>
-    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>Versioned in the URL (<code>/api/v1</code>, <code>/api/v2</code>). A version never changes once released; changes become a new version.</td></tr>
+    <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>A frozen snapshot of each version's OpenAPI document, so a released shape can't change without the build failing. The rule is already in force: new routes go under <code>/api/v2</code>, the unversioned routes count as the first version, and a released route keeps its path and fields.</td></tr>
     <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
-    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped.</td><td>Separate document classes with a <code>schemaVersion</code>. Old documents are upgraded as they're read; new ones are always written in the latest shape.</td></tr>
+    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped. One old shape is already upgraded as it's read: an Enigma setting with no <code>model</code>, which lists its rotors right to left.</td><td>Separate document classes with a <code>schemaVersion</code>, so every old shape is upgraded the same way as it's read, and new documents are always written in the latest shape.</td></tr>
   </tbody>
 </table></div>
 <div class="plain"><b>Why three shapes?</b>
-  <p>The order ticket, the recipe and the stock list change for different reasons. If one shape served all three, changing
-  how settings are stored could break every client. Mapping at each edge keeps those changes local.</p>
+  <p>Follow one fact through them: who owns a setting. The stored document has an <code>ownerUserId</code>. The domain
+  model has <code>OwnerUserId</code>. The wire shape has no such field at all, so there is nothing a client could set
+  to save into someone else's account: the API fills it in from the sign-in token. Bypass characters go the other
+  way: a plain string on the wire (<code>" -"</code>), a list of characters in the engine.</p>
+  <p>The three also change for different reasons. If one shape served all of them, changing how settings are stored
+  could break every client. Mapping at each edge keeps those changes local.</p>
 </div>
 
 <h3>Polymorphic settings <span class="badge today">today</span></h3>
@@ -434,9 +521,9 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
     <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, keys for both types (Caesar in both directions), hidden documents of unsupported types, and 404 for an unknown type.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright. The API scenarios cover saved settings; the <code>/api/v2</code> routes are reached through the UI scenarios and the integration tests, with none of their own yet.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Architecture rules</b></td><td>ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge planned">planned</span></td></tr>
+    <tr><td><b>Architecture rules</b></td><td>The rules are numbered in the repository's guides, and each change is reviewed against them before its pull request, as advice. Planned: ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Frozen contracts</b></td><td>Snapshot tests of each API version's OpenAPI document, so changing a released version fails the build.</td><td><span class="badge planned">planned</span></td></tr>
   </tbody>
 </table></div>
@@ -464,7 +551,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 <b>Tests/</b> unit · integration · <em>architecture</em> · E2E
 </div></div>
 
-<footer>Next: <a href="ux.html">UX design</a> · Back to the <a href="overview.html">overview</a> · Related: <a href="../ui/enigma-ui-plan.md">UI plan</a></footer>
+<footer>Next: <a href="ux.html">UX design</a> · Back to the <a href="overview.html">overview</a> · Related: <a href="decisions.md">decisions</a> · <a href="pending.md">pending work</a></footer>
 </div>
 <script src="arch.js"></script>
 </body>

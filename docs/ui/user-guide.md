@@ -331,8 +331,21 @@ paste and encode.
 
 Conundrum's Caesar is a **progressive** Caesar. It substitutes each letter through a 26-letter
 alphabet, and the shift moves on by one **before every letter**. So the same letter encrypts
-differently each time it appears: with a plain A–Z alphabet and start position **A**, `HELLO`
-becomes `IGOPT`.
+differently each time it appears. With a plain A–Z alphabet and start position **A**, `HELLO`
+becomes `IGOPT`:
+
+| Letter | H | E | L | L | O |
+| --- | --- | --- | --- | --- | --- |
+| Shift | 1 | 2 | 3 | 4 | 5 |
+| Becomes | I | G | O | P | T |
+
+The two Ls come out as O and P, so counting the most common letter, which breaks a plain Caesar
+cipher at once, no longer works by itself.
+
+Julius Caesar's own cipher shifted every letter by the same three places. The moving shift came
+later: Johannes Trithemius described it in 1508 as a table, the *tabula recta*. His version leaves the
+first letter unshifted, and the **Trithemius** preset does the same by starting at **Z**, so the
+shift wraps round to nothing before the first letter. With it, `HELLO` becomes `HFNOS`.
 
 Because the shift keeps moving, encrypting the ciphertext again doesn't give the plaintext. To read
 a Caesar message, you **Decrypt** it with the same setting and the same start position.
@@ -341,9 +354,10 @@ a Caesar message, you **Decrypt** it with the same setting and the same start po
 
 In **Settings**, pick **Caesar** as the **Cipher type**. Fill in **Name** and **Summary**, then:
 
-- **Alphabet**: the 26-letter map. Each plaintext letter A–Z is paired with the letter below it in
-  the strip. **Identity** sets the plain A–Z alphabet; **Random** shuffles it. Every letter must
-  appear exactly once.
+- **Map**: the 26-letter alphabet. Each plaintext letter A–Z is paired with the letter below it in
+  the strip. Every letter must appear exactly once. Three ready-made ones set the map and the
+  starting position together: **Identity** (plain A–Z from A), **Trithemius** (plain A–Z from Z) and
+  **Reversed** (Z–A). **Random map** shuffles it.
 - **Starting position**: the letter the shift starts from. **A** means no shift before the first
   letter moves it on.
 - **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
@@ -367,7 +381,8 @@ letter. **Clear** unlocks them.
 1. Start a new message on the sender's Caesar setting.
 2. Switch to **Decrypt**, and set the same start position the sender used.
 3. Type or paste the ciphertext. With the plain alphabet and start **A**, `IGOPT` decrypts to
-   `HELLO`.
+   `HELLO`. Try it on **Encrypt** first: `IGOPT` becomes `JIRTY`, not `HELLO`, which is what "not
+   reciprocal" means.
 
 ---
 

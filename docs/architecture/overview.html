@@ -17,9 +17,9 @@
 <h1>Architecture overview</h1>
 <p class="lead">How Conundrum is put together, which design patterns it uses, and why. This page stays high level. The
 <a href="api.html">API</a> and <a href="ux.html">UX</a> pages go into each side in detail, with component diagrams.</p>
-<p class="muted" style="font-size:13px">Updated 2026-12-18. Items marked <span class="badge today">today</span> exist in the code now;
-<span class="badge planned">planned</span> items are part of the redesign in the <a href="../ui/enigma-ui-plan.md">UI plan</a>;
-<span class="badge partly">partly</span> means a simple version exists and the plan extends it.</p>
+<p class="muted" style="font-size:13px">Updated 2026-12-19. Items marked <span class="badge today">today</span> exist in the code now;
+<span class="badge partly">partly</span> means part of it is built, and the text says which part;
+<span class="badge planned">planned</span> items aren't built, and are listed in the <a href="pending.md">pending work</a>.</p>
 <nav class="toc" aria-label="On this page">
   <a href="#what">What it does</a><a href="#parts">The parts</a><a href="#journey">One request</a><a href="#principles">Principles</a>
   <a href="#patterns">Patterns</a><a href="#solid">SOLID</a><a href="#status">Today and planned</a><a href="#next">Read next</a>
@@ -28,12 +28,19 @@
 <!-- ======================================================= WHAT -->
 <h2 id="what">What the application does</h2>
 <p>People sign in, save <b>settings</b>, and use a saved setting to turn a message into something else and back again.
-In Conundrum the settings describe historical cipher machines such as the Enigma. But the architecture doesn't depend on
-that. The same shape would suit any app where people store a configuration and then run it, such as a pricing calculator
-or a recipe scaler.</p>
-<div class="plain"><b>Reading these pages</b>
-  <p>The examples use the cipher only where it helps. You don't need to know how an Enigma works. When the pages need a
-  picture, they use a restaurant: a dining room, waiters, a kitchen and a pantry. For the cipher details themselves, see the
+A setting is a cipher machine's key sheet. Two cipher types are built: the <b>Enigma</b>, in twelve historical models
+from the Army's Enigma I to the U-boats' M4, and a progressive <b>Caesar</b>. Most of the architecture exists so that a
+third type can be added without editing the first two.</p>
+<div class="plain"><b>The two ciphers, as far as these pages need them</b>
+  <p>The examples on these pages are the app's own, so here is what they rely on.</p>
+  <p>An <b>Enigma</b> sends each letter through a row of wired wheels, turns it round in a reflector and brings it back
+  by another route. Its right-hand wheel moves one place <em>before</em> every letter, so the same key gives a different
+  lamp each time: on an Enigma I with wheels I-II-III starting at <code>AAA</code>, typing <code>AAAAA</code> lights
+  <code>BDZGO</code>. Because of the reflector the machine undoes its own work: type <code>BDZGO</code> from
+  <code>AAA</code> and <code>AAAAA</code> comes back.</p>
+  <p>The <b>Caesar</b> here is the progressive kind. The shift grows by one with every letter, so <code>HELLO</code>
+  becomes <code>IGOPT</code>, and the two Ls come out as O and P. It doesn't undo itself, so it needs a separate
+  Decrypt. The wirings, the stepping rules and the wartime test messages are in the
   <a href="../ui/enigma-models-reference.md">models reference</a>.</p>
 </div>
 
@@ -68,12 +75,12 @@ or a recipe scaler.</p>
 <div class="legend"><span><i></i>depends on</span><span><i class="flow"></i>calls at run time</span></div>
 
 <div class="table-scroll"><table>
-  <thead><tr><th style="width:14%">Part</th><th>Its one job</th><th style="width:26%">Built with</th><th style="width:24%">Restaurant picture</th></tr></thead>
+  <thead><tr><th style="width:11%">Part</th><th style="width:27%">Its one job</th><th style="width:22%">Built with</th><th>When you press A on an Enigma at AAA</th></tr></thead>
   <tbody>
-    <tr><td><b>UI</b></td><td>Show information and collect what people want to do. Holds no business rules.</td><td>Angular, Nx, Native Federation, Elf</td><td>The dining room and menu</td></tr>
-    <tr><td><b>API</b></td><td>Decide whether a request is allowed, run it, and save the result.</td><td>ASP.NET Core 10</td><td>The waiter, who takes orders and checks them</td></tr>
-    <tr><td><b>Engine</b></td><td>Do the actual transformation. Knows nothing about people, the web or storage.</td><td>.NET 10 class libraries</td><td>The kitchen</td></tr>
-    <tr><td><b>Database</b></td><td>Keep each person's settings.</td><td>MongoDB locally, Azure Cosmos DB in the cloud</td><td>The pantry</td></tr>
+    <tr><td><b>UI</b></td><td>Show information and collect what people want to do. Holds no cipher rules.</td><td>Angular, Nx, Native Federation, Elf</td><td>Puts A on the tape, sends the key with the setting and <code>AAA</code>, and lights lamp B when the answer comes. It can't work out B itself.</td></tr>
+    <tr><td><b>API</b></td><td>Decide whether a request is allowed, run it, and save what needs saving.</td><td>ASP.NET Core 10</td><td>Checks the token, reads <code>Enigma</code> from the URL and hands the request to that type's handler.</td></tr>
+    <tr><td><b>Engine</b></td><td>Do the actual transformation. Knows nothing about people, the web or storage.</td><td>.NET 10 class libraries</td><td>Turns the right wheel to B, then sends A through three wheels, the reflector and back: C, D, F, S, S, E, B.</td></tr>
+    <tr><td><b>Database</b></td><td>Keep each person's settings.</td><td>MongoDB locally, Azure Cosmos DB in the cloud</td><td>Isn't asked. A message carries its own copy of the setting. The database comes in when settings are listed or saved.</td></tr>
   </tbody>
 </table></div>
 <p>In Azure, one App Service hosts both the UI files and the API, so the browser talks to a single address. Each part
@@ -81,27 +88,29 @@ still builds, tests and versions separately.</p>
 
 <!-- ======================================================= JOURNEY -->
 <h2 id="journey">One request, start to finish</h2>
-<p>What happens when someone types a letter of a message:</p>
+<p>What happens when someone presses <b>A</b> on a new message. The setting is an Enigma I with wheels I-II-III and
+reflector B, and the windows read <code>AAA</code>:</p>
 <div class="diagram">
-  <span class="cap">fig 2 · a request</span>
+  <span class="cap">fig 2 · one key press</span>
   <div class="seq">
-    <div class="node fe"><b>Screen</b><small>The Messages page shows the letter at once, greyed out. The message has its own copy of the setting.</small></div>
-    <div class="node fe"><b>Plug-in and gateway</b><small>The cipher's plug-in writes the request: the setting, where the machine stands, and the letter. The gateway sends it, with the person's sign-in token.</small></div>
+    <div class="node fe"><b>Screen</b><small>The Messages page shows A on the tape at once, greyed out. The message has its own copy of the setting.</small></div>
+    <div class="node fe"><b>Plug-in and gateway</b><small>The Enigma plug-in writes the request: the setting, the positions <code>AAA</code> and the input <code>A</code>. The gateway sends it, with the person's sign-in token.</small></div>
     <div class="node be"><b>Gatekeeping</b><small>The API checks the token. On someone's first visit it sets up their starter settings.</small></div>
-    <div class="node be"><b>Controller</b><small>Translates the HTTP request into a plain call. No rules live here.</small></div>
-    <div class="node be"><b>Handler</b><small>The one for this cipher type checks the setting.</small></div>
-    <div class="node be"><b>Engine</b><small>Builds a machine from the setting, turns it to where it stood, and presses the key.</small></div>
-    <div class="node fe"><b>Screen again</b><small>The answer comes back as JSON: the lamp lights, the wheels turn and the tape grows.</small></div>
+    <div class="node be"><b>Controller</b><small>Reads <code>Enigma</code> from the URL and asks for that type's handler. No rules live here.</small></div>
+    <div class="node be"><b>Handler</b><small>The Enigma one checks the setting and puts the wheels at <code>AAA</code>.</small></div>
+    <div class="node be"><b>Engine</b><small>Builds the machine, turns the right wheel to B, and sends A through the wheels and back. Out comes B.</small></div>
+    <div class="node fe"><b>Screen again</b><small>The answer comes back as JSON: lamp B lights, the windows read <code>AAB</code>, and the tape shows A over B.</small></div>
   </div>
 </div>
-<p>Each step only knows about the one next to it. That's what lets the database be swapped for an in-memory fake in tests,
-or the engine be used without a web server at all.</p>
+<p>The server remembers nothing about the message. The next key press sends <code>AAB</code> along with the setting, so
+two messages on the same setting can't move each other's wheels. And each step only knows about the one next to it:
+that is what lets the tests swap the database for a list in memory, or run the engine with no web server at all.</p>
 
 <!-- ======================================================= PRINCIPLES -->
 <h2 id="principles">Principles</h2>
 <div class="cols">
   <div class="card"><h4>Dependencies point one way</h4><p class="why">UI → API → engine. Inner parts never reach outward, so the engine can be reused anywhere and the UI can change without touching the rules.</p></div>
-  <div class="card"><h4>Add, don't edit</h4><p class="why">A new feature should arrive as new classes that plug in, not as another branch in an existing <code>if</code> or <code>switch</code>. Today's code doesn't always manage this; the plan fixes the main gaps.</p></div>
+  <div class="card"><h4>Add, don't edit</h4><p class="why">A new feature should arrive as new classes that plug in, not as another branch in an existing <code>if</code> or <code>switch</code>. The M4 is one catalog entry; Caesar is one registration. Two older places still branch, and the <a href="api.html#solid">API page</a> shows them.</p></div>
   <div class="card"><h4>Rules live in one place</h4><p class="why">The cipher logic exists only in the engine. The API calls it and the UI asks the API. Nothing is reimplemented for convenience.</p></div>
   <div class="card"><h4>Private by default</h4><p class="why">Every API call needs sign-in, and every query is scoped to the caller. Someone else's setting behaves as if it doesn't exist.</p></div>
   <div class="card"><h4>Fail early and loudly</h4><p class="why">Missing configuration stops the server at start-up rather than causing an error on every request later.</p></div>
@@ -116,94 +125,90 @@ it straight away. These are the ones Conundrum uses, from the most visible to th
 <div class="cols">
   <div class="card"><h4>Layered architecture <span class="badge today">today</span></h4>
     <p class="why">Split the system into layers that each do one kind of work, and let each layer talk only to the one below.</p>
-    <p>Like a restaurant: diners never walk into the kitchen, and the chef never takes orders.</p>
+    <p>The Messages page can light lamp B, but it can't work out that A becomes B. It asks the API, which asks the engine.</p>
     <p class="eg"><b>In Conundrum:</b> UI, API, engine and database, as in fig 1. <a href="api.html#components">API layers</a></p></div>
 
   <div class="card"><h4>Dependency injection <span class="badge today">today</span></h4>
     <p class="why">A class says what it needs (“something that stores settings”) and is handed one, instead of building it itself.</p>
-    <p>A chef is handed an oven. Swap gas for electric and the chef cooks the same way.</p>
+    <p><code>EnigmaKeysHandler</code> asks for a settings repository, the current user and a clock. The running app hands it MongoDB, the signed-in token and the system clock. Its unit tests hand it a list in memory, a made-up user and a clock that never moves.</p>
     <p class="eg"><b>In Conundrum:</b> the API's start-up code wires every service in one place; Angular injects services into components. <a href="api.html#solid">API</a> · <a href="ux.html#solid">UX</a></p></div>
 
   <div class="card"><h4>Factory <span class="badge partly">partly</span></h4>
     <p class="why">One object knows how to build a complicated thing. Everyone else asks it by description.</p>
-    <p>You order “the special”. The kitchen assembles it from the recipe card; you never assemble it yourself.</p>
+    <p>A caller says “the three-rotor preset”. The factory looks up the wirings of rotors I, II and III and reflector B in the catalog, and hands back a machine that is ready to type on.</p>
     <p class="eg"><b>In Conundrum:</b> today a small factory builds the preset machines, and each cipher's UI plug-in makes new settings. The plan routes every machine through a factory. <a href="api.html#factory">API factory</a> · <a href="ux.html#factory">UI factory</a></p></div>
 
   <div class="card"><h4>Strategy <span class="badge today">today</span></h4>
     <p class="why">Put each interchangeable behaviour behind the same small interface, and choose one at run time.</p>
-    <p>One “cook it” step, done by grill or oven depending on the order. The rest of the kitchen doesn't change.</p>
+    <p>An Enigma I moves its wheels with levers, which makes the middle wheel step twice in a row: <code>ADU → ADV → AEW → BFX</code>. The Zählwerk models use cog wheels, which turn like a car's odometer and turn the reflector too. Both are an <code>IStepper</code>. The machine calls <code>Advance</code> and never asks which one it has.</p>
     <p class="eg"><b>In Conundrum:</b> each way the historical Enigma models differ is a swappable part in the engine, and the server has one set of handlers per cipher type, picked by the type's name through dependency injection. <a href="api.html#ciphers">Cipher types</a> · <a href="api.html#factory">Parts</a></p></div>
 
   <div class="card"><h4>Repository <span class="badge today">today</span></h4>
     <p class="why">Hide storage behind an interface that speaks the app's language: “list my settings”, not “run this query”.</p>
-    <p>The pantry clerk hands over your ingredients. You don't care whether they came from the fridge or the cellar.</p>
+    <p>A controller calls <code>ListAsync(owner)</code>. Whether the answer comes from MongoDB, Cosmos DB or a list in a test is the repository's business. So is the privacy rule: someone else's setting isn't “forbidden”, it just isn't found.</p>
     <p class="eg"><b>In Conundrum:</b> settings and users are stored through repositories, with a MongoDB version for real use and an in-memory one for tests. <a href="api.html#solid">Details</a></p></div>
 
   <div class="card"><h4>Separate models and mappers <span class="badge today">today</span></h4>
     <p class="why">Keep a different shape of the same data for the wire, the rules and storage, and translate at each boundary.</p>
-    <p>The diner's order ticket, the chef's recipe and the pantry's stock list each suit their reader. Someone translates at each hand-off.</p>
+    <p>The stored document says who owns a setting. The JSON a client sends has no such field, so nobody can save a setting into another person's account. The API sets the owner from the sign-in token.</p>
     <p class="eg"><b>In Conundrum:</b> a mapper converts between the JSON a client sends and the engine's model, validating on the way in. <a href="api.html#models">Details</a></p></div>
 
   <div class="card"><h4>Store and facade <span class="badge today">today</span></h4>
     <p class="why">Keep the UI's shared data in one store and change it only through one service, so every screen sees the same facts.</p>
-    <p>The order board on the wall. Everyone reads it, but only the head waiter writes on it.</p>
+    <p>Save “Barbarossa 1941” on the Settings page and it is in the list on the Messages page at once, and in your other browser tabs a moment later. Nobody reloaded anything: every screen reads the one store.</p>
     <p class="eg"><b>In Conundrum:</b> an Elf store of saved settings behind a repository service. <a href="ux.html#state">State management</a></p></div>
 
   <div class="card"><h4>Micro-frontends <span class="badge today">today</span></h4>
     <p class="why">Build each big feature of the UI separately, and load it into a shared shell when someone opens it.</p>
-    <p>A food court: separate stalls that share the seating, the entrance and the till.</p>
+    <p>Stop the Settings feature's server and open Messages: it still works. Settings shows “This feature is currently unavailable” in its place.</p>
     <p class="eg"><b>In Conundrum:</b> a host shell plus two features loaded with Native Federation, and one more remote per cipher type. <a href="ux.html#components">UX components</a></p></div>
 
   <div class="card"><h4>Plug-ins and a registry <span class="badge today">today</span></h4>
     <p class="why">Let the server say which kinds of thing exist, and load the code for each kind only by its name.</p>
-    <p>The food court's directory: it says which stall serves which cuisine. A new cuisine is a new stall and one line in the directory.</p>
+    <p>Take the Caesar plug-in away and every Caesar setting is still listed, greyed out as “Not supported in this version”. The Enigma ones work as before, because no page ever named either cipher.</p>
     <p class="eg"><b>In Conundrum:</b> <code>GET /api/v2/ciphers</code> lists the cipher types and names each one's remote. The UI's registry loads that remote's plug-in; the Settings page renders its components and knows nothing else about the cipher. <a href="ux.html#plugins">Details</a></p></div>
 
-  <div class="card"><h4>Container and presentational components <span class="badge partly">partly</span></h4>
+  <div class="card"><h4>Container and presentational components <span class="badge today">today</span></h4>
     <p class="why">Split screens into “smart” parts that fetch and decide, and “dumb” parts that only display what they're given.</p>
-    <p>The waiter decides what to bring; the plate just shows the food.</p>
-    <p class="eg"><b>In Conundrum:</b> the Settings page owns saving, the Messages page owns the tabs and the start-state lock, and each cipher plug-in holds display-only machine parts. <a href="ux.html#components-planned">Details</a></p></div>
+    <p>The lampboard is given one letter and lights it. It has never heard of the server, the tape or the lock, so it can be tested with a single line: give it B, expect B lit.</p>
+    <p class="eg"><b>In Conundrum:</b> the Settings page owns saving, the Messages page owns the tabs and the start-state lock, and each cipher plug-in holds display-only machine parts. <a href="ux.html#component-design">Details</a></p></div>
 </div>
 
 <!-- ======================================================= SOLID -->
 <h2 id="solid">SOLID in plain terms</h2>
-<p>SOLID is five rules of thumb for code that stays easy to change. Here is each one in a sentence, with the restaurant
-picture and where to see it. The <a href="api.html#solid">API</a> and <a href="ux.html#solid">UX</a> pages show real code
+<p>SOLID is five rules of thumb for code that stays easy to change. Here is each one in a sentence, with one place to
+see it in Conundrum. The <a href="api.html#solid">API</a> and <a href="ux.html#solid">UX</a> pages show real code
 for each, including where today's code falls short.</p>
 <div class="cols">
   <div class="card"><h4><span class="letter">S</span>Single responsibility</h4>
     <p class="why">Each class has one job, so it has only one reason to change.</p>
-    <p>The grill cook grills. Pastry is someone else's station.</p>
-    <p class="eg"><b>Example:</b> a controller only translates HTTP; storing data is the repository's job.</p></div>
+    <p class="eg"><b>Example:</b> <code>UserProvisioner</code> copies the two starter settings into a new account, once, and does nothing else. The controllers only translate HTTP, and storing is the repository's job.</p></div>
   <div class="card"><h4><span class="letter">O</span>Open for extension, closed for modification</h4>
     <p class="why">Add new behaviour by adding code, not by editing code that already works.</p>
-    <p>A new dish is a new recipe card, not a rebuilt kitchen.</p>
-    <p class="eg"><b>Example:</b> a new machine model should be a new catalog entry, not a new branch in a <code>switch</code>.</p></div>
+    <p class="eg"><b>Example:</b> the U-boats' M4 is one catalog entry: the navy's eight rotors, two Greek wheels and the thin reflectors. No line of <code>EnigmaMachine</code> names the M4.</p></div>
   <div class="card"><h4><span class="letter">L</span>Liskov substitution</h4>
     <p class="why">Anything that claims to fit an interface must behave the way that interface promises.</p>
-    <p>A relief chef follows the same recipes, so diners can't tell.</p>
-    <p class="eg"><b>Example:</b> the in-memory repository used in tests behaves just like the MongoDB one.</p></div>
+    <p class="eg"><b>Example:</b> the in-memory repository used in tests hides another person's settings exactly as the MongoDB one does. And one test runs over every model in the catalog: whatever stepper and reflector it has, the machine must decode its own output.</p></div>
   <div class="card"><h4><span class="letter">I</span>Interface segregation</h4>
     <p class="why">Prefer several small interfaces over one large one, so nobody depends on things they don't use.</p>
-    <p>The waiter's pad has the menu, not the whole kitchen manual.</p>
     <p class="eg"><b>Example:</b> code that needs the caller's identity gets a three-property <code>ICurrentUser</code>, not the whole web request.</p></div>
   <div class="card"><h4><span class="letter">D</span>Dependency inversion</h4>
     <p class="why">Important code defines the interfaces it needs; the details plug into them.</p>
-    <p>The restaurant specifies “an oven that reaches 250 °C”; any supplier who meets that will do.</p>
-    <p class="eg"><b>Example:</b> controllers depend on “a settings repository”, never on MongoDB directly.</p></div>
+    <p class="eg"><b>Example:</b> the pages type through an abstract <code>CipherGateway</code>. Today the only implementation calls the server. An engine in the browser would be a second one, and no page would change.</p></div>
 </div>
 
 <!-- ======================================================= STATUS -->
 <h2 id="status">Today and planned</h2>
-<p>The redesign is under way. This is where each area stands.</p>
+<p>Both ciphers work end to end. What is left is mostly tightening: the items in the right-hand column, which the
+<a href="pending.md">pending work</a> list tracks one by one.</p>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:18%">Area</th><th>Today</th><th>Planned</th></tr></thead>
   <tbody>
-    <tr><td><b>Engine</b></td><td>A historically accurate Enigma built from swappable parts and a catalog of models, with traced encoding. A progressive Caesar cipher that encodes and decodes. Validators and test vectors for both.</td><td>A factory as the only way to build a machine.</td></tr>
-    <tr><td><b>API</b></td><td>Settings CRUD, an encrypt endpoint, and routes per cipher type (<code>/api/v2/ciphers/{type}/…</code>) for the catalog and key-by-key typing. A list of the supported types, one keyed handler set per type, and one polymorphic setting shape. Enigma and Caesar are registered; <code>/api/encrypt</code> is Enigma-only.</td><td>Use cases moved out of the controllers. See the <a href="api.html">API page</a>.</td></tr>
-    <tr><td><b>Storage</b></td><td>One document shape per setting type, scoped by owner, with a revision number that refuses stale saves.</td><td>Versioned documents that upgrade older shapes as they're read.</td></tr>
-    <tr><td><b>UI</b></td><td>A shell, a Settings page that builds, tries and saves settings of any type, and a Messages page where each tab is a message started from a saved setting and kept on this device. One plug-in per cipher type supplies the configurator and the machine.</td><td>More end-to-end and accessibility tests. See the <a href="../ui/enigma-ui-plan.md">UI plan</a>.</td></tr>
-    <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
+    <tr><td><b>Engine</b></td><td>A historically accurate Enigma built from swappable parts and a catalog of models, with traced encoding. A progressive Caesar cipher that encodes and decodes. Validators and test vectors for both.</td><td>A factory as the only way to build a machine; a narrower machine interface; Caesar's ready-made alphabets moved here from the server.</td></tr>
+    <tr><td><b>API</b></td><td>Settings CRUD, an encrypt endpoint, and routes per cipher type (<code>/api/v2/ciphers/{type}/…</code>) for the catalog and key-by-key typing. A list of the supported types, one keyed handler set per type, and one polymorphic setting shape. Enigma and Caesar are registered; <code>/api/encrypt</code> is Enigma-only.</td><td><code>/api/encrypt</code> handing its work to the Enigma handler; use cases moved out of the controllers. See the <a href="api.html">API page</a>.</td></tr>
+    <tr><td><b>Storage</b></td><td>One document shape per setting type, scoped by owner, with a revision number that refuses stale saves. Enigma settings in the older shape (rotors right to left) are upgraded as they're read.</td><td>A version number in every document, and document classes of their own, so any shape can be upgraded the same way.</td></tr>
+    <tr><td><b>UI</b></td><td>A shell, a Settings page that builds, tries and saves settings of any type, and a Messages page where each tab is a message started from a saved setting and kept on this device. One plug-in per cipher type supplies the configurator and the machine.</td><td>Automated accessibility checks, and more end-to-end scenarios: the 1941 message, a Caesar round trip, a phone-sized screen.</td></tr>
+    <tr><td><b>Guardrails</b></td><td>Lint and build with warnings as errors; unit, integration and end-to-end tests in CI. Numbered architecture rules in the repository's guides, and a review against them before each pull request, as advice.</td><td>Architecture tests that fail the build when a layer reaches where it shouldn't; frozen API contracts.</td></tr>
   </tbody>
 </table></div>
 
@@ -214,7 +219,7 @@ for each, including where today's code falls short.</p>
   <a class="card" href="ux.html"><h4>UX design →</h4><p>The shell, its pages and the cipher plug-ins, state management with Elf, component design, SOLID in Angular, and how the UI handles loading, errors and sign-in.</p></a>
 </div>
 
-<footer>Related: <a href="../ui/enigma-ui-plan.md">UI plan</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-models-reference.md">Enigma models reference</a></footer>
+<footer>Related: <a href="decisions.md">decisions</a> · <a href="pending.md">pending work</a> · <a href="../ui/enigma-ui-state.md">UI state design</a> · <a href="../ui/enigma-models-reference.md">Enigma models reference</a></footer>
 </div>
 <script src="arch.js"></script>
 </body>

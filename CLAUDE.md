@@ -205,6 +205,11 @@ the SPA and the API. See [infra/README.md](infra/README.md).
 - **Docs move with code.** A change to a pattern updates its rule in the
   matching guide and the today / partly / planned badges on the pages in
   [`docs/architecture/`](docs/architecture/).
+- **Open work is one list.**
+  [docs/architecture/pending.md](docs/architecture/pending.md) holds everything
+  the docs mark partly or planned and every known gap. Delete an item when it's
+  done, with its badge and its exception in the guide; add one when a review
+  finds a gap that isn't fixed in the same change.
 - **Reviews cite the rules.** [REVIEW.md](REVIEW.md) says how a change is
   reviewed against them, and the `architecture-reviewer` agent
   (`.claude/agents/`) does it adversarially: ask for it before opening a pull

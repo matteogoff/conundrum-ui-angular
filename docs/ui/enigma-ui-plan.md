@@ -1,8 +1,10 @@
 # Cipher UI: plan (Enigma and Caesar)
 
-Status: draft, 2026-12-03; revised 2026-12-18 for several cipher types (see [Multi-cipher revision](#multi-cipher-revision-2026-12-18)).
+Status: phases 1 to 5 are built (checked 2026-12-19). What is left of phase 6 is on the
+[pending work](../architecture/pending.md) list. First drafted 2026-12-03; revised 2026-12-18 for several cipher types
+(see [Multi-cipher revision](#multi-cipher-revision-2026-12-18)).
 Mockup: [`enigma-ui-mockup.html`](enigma-ui-mockup.html). Open it in a browser. Tick **Component map** in the header to see
-which planned component each region becomes. User guide for the planned UI (mock): [user-guide.md](user-guide.md).
+which component each region became. User guide: [user-guide.md](user-guide.md).
 
 ## Decisions so far
 
@@ -285,11 +287,12 @@ In the code the host is `type:host` and both libraries are `type:lib`; every tag
   screens; clicking a slot and then a rotor does.
 - **Changing a part sends only its name.** The server fills in the wirings from the model. `machine-parts.ts` keeps the
   setting valid on every change of model or reflector: the M4 gains its Greek wheel, and loses it to the UKW-D.
-- **New message** makes the setting the active cipher and opens Encrypt / Decrypt. It is off for Caesar until Phase 5,
-  because that page can't decrypt with a cipher that isn't reciprocal.
+- **New message** made the setting the active cipher and opened Encrypt / Decrypt, and was off for Caesar, because that
+  page couldn't decrypt with a cipher that isn't reciprocal. Phase 5 replaced both: it opens Messages with a message on
+  the setting, for either type.
 - **The Test panel** presses all its letters again on every change, from the setting's start. It shows what the server
   says about a setting that can't run yet, such as a UKW-D with 11 cables.
-- **The nav labels** stay until Phase 5, so that both pages are renamed at once.
+- **The nav labels** stayed until Phase 5, so that both pages were renamed at once.
 
 The generic page. Everything type-specific comes from the plug-in.
 
@@ -369,29 +372,35 @@ The generic page. The plug-in's machine view does the drawing; the page owns the
 
 ### Phase 6: tests and accessibility
 
-- **Server**: keyed-handler resolution, `GET /api/v2/ciphers`, polymorphic DTO round trips (discriminator anywhere in
-  the body), Caesar keys in both directions, 404 for an unknown type.
-- **Vitest**:
+**Status: partly built** (checked against the code 2026-12-19). What is left is marked **to do** below, and is on the
+[pending work](../architecture/pending.md) list.
+
+- **Server** (done): keyed-handler resolution, `GET /api/v2/ciphers`, polymorphic DTO round trips (discriminator anywhere
+  in the body), Caesar keys in both directions, 404 for an unknown type.
+- **Vitest** (done):
   - `CipherRegistry`: resolves and caches; an unknown type and a remote that fails to load both give unsupported.
   - Host components render a fake plug-in and relay its outputs.
-  - The start-state lock: locked after one letter, unlocked after Clear (done).
+  - The start-state lock: locked after one letter, unlocked after Clear.
   - Enigma plug-in: wheel keyboard handling and aria values; plugboard rules (no letter reused, max 13, unplug).
-  - Key queue and batching; workspace init (reload / fork / adopt); BroadcastChannel sync (done).
-  - Update the existing entry specs (done).
+  - Key queue and batching; workspace init (reload / fork / adopt); BroadcastChannel sync.
+  - Update the existing entry specs.
 - **Federation sharing**: no check needed. Every app's config comes from `federation.shared.mjs`, which lists
   `@conundrum/cipher-kit` and `@conundrum/shared-domain`. (A remote that bundled its own copy would get an empty registry
   and find no plug-ins, silently.)
 - **E2E**:
-  - `SettingsConfigPage`: a Caesar setting (done); plugboard-click and wheel steps.
-  - `MessagesPage`: an Enigma round trip, the start lock, Paste mode, reload, and closing with undo (done); the 1941
-    message; a Caesar encrypt → decrypt round trip.
-  - phone viewport.
-  - fix the UI suite's sign-in (BrowserHooks currently has no `X-Test-User` or MSAL state).
-- **Accessibility**:
+  - `SettingsConfigPage`: a Caesar setting, and an M4 built and tried before saving (done). **To do:** plugging cables by
+    clicking.
+  - `MessagesPage`: an Enigma round trip, the start lock (which turns a wheel), Paste mode, reload, and closing with
+    undo (done). **To do:** the 1941 message; a Caesar encrypt → decrypt round trip.
+  - **To do:** a phone viewport.
+  - The UI suite's sign-in (done): `CONUNDRUM_E2E_TEST_SIGN_IN=true` signs the browser in without Microsoft
+    (`TestSignIn.cs`).
+- **Accessibility** (built):
   - wheels are spinbuttons
   - the "Plugboard pairs" text field is the keyboard alternative to dragging cables
   - the tape is an `aria-live` region
   - honour `prefers-reduced-motion`
+  - **To do:** an automated check, and keyboard-only scenarios, so these stay true.
 
 ## Resolved questions
 
