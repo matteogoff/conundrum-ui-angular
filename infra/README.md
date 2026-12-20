@@ -8,7 +8,7 @@ accounts and state files.
 | --- | --- | --- | --- |
 | 1 | [`stacks/1-foundation`](stacks/1-foundation) | Resource group `rg-conundrum-<env>`, Log Analytics + Application Insights, Key Vault (RBAC), Cosmos DB for MongoDB (serverless, Mongo 7.0) + database, Linux App Service plan. Writes the Mongo connection string to Key Vault. | Persistent: holds the data |
 | 2 | [`stacks/2-identity`](stacks/2-identity) | Entra registrations: **API** (`api://<id>/Settings.ReadWrite`, v2 tokens), **Web** SPA (redirect `https://<site>/redirect`, pre-authorized for the API), **Test Automation** public client; **3 test accounts**. Writes the test settings to Key Vault. | Persistent-ish |
-| 3 | [`stacks/3-app`](stacks/3-app) | Container registry, the **App Service** site (container, system-assigned identity, AcrPull + Key Vault Secrets User), diagnostics to Log Analytics. | Disposable |
+| 3 | [`stacks/3-app`](stacks/3-app) | Container registry, the **App Service** site (container, system-assigned identity, AcrPull + Key Vault Secrets User), diagnostics to Log Analytics, and any [custom domains](#custom-domain) with their certificates. | Disposable |
 | – | [`stacks/local`](stacks/local) | Stand-alone, `dev` environment only: an **API** + **Web** SPA registration for a dev host at `https://localhost:50700`. No Azure resources. See [Local sign-in](#local-sign-in). | Persistent |
 
 ```
@@ -100,6 +100,32 @@ tag (Terraform ignores it). To roll back, run `az webapp config container set` w
 3. Apply the three stacks, then deploy (same commands as above, with `-Environment uat`).
 
 Environment names are 2–6 lowercase characters (they're part of the Key Vault name).
+
+### Custom domain
+
+The site answers on `https://<site>.azurewebsites.net`. To serve it on your own host name too
+(prod uses `conundrum.jagerlab.net`), with a free App Service managed certificate that Azure
+renews:
+
+1. Create two DNS records where the domain is hosted. DNS isn't managed by Terraform.
+
+   | Type | Name | Value |
+   | --- | --- | --- |
+   | CNAME | `<host>` (e.g. `conundrum`) | `<site>.azurewebsites.net` (stack 3's `web_app_name`) |
+   | TXT | `asuid.<host>` | `tf.ps1 -Environment prod -Stack app -Command output -ExtraArgs '-raw','custom_domain_verification_id'` |
+
+2. Add the origin to `extra_spa_origins` in `identity.tfvars` (`"https://conundrum.example.com"`)
+   and apply `identity`, so the SPA registration accepts sign-in there.
+3. Add the host name to `custom_domains` in `app.tfvars` (`"conundrum.example.com"`) and apply
+   `app`. It binds the host name, issues the certificate and turns on HTTPS for it. The apply fails
+   if the DNS records aren't visible yet, and warns if step 2 was skipped.
+
+The image needs no rebuild: the client's redirect path is relative, so it works on either host
+name. Managed certificates don't cover wildcard names.
+
+A host name that was first added in the portal can be adopted without re-issuing its certificate:
+add it to `custom_domains`, then import the binding, the certificate and the certificate binding
+(`terraform import`, or temporary `import` blocks) before applying.
 
 ### Tear down a non-prod environment
 

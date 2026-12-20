@@ -27,3 +27,14 @@ output "image_repository" {
   description = "Image repository the site runs."
   value       = var.image_repository
 }
+
+output "custom_domain_urls" {
+  description = "The site's custom domain URLs."
+  value       = [for domain in var.custom_domains : "https://${domain}"]
+}
+
+output "custom_domain_verification_id" {
+  description = "Value of the asuid.<host> TXT record that proves a custom domain's ownership."
+  value       = azurerm_linux_web_app.main.custom_domain_verification_id
+  sensitive   = true
+}
