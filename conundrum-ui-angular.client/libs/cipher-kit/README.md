@@ -12,7 +12,7 @@ the federated remote that exposes its plug-in.
 | `MessageStarter` | Opens a message on a saved setting, or re-keys one, with the start state from the plug-in |
 | `CipherConfiguratorHostComponent`, `CipherMachineHostComponent` | Render a plug-in's component for a setting or message of any type |
 | `LetterWheelComponent`, `KeyboardComponent`, `SegmentedComponent` | Building blocks more than one cipher uses |
-| `KEY_BOARD_STYLES` | Sizes the keyboard's keys to the width there is. A board that must line up with the keys, such as Enigma's lamps, uses the same styles. |
+| `KEY_BOARD_STYLES` | Sizes the keyboard's keys to the width there is. A board that must line up with the keys, such as a lampboard, uses the same styles. |
 | `styles/theme.css` | Design tokens and base styles, listed in every project's `styles` |
 
 An app sets it up with `provideCipherKit({ loadRemoteModule })`, passing in its own copy of the federation runtime's

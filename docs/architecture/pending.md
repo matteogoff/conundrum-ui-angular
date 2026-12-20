@@ -65,6 +65,8 @@ checked against the code on 2026-12-19.
   decrypt, a phone-sized screen, and plugging cables by clicking.
 - [ ] **Accessibility checks.** The parts are built (spin-button wheels, a tape that is read out, a text field beside the
   cables, reduced motion). Nothing checks them automatically, and there is no keyboard-only scenario.
+- [ ] **"This feature is currently unavailable" is announced** (U-19). `RemoteUnavailableComponent` in `app.routes.ts`
+  has no `role="alert"`.
 - [ ] Known limit, not scheduled: rotors can't be dragged on a touch screen. Clicking a slot and then a rotor works.
 
 ## Tests
@@ -91,7 +93,9 @@ scenarios, the accessibility checks) aren't repeated here.
 - [ ] **Server: a database that comes back.** `CipherSettingsInitializer` runs once. If the database was unreachable at
   start-up, the indexes and the preset templates aren't created until the next restart, and nothing says so after the
   first log line. Until then every API call answers 500, `api/encrypt` with a preset included, because signing a user
-  in to the API writes their record first. To decide: retry the initializer, and answer 503 for a store that is down.
+  in to the API writes their record first. A user first seen after such a start, while the templates are missing, is
+  recorded with no presets and never gets them. To decide: retry the initializer, and answer 503 for a store that is
+  down.
 - [ ] **Server: the edges of the Mongo repositories.** An update with no revision for a setting that is gone, deleting
   the templates, an empty batch, and two first requests that both try to insert the same user.
 - [ ] **Server: a token with no object id**, and the e-mail claim that `HttpContextCurrentUser` falls back to.
@@ -109,6 +113,16 @@ scenarios, the accessibility checks) aren't repeated here.
 - [ ] **Three proposals from the reviewer's first run, to decide:** a rule that a page which waits on
   `WorkspaceService` shows its failure and a retry; an addition to U-28 that specs outside the library don't write
   `conundrum.ws.*` keys; and the line in `.claude/agents/architecture-reviewer.md` that still mentions `master`.
+- [ ] **Five proposals from the review of 2026-12-19, to decide:**
+  - a server rule that an unreachable store doesn't stop the site, and that its error bodies name no host or
+    credential (X-9 can be read the other way);
+  - an addition to U-5 that only an app's `app.config.ts` imports the federation runtime's loader, and everything
+    else injects `REMOTE_MODULE_LOADER`;
+  - a client rule that a style a remote shares with a `cipher-kit` component is an exported constant of the library
+    (`KEY_BOARD_STYLES` is the first);
+  - whether X-4's "the words Enigma or Caesar" covers READMEs and comments in a shared library, or only code;
+  - a line in `REVIEW.md` on how this list relates to the guides' documented exceptions. Two items here are in no
+    guide: the missing `/api/v2` scenarios, and the `switch` in `Steppers.For`, which C-13 describes as the pattern.
 - [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`.
 - [ ] **The UI plan closes** when the scenarios and checks above are done (D-6). Until then it is the record of how the
   two pages were designed.
