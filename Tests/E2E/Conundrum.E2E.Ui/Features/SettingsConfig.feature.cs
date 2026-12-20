@@ -270,7 +270,7 @@ namespace Conundrum.E2E.Ui.Features
 #line hidden
 #line 32
     await testRunner.AndAsync("the saved settings list describes \"E2E Caesar\" as \"Map ABCDEFGHIJKLMNOPQRSTUVWXYZ" +
-                        " · Start A\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+                        " · Start D · Step 0\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
             await this.ScenarioCleanupAsync();

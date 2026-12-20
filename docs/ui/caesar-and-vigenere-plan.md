@@ -1,14 +1,14 @@
 # Caesar options and Vigenère: plan
 
-Status: **planned**, 2026-12-20. Phase 0 is built; nothing else is. The open steps are on the
+Status: **partly built**, 2026-12-20. Phases 0 and 1 are built; the rest is planned. The open steps are on the
 [pending work](../architecture/pending.md) list, and the choices behind them are decisions
 [D-7 and D-8](../architecture/decisions.md). The third new cipher, made of symbols, has
 [a plan of its own](glyph-cipher-plan.md).
 
 ## What we want
 
-Conundrum's Caesar can't do Caesar's own cipher. Its shift moves on by one before every letter, and nothing turns that
-off. This plan adds the common ciphers that replace one letter at a time, in two parts:
+Before this plan, Conundrum's Caesar couldn't do Caesar's own cipher. Its shift moved on by one before every letter, and
+nothing turned that off. This plan adds the common ciphers that replace one letter at a time, in two parts:
 
 1. **Caesar gets a `step`**: how far the shift moves before each letter. With 0 it stays put, which gives the classic
    Caesar, ROT13, Atbash, affine and keyword ciphers.
@@ -26,7 +26,7 @@ takes more than that, or uses another alphabet, it is another type.**
 | Atbash | The alphabet backwards | Caesar: reversed map, start A, step 0 |
 | Affine | `a·x + b` | Caesar: one map for each `a`, step 0; the start gives `b` |
 | Keyword, simple substitution | Any mixed alphabet | Caesar: that map, step 0 |
-| Trithemius, progressive | The shift grows | Caesar, as today: step 1. Other steps come with it. |
+| Trithemius, progressive | The shift grows | Caesar: step 1, or any other step |
 | Vigenère, Gronsfeld | The shift comes from a repeating word, or digits | `Vigenere` |
 | Beaufort, Variant Beaufort | Key minus letter, or letter minus key | `Vigenere` |
 | Autokey | A key word, then the message itself | `Vigenere` |
@@ -47,6 +47,9 @@ their own.
   Enigma's wheels need stayed behind, in the internal `Wirings`.
 
 ## Phase 1: Caesar `step`
+
+**Status: built** 2026-12-20. The text below is the plan as it was written. One thing was added: the strip of letters
+has a caption that says how to read it, because it shows the map before the shift.
 
 ### Core
 

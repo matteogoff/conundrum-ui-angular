@@ -117,7 +117,7 @@ Content-Type: application/json
 
 { "cipherSettingId": "{{create.response.body.$.id}}", "positions": "ADU", "input": "HEL" }
 
-### The Caesar catalog: ready-made alphabets
+### The Caesar catalog: ready-made ciphers and the affine alphabets
 GET {{host}}/api/v2/ciphers/caesar/catalog
 Authorization: Bearer {{token}}
 X-Test-User: {{testUser}}
@@ -136,6 +136,21 @@ Content-Type: application/json
   },
   "direction": "encrypt",
   "input": "HELLO"
+}
+
+### The classic Caesar: a step of 0 keeps the shift at D (ATTACK -> DWWDFN)
+POST {{host}}/api/v2/ciphers/caesar/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "type": "Caesar", "date": "2026-12-20", "name": "Draft", "bypassCharacters": " ",
+    "map": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "startingPosition": "D", "step": 0
+  },
+  "direction": "encrypt",
+  "input": "ATTACK"
 }
 
 ### Delete the created setting

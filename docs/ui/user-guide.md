@@ -29,7 +29,7 @@ Conundrum has two cipher types:
 - **Enigma** is **reciprocal**: the same setting, started from the same rotor positions, turns
   plaintext into ciphertext and ciphertext back into plaintext. Encrypting and decrypting are the
   same action. All that matters is that both ends start from the same key.
-- **Caesar** is **not reciprocal**. To read a Caesar message you switch the machine to
+- **Caesar** is usually **not reciprocal**. To read a Caesar message you switch the machine to
   **Decrypt**, with the same setting and start position as the sender. See
   [section 5](#5-using-a-caesar-setting).
 
@@ -329,39 +329,75 @@ paste and encode.
 
 ### 5.1 How Conundrum's Caesar works
 
-Conundrum's Caesar is a **progressive** Caesar. It substitutes each letter through a 26-letter
-alphabet, and the shift moves on by one **before every letter**. So the same letter encrypts
-differently each time it appears. With a plain A–Z alphabet and start position **A**, `HELLO`
-becomes `IGOPT`:
+A Caesar cipher moves every letter along the alphabet. Julius Caesar moved each one three places, so
+A becomes D and B becomes E. A new Caesar setting starts with that cipher, and `HELLO` becomes `KHOOR`:
+
+| Letter | H | E | L | L | O |
+| --- | --- | --- | --- | --- | --- |
+| Shift | 3 | 3 | 3 | 3 | 3 |
+| Becomes | K | H | O | O | R |
+
+Three things make up the key:
+
+- The **starting position** is the shift: A is 0, B is 1, and **D** is Caesar's 3.
+- The **map** is the alphabet the shifted letter is read from. With a mixed map, A to Z come out in
+  a mixed order.
+- The **step** says how far the shift moves before each letter. With **0** it never moves.
+
+**A shift that stays is easy to break.** There are only 25 shifts to try, and both Ls became O, so
+counting the most common letter gives it away. A mixed map stops the first attack but not the second.
+
+**A shift that moves** hides repeated letters. With step **1**, the plain map and start **A**, the
+shift grows by one **before every letter**, and `HELLO` becomes `IGOPT`:
 
 | Letter | H | E | L | L | O |
 | --- | --- | --- | --- | --- | --- |
 | Shift | 1 | 2 | 3 | 4 | 5 |
 | Becomes | I | G | O | P | T |
 
-The two Ls come out as O and P, so counting the most common letter, which breaks a plain Caesar
-cipher at once, no longer works by itself.
+Now the two Ls come out as O and P, so counting letters no longer works by itself. Johannes
+Trithemius described this in 1508 as a table, the *tabula recta*. His version leaves the first letter
+unshifted, and the **Trithemius** preset does the same by starting at **Z**, so the shift wraps round
+to nothing before the first letter. With it, `HELLO` becomes `HFNOS`.
 
-Julius Caesar's own cipher shifted every letter by the same three places. The moving shift came
-later: Johannes Trithemius described it in 1508 as a table, the *tabula recta*. His version leaves the
-first letter unshifted, and the **Trithemius** preset does the same by starting at **Z**, so the
-shift wraps round to nothing before the first letter. With it, `HELLO` becomes `HFNOS`.
-
-Because the shift keeps moving, encrypting the ciphertext again doesn't give the plaintext. To read
-a Caesar message, you **Decrypt** it with the same setting and the same start position.
+Encrypting the ciphertext again doesn't usually give the plaintext: `KHOOR` becomes `NKRRU`. To read a
+Caesar message, you **Decrypt** it with the same setting and the same start position. ROT13 and Atbash
+are exceptions. They undo themselves, so either direction reads them.
 
 ### 5.2 Create a Caesar setting
 
 In **Settings**, pick **Caesar** as the **Cipher type**. Fill in **Name** and **Summary**, then:
 
-- **Map**: the 26-letter alphabet. Each plaintext letter A–Z is paired with the letter below it in
-  the strip. Every letter must appear exactly once. Three ready-made ones set the map and the
-  starting position together: **Identity** (plain A–Z from A), **Trithemius** (plain A–Z from Z) and
-  **Reversed** (Z–A). **Random map** shuffles it.
-- **Starting position**: the letter the shift starts from. **A** means no shift before the first
-  letter moves it on.
+- **Map**: the 26-letter alphabet. Every letter must appear exactly once. Type it, or fill it with
+  one of the buttons below it. **Random map** shuffles it, and the others are ready-made ciphers that
+  set the map, the starting position and the step together:
+
+  | Button | What it does | `HELLO` becomes |
+  | --- | --- | --- |
+  | **Classic Caesar** | Shifts every letter by 3 | `KHOOR` |
+  | **ROT13** | Shifts every letter by 13 | `URYYB` |
+  | **Atbash** | Turns the alphabet round: A becomes Z | `SVOOL` |
+  | **Keyword (KRYPTOS)** | Starts the alphabet with a word | `ATEEH` |
+  | **Identity** | Moves a plain alphabet by one before every letter | `IGOPT` |
+  | **Trithemius** | The same, with the first letter unshifted | `HFNOS` |
+  | **Reversed** | Moves a reversed alphabet by one before every letter | `RTLKG` |
+
+- **Keyword**: type a word and the map becomes that word, each letter once, then the rest of the
+  alphabet. It changes only the map. For the plain keyword cipher, also set **Start** to **A** and
+  **Step** to **0**.
+- **Multiplier**: fills in the map of an **affine** cipher, and sets the step to 0. An affine cipher
+  numbers the letters from A = 0, multiplies by one number and adds another. The shift comes before
+  the map, so it is multiplied too: the number added is the multiplier times the start. For
+  `5x + 8`, pick **5** and start at **M**, because M is 12 and 5 × 12 = 60, which is 8 once you take
+  away two alphabets of 26. `AFFINECIPHER` becomes `IHHWVCSWFRCP`.
+- **Start**: the starting position, which is the shift before the first step.
+- **Step**: how far the shift moves before every letter, from 0 to 25.
 - **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
   don't move the shift on.
+
+The strip shows the alphabet over the map and marks the starting position. Encrypting at the mark
+turns A into the marked pair's lower letter, B into the next one, and so on. If the step isn't 0, the
+mark moves before the first letter.
 
 Try it in the **Test** panel, then choose **Save setting**.
 
@@ -371,7 +407,7 @@ Try it in the **Test** panel, then choose **Save setting**.
    (**+ New message**).
 2. Before the first letter, check the **Encrypt / Decrypt** switch is on **Encrypt**, and change the
    start position if you want to.
-3. Type the message. The alphabet strip highlights the current shift as it moves.
+3. Type the message. The alphabet strip marks the current position, which moves unless the step is 0.
 
 As with Enigma, the start position and the **Encrypt / Decrypt** switch lock after the first
 letter. **Clear** unlocks them.
@@ -380,9 +416,8 @@ letter. **Clear** unlocks them.
 
 1. Start a new message on the sender's Caesar setting.
 2. Switch to **Decrypt**, and set the same start position the sender used.
-3. Type or paste the ciphertext. With the plain alphabet and start **A**, `IGOPT` decrypts to
-   `HELLO`. Try it on **Encrypt** first: `IGOPT` becomes `JIRTY`, not `HELLO`, which is what "not
-   reciprocal" means.
+3. Type or paste the ciphertext. With **Classic Caesar**, `KHOOR` decrypts to `HELLO`. With
+   **Identity**, `IGOPT` does.
 
 ---
 
@@ -422,7 +457,7 @@ the Conundrum server, and they don't follow you to another browser or device.
 | Output is gibberish from the first letter | Wrong setting, wrong start position, or (Enigma) a wrong ring or plug | Check the setting's summary against the sender's, then **Clear** and set the right start positions |
 | First few letters right, then gibberish | An extra or missing letter, so the machine drifted | **Undo** back to the mistake, or **Clear** and retype |
 | Right for a stretch, then wrong until a point, then right again | An Enigma ring setting is off (the turnover happens at the wrong letter) | Fix the **Ring** wheels in **Settings**, then start a new message |
-| A Caesar message doesn't come back when you type the ciphertext | Caesar isn't reciprocal | Start a new message, switch to **Decrypt**, and type it again |
+| A Caesar message doesn't come back when you type the ciphertext | Caesar isn't usually reciprocal | Start a new message, switch to **Decrypt**, and type it again |
 | The wheels or the **Encrypt / Decrypt** switch won't move | The message already has letters, so its start positions are locked | **Clear** the message, then set them |
 | You can't change the rotors, rings or plugs on the Messages page | Those come from the setting | Edit the setting in **Settings**, then **Re-key this message** or start a new one |
 | A banner says the setting was edited | Someone (or you, in another tab) saved changes | **Re-key this message** to use the new key, or **Keep my copy** |

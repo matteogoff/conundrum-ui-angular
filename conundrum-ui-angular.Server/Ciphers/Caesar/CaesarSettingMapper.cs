@@ -19,7 +19,7 @@ namespace conundrum_ui_angular.Server.Ciphers.Caesar
             return valid;
         }
 
-        // There is only one stored shape so far.
+        // Nothing to do: a document from before there was a step is read with the model's default, 1.
         CipherSetting ICipherSettingMapper.Upgrade(CipherSetting setting) => setting;
 
         /// <summary>
@@ -36,7 +36,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Caesar
                 new string(setting.BypassCharacters.ToArray()),
                 setting.Map,
                 setting.StartingPosition.ToString(),
-                setting.Revision);
+                setting.Revision,
+                setting.Step);
         }
 
         /// <summary>
@@ -60,6 +61,7 @@ namespace conundrum_ui_angular.Server.Ciphers.Caesar
                 Map = dto.Map,
                 // Anything but one character becomes a value the validator refuses.
                 StartingPosition = dto.StartingPosition is { Length: 1 } start ? start[0] : default,
+                Step = dto.Step ?? CaesarMachineSetting.DefaultStep,
             };
 
             errors = CaesarSettingValidator.Validate(candidate);

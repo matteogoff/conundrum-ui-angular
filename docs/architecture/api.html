@@ -131,7 +131,7 @@ each route names its type in the URL. <b>Enigma</b> and <b>Caesar</b> are served
   <thead><tr><th style="width:38%">Route</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
-    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made alphabets, such as the identity.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made ciphers, such as ROT13, and the affine alphabets.</td></tr>
     <tr><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
     <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type. A saved setting keeps its type: a PUT that would change it answers 400.</td></tr>
     <tr><td><code>POST /api/encrypt</code></td><td>Enigma-only.</td></tr>
@@ -220,8 +220,8 @@ services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="
 </ul>
 
 <h3>Two bodies, side by side</h3>
-<p>The same route with two types. The first is the Caesar cipher on the plain alphabet. The shift moves on before each
-letter, so the two Ls of <code>HELLO</code> come out as O and P:</p>
+<p>The same route with two types. The first is the Caesar cipher on the plain alphabet. The setting has no
+<code>step</code>, which means 1: the shift moves on by one before each letter, so the two Ls of <code>HELLO</code> come out as O and P:</p>
 <pre><code><span class="c">// POST /api/v2/ciphers/Caesar/keys</span>
 { <span class="s">"setting"</span>: { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"date"</span>: <span class="s">"2026-12-19"</span>, <span class="s">"name"</span>: <span class="s">"Plain"</span>,
                <span class="s">"map"</span>: <span class="s">"ABCDEFGHIJKLMNOPQRSTUVWXYZ"</span>, <span class="s">"startingPosition"</span>: <span class="s">"A"</span> },
@@ -252,16 +252,21 @@ send the setting and where the machine stands, get back each step and where it s
 <code>BFX</code> with its next request, which is how the server gets by without remembering anything.</p>
 
 <h3>Caesar, as Core implements it</h3>
-<p>A Caesar setting is a 26-letter substitution <code>map</code> and a <code>startingPosition</code> (A is offset 0). The
-offset advances by one before every letter, so the same plaintext letter encrypts differently each time. With the
-plain alphabet that is the cipher Johannes Trithemius described in 1508, the <em>tabula recta</em>, except that his
+<p>A Caesar setting is a 26-letter substitution <code>map</code>, a <code>startingPosition</code> (A is offset 0) and a
+<code>step</code> from 0 to 25. The offset advances by the step before every letter. With a step of 0 it never moves:
+start from D on the plain alphabet and every letter shifts by three, as in Caesar's own cipher, so <code>HELLO</code>
+becomes <code>KHOOR</code>. Start from N and it is ROT13. Atbash is the reversed alphabet, and an affine cipher is one
+of twelve alphabets in the catalog.</p>
+<p>With a step of 1, the same plaintext letter encrypts differently each time. A setting that has no step means 1, so
+everything saved before the field existed still encrypts as it did (<a href="decisions.md">D-7</a>). With the plain
+alphabet that is the cipher Johannes Trithemius described in 1508, the <em>tabula recta</em>, except that his
 first letter isn't shifted. Start from Z instead of A and the offset wraps round to nothing before the first letter:
 <code>HELLO</code> becomes <code>HFNOS</code>, as it does in his table, not <code>IGOPT</code>. That is the catalog's
-“Trithemius” preset. The cipher is not reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
+“Trithemius” preset. Apart from a few settings such as ROT13
+and Atbash, the cipher is not reciprocal, so decrypting needs its own direction. Its identifiers were renamed from <code>Ceasar</code> to
 <code>Caesar</code> on 2026-12-18 (stored data didn't change). Core's
 validator checks that the map is a permutation and that no bypass character is a letter, and test vectors cover both
-directions. A <code>step</code> field, which lets the shift stay fixed as in
-Caesar's own cipher, is <a href="../ui/caesar-and-vigenere-plan.md">planned</a>.</p>
+directions.</p>
 
 <!-- ======================================================= SOLID -->
 <h2 id="solid">SOLID in the API</h2>
@@ -488,7 +493,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
     <span class="t">DateOnly</span> Date, <span class="k">int</span>? Revision, <span class="k">string</span>? BypassCharacters);
 
 <span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);
-<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition) : <span class="t">CipherSettingDto</span>(…);</code></pre>
+<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition, …, <span class="k">int</span>? Step = <span class="k">null</span>) : <span class="t">CipherSettingDto</span>(…);</code></pre>
 <ul>
   <li><b>Existing clients keep working.</b> The Enigma's fields didn't change on the wire, and a missing
   <code>type</code> still reads as <code>Enigma</code>. An unsupported one answers 400.</li>

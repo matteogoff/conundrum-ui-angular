@@ -17,13 +17,15 @@ namespace Conundrum.E2E.Ui.StepDefinitions
     {
         private readonly IPage _page;
         private readonly SettingsConfigPage _settings;
+        private readonly MessagesPage _messages;
         private readonly CipherSettingsApi _api;
         private readonly TestNames _names;
 
-        public SettingsConfigSteps(IPage page, SettingsConfigPage settings, CipherSettingsApi api, TestNames names)
+        public SettingsConfigSteps(IPage page, SettingsConfigPage settings, MessagesPage messages, CipherSettingsApi api, TestNames names)
         {
             _page = page;
             _settings = settings;
+            _messages = messages;
             _api = api;
             _names = names;
         }
@@ -59,7 +61,11 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         public Task WhenITypeInTheTestPanel(string letters) => _settings.TestInput.FillAsync(letters);
 
         [When("I start a new message with {string}")]
-        public Task WhenIStartANewMessageWith(string name) => _settings.NewMessageAsync(_names[name]);
+        public async Task WhenIStartANewMessageWith(string name)
+        {
+            await _settings.NewMessageAsync(_names[name]);
+            await _messages.WaitForMachineAsync(_names[name]);
+        }
 
         [When("I fill in a new setting:")]
         public async Task WhenIFillInANewSetting(Table fields)

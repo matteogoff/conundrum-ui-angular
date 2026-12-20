@@ -28,7 +28,8 @@ and incomplete elsewhere. Check every change for these:
 - **A model property** added or renamed without its class map in
   `MongoMappings.cs`, the DTO, the type's mapper, the model in the cipher's
   client remote, or a raised `VERSION` in `workspace.service.ts` when saved
-  messages hold the shape (X-6, X-8, U-11).
+  messages hold the shape (X-6, X-8, U-11). An optional field whose absence
+  keeps the old meaning doesn't raise it.
 - **Cipher-type code** outside `Ciphers/<Type>/`, `apps/cipher-<type>/` or the
   type's Core project (X-3, X-4, U-2).
 - **A new route** that isn't under `api/v2/`, or an owner-scoped one with no

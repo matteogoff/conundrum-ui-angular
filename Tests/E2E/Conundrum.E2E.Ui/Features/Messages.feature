@@ -14,6 +14,19 @@ Feature: Messages
     And I type the enciphered letters on the keyboard
     Then the tape reads "HELLO WORLD"
 
+  Scenario: A Caesar message is read back with Decrypt
+    Given I am on the Settings Config page
+    When I choose the cipher type "Caesar"
+    And I enter the name "E2E Classic"
+    And I save the setting
+    And I start a new message with "E2E Classic"
+    And I type "ATTACKATDAWN" on the keyboard
+    Then the tape reads "DWWDF NDWGD ZQ"
+    When I clear the message
+    And I switch the machine to "Decrypt"
+    And I type "DWWDFNDWGDZQ" on the keyboard
+    Then the tape reads "ATTAC KATDA WN"
+
   Scenario: The start can be set before the first letter only
     Given a cipher setting named "E2E Start" exists
     And I am on the Messages page

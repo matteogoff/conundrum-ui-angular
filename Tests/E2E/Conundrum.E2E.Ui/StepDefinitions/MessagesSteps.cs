@@ -49,6 +49,9 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         [When("I clear the message")]
         public Task WhenIClearTheMessage() => _messages.ClearAsync();
 
+        [When("I switch the machine to {string}")]
+        public Task WhenISwitchTheMachineTo(string direction) => _messages.Direction(direction).ClickAsync();
+
         [When("I turn the {string} up one letter")]
         public Task WhenITurnTheWheel(string slot) => _messages.Wheel(slot).PressAsync("ArrowUp");
 

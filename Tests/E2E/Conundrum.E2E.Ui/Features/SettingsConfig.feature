@@ -29,7 +29,7 @@ Feature: Settings Config
     And I enter the name "E2E Caesar"
     And I save the setting
     Then I see that "E2E Caesar" was saved
-    And the saved settings list describes "E2E Caesar" as "Map ABCDEFGHIJKLMNOPQRSTUVWXYZ · Start A"
+    And the saved settings list describes "E2E Caesar" as "Map ABCDEFGHIJKLMNOPQRSTUVWXYZ · Start D · Step 0"
 
   Scenario: Build and test an M4 before saving it
     Given I am on the Settings Config page

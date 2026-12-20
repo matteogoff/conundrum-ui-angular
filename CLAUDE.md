@@ -99,7 +99,7 @@ absence of planned work, only a change that makes it harder.
 
 | Change | Touches, in order |
 | --- | --- |
-| A model property (add or rename) | `Conundrum.Model` (Core repo) → `Persistence/MongoMappings.cs` → the DTO in `Models/` → the type's mapper in `Ciphers/<Type>/` → the model in the cipher's client remote → `WorkspaceService`'s `VERSION` if saved messages hold the shape → the docs. |
+| A model property (add or rename) | `Conundrum.Model` (Core repo) → `Persistence/MongoMappings.cs` → the DTO in `Models/` → the type's mapper in `Ciphers/<Type>/` → the model in the cipher's client remote → `WorkspaceService`'s `VERSION` if saved messages hold the shape, unless the property is optional and its absence keeps the old meaning (U-11) → the docs. |
 | A new cipher type | A Core project → the server's `Ciphers/<Type>/`, `Add<Type>()`, class map and `Dockerfile` → a client remote, both federation manifests, the host's `serve.dependsOn`, the `Dockerfile` build list and `/.vscode`. Each guide has the steps under "A new cipher type". |
 | A new Enigma model | A catalog entry and its historical vectors in Core. The server and client read the catalog, so neither changes. |
 | An API route or shape | The DTO and controller → the `.http` file → `CipherApiService` or the plug-in's model → the API E2E suite. |

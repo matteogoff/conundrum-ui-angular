@@ -68,7 +68,10 @@ under Structure.
   cipher's own model.
 - **U-4 No cipher maths** (X-2), cipher remotes included. `CipherGateway`
   stays abstract so a browser engine could sit behind it one day; until then
-  every transformation is a server call.
+  every transformation is a server call. A configurator may fill a form field
+  with a key the user could have typed, such as a shuffled or keyword alphabet
+  (D-7). The setting stores the result and Core validates it. Anything that
+  turns message text into other text is a server call.
 - **U-5 Federation singletons.** Every `federation.config.mjs` calls
   `federationConfig()` from `federation.shared.mjs`, and `loadRemoteModule`
   reaches `cipher-kit` through DI. *Violation:* an app with its own share
@@ -99,9 +102,12 @@ under Structure.
 - **U-11 Versioned local persistence.** `WorkspaceService` saves messages to
   localStorage per browser tab and account, and `SettingDraftRepository` keeps
   the unsaved Settings form in sessionStorage. A changed saved shape raises
-  `VERSION` in `workspace.service.ts`. *Violation:* browser storage used
+  `VERSION` in `workspace.service.ts`. An optional field whose absence keeps
+  the old meaning doesn't, as with Caesar's `step`: a raise would discard
+  everyone's open messages. *Violation:* browser storage used
   anywhere else (MSAL's own cache aside); a changed `Message` shape, or a
-  changed plug-in state, trace or procedure shape, with the same `VERSION`.
+  changed plug-in state, trace or procedure shape, with the same `VERSION`,
+  unless it only adds such a field.
 - **U-12 Container and presentational.** A page and its own components fetch,
   hold state and decide. Plug-in parts and `cipher-kit` components take signal
   inputs and emit events; the one service a plug-in part may inject is

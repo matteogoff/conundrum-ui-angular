@@ -11,7 +11,7 @@ which component each region became. User guide: [user-guide.md](user-guide.md).
 | Topic | Decision |
 | --- | --- |
 | Visual style | Modern and flat, dark theme, driven by CSS custom properties (no UI library) |
-| Cipher types | **Enigma** and **Caesar** (Core's progressive variant). New types are added as a server handler plus a client remote, with no change to the shell. |
+| Cipher types | **Enigma** and **Caesar** (a fixed or a moving shift). New types are added as a server handler plus a client remote, with no change to the shell. |
 | Machine models | Enigma I (with UKW-D and Uhr), M3, M4, Enigma D, K, Swiss-K, Railway (physical and Bletchley wirings), Zählwerk G31/A28, G-312, G-260, Enigma T. Wirings, stepping rules and test vectors: [enigma-models-reference.md](enigma-models-reference.md) |
 | Engine accuracy | Make `Conundrum.Core` historically accurate. Existing stored settings may change ciphertext; rotor storage order switches to left→right with a document migration |
 | Where encryption runs | On the server only, through Core. A browser engine is on hold (R2). |
@@ -24,7 +24,7 @@ which component each region became. User guide: [user-guide.md](user-guide.md).
 
 The mockup (v3) shows the Settings and Messages pages with Enigma and Caesar plug-ins, the Test panel and the start
 lock. Its Enigma demo engine passes every tier A/B vector in the reference, including the Uhr, UKW-D, G-312 and Tirpitz
-messages; its Caesar demo engine matches Core and round-trips from every start.
+messages; its Caesar demo engine matches Core with a step of 1, the only one it has, and round-trips from every start.
 
 ## Multi-cipher revision (2026-12-18)
 
@@ -72,14 +72,14 @@ also listed under [Resolved questions](#resolved-questions).
 
 ## The Caesar cipher (as Core implements it)
 
-- A setting is a 26-letter substitution `map` and a `startingPosition` (a letter A–Z; A is offset 0).
-- The offset **advances by one before every letter**, so the same plaintext letter encrypts differently each time. This
-  is a progressive Caesar, not the classic fixed shift.
-- It is **not reciprocal**: encrypting the ciphertext again doesn't give the plaintext. Decrypting needs its own
+- A setting is a 26-letter substitution `map`, a `startingPosition` (a letter A–Z; A is offset 0) and a `step` from 0
+  to 25.
+- The offset **advances by `step` before every letter**. With 0 it stays fixed, as in Caesar's own cipher. With 1, which
+  a setting without a `step` means, the same plaintext letter encrypts differently each time.
+- In general it is **not reciprocal**: encrypting the ciphertext again doesn't give the plaintext. Decrypting needs its own
   direction, so the Caesar machine view has an **Encrypt / Decrypt** switch, and Core gains a `Decode`.
-- Classic shift, keyword alphabets, ROT13 and Atbash are planned in the
-  [Caesar and Vigenère plan](caesar-and-vigenere-plan.md), with a `step` field rather than a `variant`
-  ([D-7](../architecture/decisions.md)).
+- The classic shift, ROT13, Atbash and keyword alphabets are presets
+  ([Caesar and Vigenère plan](caesar-and-vigenere-plan.md), [D-7](../architecture/decisions.md)).
 
 ## Where we are today (gaps)
 
@@ -143,7 +143,7 @@ wheel positions, and the response returns each step with its trace. Details: the
   `remote` is the federation remote name. The host's federation manifest maps it to a URL per environment, so the server
   never knows where the client is deployed.
 - **Keyed handlers** (Q23), registered once per type and resolved by the route's `{type}`:
-  - `ICipherCatalogProvider`: the type's reference data (Enigma: models, rotors, reflectors, Uhr table; Caesar: presets).
+  - `ICipherCatalogProvider`: the type's reference data (Enigma: models, rotors, reflectors, Uhr table; Caesar: presets and affine alphabets).
   - `ICipherKeysHandler`: runs a batch of key presses through Core and returns the steps.
   - `ICipherSettingMapper`: converts a setting of that type between its JSON and domain shapes, and validates it before
     save or use with Core's validator for that type. (Planned as a separate `ICipherSettingValidator`; mapping and
@@ -315,8 +315,8 @@ The generic page. Everything type-specific comes from the plug-in.
   model: a fixed list, settable with ring and position wheels, or UKW-D with its own 24-socket board in GAF labels.
 - **Plugboard**: Random 10 and Clear buttons, plus a counter; an Uhr toggle with a 00–39 dial and numbered 1a/1b plugs.
 
-**Caesar configurator**: the 26-letter map (with Identity and Random buttons and an A–Z strip showing each pairing),
-the starting position as a letter wheel, and the bypass characters.
+**Caesar configurator**: the 26-letter map (with preset and Random buttons, a keyword box and a multiplier list that fill it,
+and an A–Z strip showing each pairing), the starting position as a letter wheel, the step, and the bypass characters.
 
 **Keep the E2E and spec contract**: the heading "Cipher Settings Config"; the labels "Name", "Summary", "Starting
 positions" and "Plugboard pairs" (the Enigma text inputs stay and sync both ways with the wheels and the plugboard); "Save
@@ -392,7 +392,7 @@ The generic page. The plug-in's machine view does the drawing; the page owns the
   - `SettingsConfigPage`: a Caesar setting, and an M4 built and tried before saving (done). **To do:** plugging cables by
     clicking.
   - `MessagesPage`: an Enigma round trip, the start lock (which turns a wheel), Paste mode, reload, and closing with
-    undo (done). **To do:** the 1941 message; a Caesar encrypt → decrypt round trip.
+    undo, and a Caesar encrypt → decrypt round trip (done). **To do:** the 1941 message.
   - **To do:** a phone viewport.
   - The UI suite's sign-in (done): `CONUNDRUM_E2E_TEST_SIGN_IN=true` signs the browser in without Microsoft
     (`TestSignIn.cs`).

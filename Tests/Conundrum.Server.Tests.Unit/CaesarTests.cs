@@ -16,10 +16,11 @@ namespace Conundrum.Server.Tests.Unit
             var catalog = Assert.IsType<CaesarCatalogDto>(new CaesarCatalogProvider().GetCatalog());
 
             // Assert
-            Assert.Contains(catalog.Presets, p => p is { Name: "Identity", Map: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", StartingPosition: "A" });
+            Assert.Contains(catalog.Presets, p => p is { Name: "Identity", Map: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", StartingPosition: "A", Step: 1 });
+            Assert.Contains(catalog.Multipliers, m => m is { Multiplier: 5, Map: "AFKPUZEJOTYDINSXCHMRWBGLQV" });
             Assert.All(catalog.Presets, p =>
             {
-                var dto = new CaesarSettingDto(null, default, null, p.Name, p.Description, null, p.Map, p.StartingPosition);
+                var dto = new CaesarSettingDto(null, default, null, p.Name, p.Description, null, p.Map, p.StartingPosition, Step: p.Step);
                 Assert.True(CaesarSettingMapper.TryToDomain(dto, out _, out var errors), string.Join(" ", errors));
             });
         }
@@ -28,7 +29,7 @@ namespace Conundrum.Server.Tests.Unit
     public class CaesarSettingMapperTests
     {
         private static CaesarSettingDto Dto() => new("665f1c2e9b1d4a3f2c8e7a10", new DateOnly(2026, 12, 18), "Caesar", "Keyword", "A summary", " -",
-            "KRYPTOSABCDEFGHIJLMNQUVWXZ", "K", 4);
+            "KRYPTOSABCDEFGHIJLMNQUVWXZ", "K", 4, 0);
 
         [Fact]
         public void RoundTrip_KeepsEveryField()
@@ -57,6 +58,17 @@ namespace Conundrum.Server.Tests.Unit
             Assert.Equal(1, setting.Revision);
         }
 
+        [Fact]
+        public void TryToDomain_NoStep_MeansOne()
+        {
+            // Act: a client or a saved message from before there was a step
+            Assert.True(CaesarSettingMapper.TryToDomain(Dto() with { Step = null }, out var setting, out _));
+
+            // Assert
+            Assert.Equal(1, setting.Step);
+            Assert.Equal(1, CaesarSettingMapper.ToDto(setting).Step);
+        }
+
         public static TheoryData<CaesarSettingDto, string> Invalid => new()
         {
             { Dto() with { Type = "Enigma" }, "Type must be" },
@@ -66,6 +78,7 @@ namespace Conundrum.Server.Tests.Unit
             { Dto() with { StartingPosition = "" }, "Starting position must" },
             { Dto() with { StartingPosition = "AB" }, "Starting position must" },
             { Dto() with { StartingPosition = null! }, "Starting position must" },
+            { Dto() with { Step = 26 }, "Step must" },
             { Dto() with { BypassCharacters = " X" }, "Bypass characters must not" },
         };
 
@@ -137,6 +150,19 @@ namespace Conundrum.Server.Tests.Unit
 
             // Assert
             Assert.Equal(output, Output(first) + Output(second));
+        }
+
+        [Theory]
+        [InlineData("encrypt", "attack at dawn", "DWWDFN DW GDZQ")]
+        [InlineData("decrypt", "dwwdfn dw gdzq", "ATTACK AT DAWN")]
+        public async Task Press_StepZero_KeepsTheShiftInBothDirections(string direction, string input, string output)
+        {
+            // Act
+            var body = Response(await PressAsync(new CaesarKeysRequest { Setting = Identity("D") with { Step = 0 }, Direction = direction, Input = input }));
+
+            // Assert
+            Assert.Equal(output, Output(body));
+            Assert.All(body.Steps, s => Assert.Equal('D', s.Position));
         }
 
         [Fact]
