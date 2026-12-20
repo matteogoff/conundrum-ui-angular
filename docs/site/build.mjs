@@ -53,7 +53,7 @@ const pages = [
   },
   {
     src: 'ui/caesar-and-vigenere-plan.md', nav: 'Caesar plan', title: 'Caesar options and Vigenère plan', group: 'Where it is going',
-    blurb: 'Which classical cipher goes where, a step that gives the classic Caesar, ROT13 and Atbash, and a Vigenère type. Planned, with test vectors.',
+    blurb: 'Which classical cipher goes where, a step that gives the classic Caesar, ROT13 and Atbash (built), and a Vigenère type (planned). With test vectors.',
   },
   {
     src: 'ui/glyph-cipher-plan.md', nav: 'Glyph plan', title: 'Glyph cipher plan', group: 'Where it is going',

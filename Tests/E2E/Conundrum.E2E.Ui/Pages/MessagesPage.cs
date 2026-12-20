@@ -39,6 +39,12 @@ namespace Conundrum.E2E.Ui.Pages
         public ILocator Wheel(string slot) => _page.GetByRole(AriaRole.Spinbutton, new() { Name = $"{slot} position" });
 
         /// <summary>
+        /// A choice of the Encrypt / Decrypt switch, which a machine has when it doesn't decode its own output.
+        /// </summary>
+        public ILocator Direction(string name) =>
+            _page.GetByLabel("Direction").GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+
+        /// <summary>
         /// Navigates to the page and waits for the federated remote to render.
         /// </summary>
         public async Task OpenAsync()
@@ -54,7 +60,16 @@ namespace Conundrum.E2E.Ui.Pages
         {
             await _page.GetByRole(AriaRole.Button, new() { Name = "New message" }).ClickAsync();
             await _page.Locator("app-new-message").GetByRole(AriaRole.Button).Filter(new() { HasText = setting }).ClickAsync();
-            await Expect(Tab(setting)).ToHaveAttributeAsync("aria-selected", "true");
+            await WaitForMachineAsync(setting);
+        }
+
+        /// <summary>
+        /// Waits until the message titled <paramref name="title"/> is open and its machine takes keys. Letters typed
+        /// before that are lost.
+        /// </summary>
+        public async Task WaitForMachineAsync(string title)
+        {
+            await Expect(Tab(title)).ToHaveAttributeAsync("aria-selected", "true");
             await Expect(_page.Locator("cipher-keyboard")).ToBeVisibleAsync();
         }
 

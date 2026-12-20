@@ -15,6 +15,9 @@ namespace conundrum_ui_angular.Server.Models
     /// on. <c>"A"</c> is no shift.</param>
     /// <param name="Revision">The edit count, starting at 1. Send back the revision you loaded when saving: a stale one
     /// is refused with 409. Ignored on create.</param>
+    /// <param name="Step">How many letters the alphabet moves on before each letter, from 0 to 25. 0 is the classic
+    /// Caesar, whose shift stays at the starting position. Omitted means 1, also when saving over a setting that has
+    /// another step.</param>
     public record CaesarSettingDto(
         string? Id,
         DateOnly Date,
@@ -24,6 +27,7 @@ namespace conundrum_ui_angular.Server.Models
         string? BypassCharacters,
         string Map,
         string StartingPosition,
-        int? Revision = null)
+        int? Revision = null,
+        int? Step = null)
         : CipherSettingDto(Id, Date, Type, Name, Summary, BypassCharacters, Revision);
 }

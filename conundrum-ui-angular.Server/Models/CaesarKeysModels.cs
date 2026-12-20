@@ -46,7 +46,7 @@ namespace conundrum_ui_angular.Server.Models
     /// </summary>
     /// <param name="Input">The key pressed.</param>
     /// <param name="Output">The letter it became (the key itself for a bypass character).</param>
-    /// <param name="Position">The position letter after this key. It moves on before each letter, so this is the shift
-    /// the letter was encoded with.</param>
+    /// <param name="Position">The position letter after this key. It moves on by the setting's step before each
+    /// letter, so this is the shift the letter was encoded with.</param>
     public record CaesarKeyStepDto(char Input, char Output, char Position);
 }

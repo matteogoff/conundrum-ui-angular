@@ -125,9 +125,13 @@ namespace Conundrum.Server.Tests.Integration
             var catalog = await JsonAsync(await _client.GetAsync("/api/v2/ciphers/caesar/catalog"));
 
             // Assert: the response shape clients depend on
-            var identity = catalog.GetProperty("presets")[0];
-            Assert.Equal(new[] { "description", "map", "name", "startingPosition" }, identity.EnumerateObject().Select(p => p.Name).Order());
-            Assert.Equal("Identity", identity.GetProperty("name").GetString());
+            var classic = catalog.GetProperty("presets")[0];
+            Assert.Equal(new[] { "description", "map", "name", "startingPosition", "step" }, classic.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal("Classic Caesar", classic.GetProperty("name").GetString());
+            Assert.Equal(0, classic.GetProperty("step").GetInt32());
+            var multipliers = catalog.GetProperty("multipliers");
+            Assert.Equal(12, multipliers.GetArrayLength());
+            Assert.Equal(new[] { "map", "multiplier" }, multipliers[0].EnumerateObject().Select(p => p.Name).Order());
         }
 
         [Fact]
@@ -197,7 +201,7 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Equal(" ", raw["bypassCharacters"][0].AsString);
             var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
             Assert.Equal(
-                new[] { "bypassCharacters", "date", "id", "map", "name", "revision", "startingPosition", "summary", "type" },
+                new[] { "bypassCharacters", "date", "id", "map", "name", "revision", "startingPosition", "step", "summary", "type" },
                 fetched.EnumerateObject().Select(p => p.Name).Order());
 
             // Assert: it is listed next to the two Enigma preset copies
@@ -223,14 +227,38 @@ namespace Conundrum.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Settings_CaesarStep_IsStored_AndADocumentWithoutOneMovesOnByOne()
+        {
+            // Arrange
+            var body = Caesar.Replace("\"startingPosition\": \"A\"", "\"startingPosition\": \"D\", \"step\": 0");
+            var created = await JsonAsync(await PostAsync("/api/ciphersettings", $$"""{ {{body}} }"""));
+            var id = created.GetProperty("id").GetString()!;
+            var document = new BsonDocument("_id", ObjectId.Parse(id));
+            async Task<string> TypeAsync(string direction, string input) => Output(await JsonAsync(
+                await PostAsync("/api/v2/ciphers/caesar/keys", $$"""{ "cipherSettingId": "{{id}}", "direction": "{{direction}}", "input": "{{input}}" }""")));
+
+            // Act & Assert: the classic cipher, there and back
+            Assert.Equal(0, (await _fixture.Ciphers.Find(document).SingleAsync())["step"].AsInt32);
+            Assert.Equal("DWWDFN", await TypeAsync("encrypt", "ATTACK"));
+            Assert.Equal("ATTACK", await TypeAsync("decrypt", "DWWDFN"));
+
+            // Act & Assert: a document from before there was a step. From D the shifts are 4, 5, 6, 7 and 8.
+            await _fixture.Ciphers.UpdateOneAsync(document, new BsonDocument("$unset", new BsonDocument("step", "")));
+            Assert.Equal(1, (await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"))).GetProperty("step").GetInt32());
+            Assert.Equal("LJRSW", await TypeAsync("encrypt", "HELLO"));
+        }
+
+        [Fact]
         public async Task Settings_CaesarInvalidOrIncomplete_ReturnsValidationProblem()
         {
             // Act
             var invalid = await PostAsync("/api/ciphersettings", $$"""{ {{Caesar.Replace("XYZ", "XYY")}} }""");
+            var badStep = await PostAsync("/api/ciphersettings", $$"""{ {{Caesar}}, "step": 26 }""");
             var incomplete = await PostAsync("/api/ciphersettings", """{ "type": "Caesar", "date": "2026-12-18", "name": "No map" }""");
 
             // Assert
             Assert.Contains("setting", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, invalid)));
+            Assert.Contains("setting", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, badStep)));
             await AssertProblemAsync(HttpStatusCode.BadRequest, incomplete);
         }
 

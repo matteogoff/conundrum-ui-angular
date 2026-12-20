@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import {
   CipherMachineMessage,
   CipherMachineView,
@@ -8,7 +8,7 @@ import {
   SegmentedComponent,
 } from '@conundrum/cipher-kit';
 import { AlphabetStripComponent } from './components/alphabet-strip.component';
-import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
+import { CaesarCatalog, CaesarSetting, CaesarState, stepOf } from './models/caesar';
 
 /** The Caesar machine: its position, which way it runs, the alphabet and the keys. */
 @Component({
@@ -33,14 +33,14 @@ import { CaesarCatalog, CaesarSetting, CaesarState } from './models/caesar';
       />
     </div>
 
-    <caesar-alphabet-strip [map]="message().key.map" [current]="message().state.position" />
+    <caesar-alphabet-strip [map]="message().key.map" [current]="message().state.position" [step]="step()" />
 
     @if (typing()) {
       <p>
         @if (message().lastStep; as step) {
           <b>{{ step.input }}</b> became <b>{{ step.output }}</b>
         } @else {
-          The alphabet moves on by one before every letter.
+          {{ movement() }}
         }
       </p>
       <cipher-keyboard [rows]="rows" [extra]="message().key.bypassCharacters" (press)="press.emit($event)" />
@@ -66,6 +66,11 @@ export class CaesarMachineComponent implements CipherMachineView<CaesarSetting, 
 
   protected readonly rows = ['ABCDEFGHI', 'JKLMNOPQR', 'STUVWXYZ'];
   protected readonly directions = DIRECTIONS;
+  protected readonly step = computed(() => stepOf(this.message().key));
+  protected readonly movement = computed(() => {
+    const step = this.step();
+    return step === 0 ? 'The alphabet stays where it is.' : `The alphabet moves on by ${step === 1 ? 'one' : step} before every letter.`;
+  });
 
   protected change(change: Partial<CaesarState>): void {
     this.setStart.emit({ ...this.message().startState, ...change });

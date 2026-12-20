@@ -55,8 +55,8 @@ checked against the code on 2026-12-19.
 - [ ] **Angular lint for the host's `src/`.** It is linted with the root config only, which has no Angular or template
   rules.
 - [ ] **Lint restrictions** for U-8, U-9, U-11, U-16 and U-28, which are checked by review today.
-- [ ] **End-to-end scenarios** still on the UI plan's list: the 1941 message with its message key, a Caesar encrypt then
-  decrypt, a phone-sized screen, and plugging cables by clicking.
+- [ ] **End-to-end scenarios** still on the UI plan's list: the 1941 message with its message key, a phone-sized
+  screen, and plugging cables by clicking.
 - [ ] **Accessibility checks.** The parts are built (spin-button wheels, a tape that is read out, a text field beside the
   cables, reduced motion). Nothing checks them automatically, and there is no keyboard-only scenario.
 - [ ] **"This feature is currently unavailable" is announced** (U-19). `RemoteUnavailableComponent` in `app.routes.ts`
@@ -102,10 +102,9 @@ scenarios, the accessibility checks) aren't repeated here.
 
 ## New ciphers
 
-Planned. The groundwork in Core is done. The plans have the detail: [Caesar and Vigenère](../ui/caesar-and-vigenere-plan.md) and
+Planned. The groundwork in Core and Caesar's `step` are done. The plans have the detail: [Caesar and Vigenère](../ui/caesar-and-vigenere-plan.md) and
 [glyphs](../ui/glyph-cipher-plan.md).
 
-- [ ] **Caesar gets a `step`** (D-7), with presets for the classic Caesar, ROT13, Atbash, keyword and affine ciphers.
 - [ ] **A plug-in can supply its symbols, their font and their spoken names** (U-17, U-29). Glyphs need it.
 - [ ] **The `Glyph` type** (D-9): one symbol for each letter, in fonts that ship with the app.
 - [ ] **The `Vigenere` type** (D-8): Vigenère, Gronsfeld, Beaufort, Variant Beaufort and Autokey.
@@ -128,15 +127,17 @@ Planned. The groundwork in Core is done. The plans have the detail: [Caesar and 
   - whether X-4's "the words Enigma or Caesar" covers READMEs and comments in a shared library, or only code;
   - a line in `REVIEW.md` on how this list relates to the guides' documented exceptions. Two items here are in no
     guide: the missing `/api/v2` scenarios, and the `switch` in `Steppers.For`, which C-13 describes as the pattern.
-- [ ] **Four proposals from the review of 2026-12-20, to decide:**
-  - a line in U-4 that a configurator may fill a form field with a key the user could have typed, such as a shuffled or
-    keyword alphabet (D-7). Caesar's `step` needs it first;
+- [ ] **Five proposals from the reviews of 2026-12-20, to decide:**
   - a line in U-17 that an optional plug-in member needs no change in the existing remotes, but needs made-up plug-ins in
     the specs with it and without it. The glyph plan needs it first;
   - C-13 asks every catalog record for a string-constant id, and should ask only for one that a setting stores. Caesar's
     presets and Enigma's wheels have none;
-  - C-14 says "the catalog", and the server now reads two.
-- [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`.
+  - C-14 says "the catalog", and the server now reads two;
+  - U-11's exception for an optional field should also ask that code from before the field passes it through unchanged,
+    for a browser tab still running the old version. Caesar's `step` does;
+  - X-2 bans cipher maths in any TypeScript file, and should point to what U-4 allows a configurator.
+- [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`. The first needs the rule that a step
+  which leads to another page waits for that page.
 - [ ] **The UI plan closes** when the scenarios and checks above are done (D-6). Until then it is the record of how the
   two pages were designed.
 - [ ] The [architecture review](https://claude.ai/artifact/VD2VercL79vvwqEr2S8YJE) of 2026-12-19 still shows the first

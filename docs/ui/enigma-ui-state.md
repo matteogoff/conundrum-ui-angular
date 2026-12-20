@@ -31,7 +31,7 @@ with the cipher's plug-in.
 | `workspace` | shared-domain | browser tab | `localStorage['conundrum.ws.<wsId>']` | Messages in tab order, the active message and the last-used setting id |
 | `settingDraft` | shared-domain | browser tab | `sessionStorage['conundrum.settingDraft']` | The setting in the Settings page's form |
 | `CipherRegistry` | cipher-kit | browser tab | nothing | The `GET /api/v2/ciphers` list and each type's load status. Signals in the service, not an Elf store: nothing else writes them. |
-| `HttpCipherGateway` | cipher-kit | browser tab | nothing: in memory, so a new version of the server is never read through an old catalog | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
+| `HttpCipherGateway` | cipher-kit | browser tab | nothing: in memory, and fetched again on each page load. The browser's own cache may answer for up to an hour, so a plug-in must cope with a catalog from just before an update | One entry per type from `GET /api/v2/ciphers/{type}/catalog`, kept as `unknown`; the plug-in reads it |
 
 **Transient UI state is not stored in Elf.** The held key, the lit lamp, a plugboard drag, the text in Paste mode and the
 closed message that can still be brought back are component `signal`s. None of them should survive a reload.

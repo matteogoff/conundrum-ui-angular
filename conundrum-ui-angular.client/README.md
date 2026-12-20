@@ -39,8 +39,8 @@ serves the built client in production.
   - `cipherEnigma` — every model in the catalog with its rotors, reflector (the
     UKW-D too), plugboard and Uhr; lampboard, signal path and the wartime message-key
     procedure.
-  - `cipherCaesar` — the substitution map with presets, and an Encrypt / Decrypt
-    switch.
+  - `cipherCaesar` — the substitution map with presets, a keyword and a multiplier
+    to fill it, how far the shift moves, and an Encrypt / Decrypt switch.
 - **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
   that finds plug-ins, the gateway that runs ciphers on the server, the components
   that host a plug-in, and the design tokens. Details: its

@@ -92,7 +92,7 @@ alphabet in the browser.
   it.
 - **Replaces** answers 16 and 21 of the UI plan's resolved questions
   (progressive only, and a `variant` field).
-- **Still to do:** all of it. See the
+- **Done** on the same day. See the
   [Caesar and Vigenère plan](../ui/caesar-and-vigenere-plan.md).
 
 ## D-8 A cipher that needs more than a position letter is its own type (2026-12-20)
