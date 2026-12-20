@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { describeApiError } from './api-error';
+import { DescribedError, describeApiError } from './api-error';
 
 describe('describeApiError', () => {
   it('joins ValidationProblemDetails messages', () => {
@@ -28,5 +28,9 @@ describe('describeApiError', () => {
 
   it('falls back for anything else', () => {
     expect(describeApiError(new Error('network'), 'Failed.')).toBe('Failed.');
+  });
+
+  it('shows a message that was written for the user', () => {
+    expect(describeApiError(new DescribedError("Cipher type 'X' isn't supported."), 'Failed.')).toBe("Cipher type 'X' isn't supported.");
   });
 });

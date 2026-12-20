@@ -78,8 +78,9 @@ absence of planned work, only a change that makes it harder.
 
 - **The server needs a MongoDB connection string.** Cipher settings live in a
   document DB (local MongoDB via `docker compose up -d mongo` on :27018, or Azure
-  Cosmos DB for MongoDB). `VaultUri` is optional: when set (the run profiles set
-  it) Key Vault is loaded with `DefaultAzureCredential`. User secrets override
+  Cosmos DB for MongoDB). `VaultUri` is optional: when set (a deployed site sets
+  it; the local run profiles don't) Key Vault is loaded with
+  `DefaultAzureCredential`. User secrets override
   `appsettings.Development.json` — check them before assuming which DB you hit.
 - **The API requires Entra ID sign-in.** Every `/api` call needs a bearer token,
   and settings are scoped to the caller (`ownerUserId`). The server won't start
@@ -196,8 +197,9 @@ the SPA and the API. See [infra/README.md](infra/README.md).
   `npm install` without a lockfile crashes; use `npx npm@11 install` to change
   deps).
 - **Branches:** the default branch is `main` in both repos, and changes reach it
-  by pull request. Here, work on a feature branch; in Core, work on `dev`.
-  (`origin/master` in this repo is stale.) Commit only when asked.
+  by pull request. Work on `dev` in both repos, or on a short-lived branch cut
+  from it. `dev` is long-lived: keep it when its pull request merges, and bring
+  it up to `main` before starting the next change. Commit only when asked.
 - **Prefer the extensible design.** The app is a demo of complex software
   design, so when a shortcut and a seam both work, build the seam (X-3, X-4).
 - **Docs move with code.** A change to a pattern updates its rule in the

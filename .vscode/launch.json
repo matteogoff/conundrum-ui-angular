@@ -19,8 +19,7 @@
       "stopAtEntry": false,
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ASPNETCORE_URLS": "https://localhost:7020;http://localhost:5080",
-        "VaultUri": "https://conundrumkvdev.vault.azure.net/"
+        "ASPNETCORE_URLS": "https://localhost:7020;http://localhost:5080"
       },
       "serverReadyAction": {
         "action": "openExternally",
@@ -43,8 +42,7 @@
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ASPNETCORE_URLS": "https://localhost:7020;http://localhost:5080",
-        "ASPNETCORE_HOSTINGSTARTUPASSEMBLIES": "Microsoft.AspNetCore.SpaProxy",
-        "VaultUri": "https://conundrumkvdev.vault.azure.net/"
+        "ASPNETCORE_HOSTINGSTARTUPASSEMBLIES": "Microsoft.AspNetCore.SpaProxy"
       },
       "serverReadyAction": {
         "action": "openExternally",

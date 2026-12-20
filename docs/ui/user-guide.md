@@ -381,7 +381,7 @@ Each message tab has these controls:
 | **Copy output** | Copies the output groups to the clipboard. |
 | **Clear** | Empties the message: tape and undo history. The start positions unlock. |
 | **Reset to start** | Turns the machine back to the message's start positions and marks the tape. The tape is kept, so the start positions stay locked. |
-| **Pop out** | Moves the message to a window of its own. |
+| **Pop out** | Moves the message to a window of its own. If your browser blocks the new window, the message appears under **Restore messages…** a few seconds later. |
 | **×** | Closes the tab. **Undo** appears for a few seconds in case you closed it by mistake. |
 
 **Where your messages are kept.** Messages are stored in this browser only. They are never saved on

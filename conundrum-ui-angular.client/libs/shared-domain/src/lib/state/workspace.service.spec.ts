@@ -188,17 +188,52 @@ describe('WorkspaceService', () => {
     expect(now.titles()).toHaveLength(2);
   });
 
-  it('cleans up workspaces that are empty, old or unreadable', async () => {
+  it('cleans up workspaces that are empty, old or unreadable, but not those of a later version', async () => {
     const saved = (change: object) => JSON.stringify({ version: 1, owner: 'bob', updatedAt: Date.now(), messages: [{}], ...change });
     localStorage.setItem('conundrum.ws.empty', saved({ messages: [] }));
     localStorage.setItem('conundrum.ws.old', saved({ updatedAt: Date.now() - 31 * DAY }));
     localStorage.setItem('conundrum.ws.broken', '{');
-    localStorage.setItem('conundrum.ws.next', saved({ version: 99 }));
+    localStorage.setItem('conundrum.ws.before', saved({ version: 0 }));
+    localStorage.setItem('conundrum.ws.half', JSON.stringify({ version: 1, owner: 'ada', updatedAt: Date.now() }));
+    localStorage.setItem('conundrum.ws.next', saved({ version: 99, owner: 'ada' })); // another tab may run that version
+    localStorage.setItem('conundrum.ws.next-old', saved({ version: 99, updatedAt: Date.now() - 31 * DAY }));
     localStorage.setItem('conundrum.ws.fine', saved({}));
 
-    const { wsId } = await tab();
+    const { wsId, workspace } = await tab();
 
-    expect(stored().filter((key) => !key.endsWith(wsId))).toEqual(['conundrum.ws.fine']);
+    expect(stored().filter((key) => !key.endsWith(wsId)).sort()).toEqual(['conundrum.ws.fine', 'conundrum.ws.next']);
+    expect(await workspace.closed()).toEqual([]); // and it isn't offered, because this version can't read it
+  });
+
+  it('removes the saved settings that an earlier version kept in this browser', async () => {
+    localStorage.setItem('conundrum.ciphers', '{}');
+
+    await tab();
+
+    expect(localStorage.getItem('conundrum.ciphers')).toBeNull();
+  });
+
+  it('says so when the messages cannot be loaded, and tries again when asked', async () => {
+    const first = await tab();
+    first.messages.open(setting, 0);
+    closeTab(first.wsId);
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const { workspace, titles } = await tab();
+    expect(workspace.openFailed()).toBe(true);
+    expect(workspace.ready()).toBe(false);
+    expect(logged).toHaveBeenCalledOnce(); // the reason is kept for whoever looks into it
+
+    logged.mockRestore();
+    blocked.mockRestore();
+    await workspace.retry();
+
+    expect(workspace.openFailed()).toBe(false);
+    expect(workspace.ready()).toBe(true);
+    expect(titles()).toEqual(['Shark']);
   });
 
   it('says so when there is no room to save', async () => {

@@ -26,3 +26,14 @@ variable "seed_presets" {
   type        = bool
   default     = true
 }
+
+variable "custom_domains" {
+  description = "Host names bound to the site besides its default *.azurewebsites.net one, e.g. [\"conundrum.example.com\"]. Each needs its DNS records first and \"https://<domain>\" in 2-identity's extra_spa_origins."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for domain in var.custom_domains : can(regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", domain))])
+    error_message = "Give bare lowercase host names (conundrum.example.com), not URLs."
+  }
+}

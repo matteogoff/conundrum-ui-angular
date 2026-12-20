@@ -152,6 +152,35 @@ describe('Messages page', () => {
     expect(choices.map((b) => b.disabled)).toEqual([false, false, true]);
   });
 
+  it('starts one message when the setting is clicked twice', async () => {
+    const page = await open();
+    await page.click('+ New message');
+    const choice = page.button('Cipher One Shark');
+
+    choice.click();
+    choice.click();
+    TestBed.tick();
+    expect(choice.disabled).toBe(true);
+    await page.settle();
+
+    expect(page.tabs()).toEqual(['Shark']);
+  });
+
+  it('says so when the messages cannot be read, and tries again', async () => {
+    localStorage.setItem('conundrum.ws.other', '{}');
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const page = await open();
+    expect(page.text('[role="alert"]')).toContain("couldn't be read from this browser's storage");
+    expect(page.element.textContent).not.toContain('Loading your messages');
+
+    blocked.mockRestore();
+    await page.click('Try again');
+
+    expect(page.text('.empty')).toContain('No messages are open');
+  });
+
   it('types on the machine, and shows letters that wait for an answer', async () => {
     const page = await open();
     await page.start(shark);
@@ -261,6 +290,30 @@ describe('Messages page', () => {
     expect(page.text('.in')).toBe('K');
   });
 
+  it('keeps letters whose answer has no steps, and tries again', async () => {
+    const page = await open();
+    await page.start(shark);
+    await page.click('Key K');
+    http.expectOne('/api/v2/ciphers/One/keys').flush({ outputs: '' });
+    await page.settle();
+    expect(page.text('.banner')).toContain("The server's answer doesn't match the keys that were sent. The grey letters");
+    expect(page.text('.pending')).toBe('K');
+
+    await page.click('Try again');
+    await page.answer();
+
+    expect(page.text('.in')).toBe('K');
+  });
+
+  it('says why the letters of a cipher that is not supported stay unanswered', async () => {
+    const page = await open([shark, broken]);
+    const id = messages().open(broken, 0);
+    messages().type(id, 'A');
+    await page.settle();
+
+    expect(page.text('.banner')).toContain("Broken one isn't supported in this version.");
+  });
+
   it('sends letters that were still waiting when the page was left', async () => {
     const page = await open();
     await page.start(shark);
@@ -324,9 +377,14 @@ describe('Messages page', () => {
     await page.settle();
     expect(page.text('.banner')).toContain('“Shark” was edited');
 
-    await page.click('Re-key this message');
+    const rekey = page.button('Re-key this message');
+    rekey.click();
+    rekey.click(); // marks the tape once all the same
+    TestBed.tick();
+    expect(rekey.disabled).toBe(true);
+    await page.settle();
     expect(page.element.querySelector('.banner')).toBeNull();
-    expect(page.text('.mark')).toBe('Re-keyed to revision 2');
+    expect([...page.element.querySelectorAll('.mark')].map((mark) => mark.textContent)).toEqual(['Re-keyed to revision 2']);
 
     await page.click('Key K');
     const request = http.expectOne('/api/v2/ciphers/One/keys');
@@ -366,16 +424,76 @@ describe('Messages page', () => {
     expect(page.button('Copied')).toBeTruthy();
   });
 
-  it('moves a message to a window of its own', async () => {
-    const openWindow = vi.fn();
+  it('says so when the browser refuses the copy', async () => {
+    const writeText = vi.fn(async () => {
+      throw new DOMException('Denied', 'NotAllowedError');
+    });
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
+    const page = await open();
+    await page.start(shark);
+    await page.click('Key K');
+    await page.answer();
+
+    await page.click('Copy output');
+
+    expect(page.text('app-tape [role="alert"]')).toContain("The browser didn't allow the copy.");
+    expect(page.button('Copy output')).toBeTruthy();
+  });
+
+  it('moves a message to a window of its own, and lists it if no window took it', async () => {
+    const openWindow = vi.fn(); // as when the browser blocks the window: nothing opens the new workspace
     vi.stubGlobal('open', openWindow);
     const page = await open();
     await page.start(shark);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    await page.click('Pop out');
+    page.button('Pop out').click();
+    TestBed.tick();
 
     expect(page.tabs()).toEqual([]);
     expect(openWindow.mock.lastCall?.[0]).toMatch(/\?ws=[\w-]+$/);
-    expect(page.text('summary')).toBeUndefined(); // the list of closed workspaces is from before
+    expect(page.text('.toast')).toContain('Moved “Shark” to a new window.');
+    // A window that did open needs time to claim the workspace. Until then, coming back here doesn't list it either.
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(1000);
+    TestBed.tick();
+    expect(page.text('summary')).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(7000);
+    vi.useRealTimers();
+    await page.settle();
+
+    expect(page.element.querySelector('.toast')).toBeNull();
+    expect(page.text('summary')).toBe('Restore messages…');
+    expect(page.text('app-restore-messages li span')).toContain('Shark');
+  });
+
+  it('keeps the way back to a closed message when another one is popped out', async () => {
+    vi.stubGlobal('open', vi.fn());
+    const page = await open();
+    await page.start(shark);
+    await page.start(triton);
+    await page.click('Close Shark');
+
+    await page.click('Pop out');
+    expect([...page.element.querySelectorAll('.toast')].map((toast) => toast.textContent?.trim().slice(0, 14))).toEqual([
+      'Closed “Shark”',
+      'Moved “Triton”',
+    ]);
+
+    await page.click('Undo');
+    expect(page.tabs()).toEqual(['Shark']);
+  });
+
+  it('looks for closed workspaces again when the window gets the focus back', async () => {
+    const page = await open();
+    expect(page.text('summary')).toBeUndefined();
+    const closed = { version: 1, owner: 'ada', updatedAt: Date.now(), lastSettingId: null, activeId: null, messages: [{ title: 'Dolphin' }] };
+    localStorage.setItem('conundrum.ws.closed', JSON.stringify(closed));
+
+    window.dispatchEvent(new Event('focus'));
+    await page.settle();
+
+    expect(page.text('app-restore-messages li span')).toContain('Dolphin');
   });
 });

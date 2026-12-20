@@ -88,7 +88,7 @@ resource "azurerm_linux_web_app" "main" {
     Mongo__SeedPresets  = tostring(var.seed_presets)
 
     APPLICATIONINSIGHTS_CONNECTION_STRING = local.foundation.application_insights_connection_string
-    # Overrides the dev resource in appsettings.json.
+    # The server reads this name; appsettings.json holds no connection string.
     ApplicationInsights__ConnectionString = local.foundation.application_insights_connection_string
   }
 
@@ -110,8 +110,12 @@ resource "azurerm_linux_web_app" "main" {
   }
 
   lifecycle {
-    # Owned by scripts/deploy-app.ps1 after the first deploy.
-    ignore_changes = [site_config[0].application_stack[0].docker_image_name]
+    # The image is owned by scripts/deploy-app.ps1 after the first deploy. The tag is the portal's
+    # own link from the site to its Application Insights resource.
+    ignore_changes = [
+      site_config[0].application_stack[0].docker_image_name,
+      tags["hidden-link: /app-insights-resource-id"],
+    ]
   }
 }
 
@@ -121,6 +125,54 @@ check "spa_redirect_matches_site" {
   assert {
     condition     = "https://${azurerm_linux_web_app.main.default_hostname}" == local.foundation.web_app_origin
     error_message = "The site's hostname (${azurerm_linux_web_app.main.default_hostname}) isn't the origin 2-identity registered (${local.foundation.web_app_origin}). Add the real origin to extra_spa_origins and re-apply 2-identity."
+  }
+}
+
+# --- Custom domains ----------------------------------------------------------------------
+# Each host name is bound to the site and gets a free App Service managed certificate (renewed
+# by Azure). Both need the domain's DNS records first; see "Custom domain" in infra/README.md.
+
+resource "azurerm_app_service_custom_hostname_binding" "custom" {
+  for_each = toset(var.custom_domains)
+
+  hostname            = each.value
+  app_service_name    = azurerm_linux_web_app.main.name
+  resource_group_name = azurerm_linux_web_app.main.resource_group_name
+
+  lifecycle {
+    # Owned by azurerm_app_service_certificate_binding.custom.
+    ignore_changes = [ssl_state, thumbprint]
+  }
+}
+
+resource "azurerm_app_service_managed_certificate" "custom" {
+  for_each = azurerm_app_service_custom_hostname_binding.custom
+
+  custom_hostname_binding_id = each.value.id
+
+  lifecycle {
+    # The provider can't read this back, so without it an imported certificate (one first added
+    # in the portal) would be destroyed and issued again. It still applies when creating one.
+    ignore_changes = [custom_hostname_binding_id]
+  }
+}
+
+resource "azurerm_app_service_certificate_binding" "custom" {
+  for_each = azurerm_app_service_managed_certificate.custom
+
+  hostname_binding_id = azurerm_app_service_custom_hostname_binding.custom[each.key].id
+  certificate_id      = each.value.id
+  ssl_state           = "SniEnabled"
+}
+
+# Sign-in on a custom domain needs its redirect URI on the SPA registration (2-identity).
+check "custom_domains_can_sign_in" {
+  assert {
+    condition = alltrue([
+      for domain in var.custom_domains :
+      anytrue([for uri in local.identity.spa_redirect_uris : startswith(uri, "https://${domain}/")])
+    ])
+    error_message = "A custom domain has no SPA redirect URI, so sign-in on it fails. Add \"https://<domain>\" to extra_spa_origins in identity.tfvars and re-apply 2-identity."
   }
 }
 

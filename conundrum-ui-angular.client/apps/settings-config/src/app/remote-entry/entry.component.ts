@@ -82,6 +82,12 @@ import { TestPanelComponent } from './test-panel.component';
           @if (repo.status().value === 'pending') {
             <p class="hint">Loading…</p>
           }
+          @if (workspace.openFailed()) {
+            <p class="error" role="alert">
+              Messages can't be started: this browser's storage couldn't be read.
+              <button type="button" (click)="workspace.retry()">Try again</button>
+            </p>
+          }
           <ul>
             @for (s of repo.ciphers(); track s.id) {
               <li [class.editing]="s.id === editing()?.id">
@@ -243,12 +249,18 @@ export class RemoteEntryComponent {
 
   /** Opens a message on a saved setting, on the Messages page. */
   protected async newMessage(setting: PersistedCipher): Promise<void> {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true); // or a second click starts a second message
     this.clearMessages();
     try {
       await this.starter.open(setting);
       await this.router.navigateByUrl('/encrypt-decrypt');
     } catch (err) {
       this.error.set(describeApiError(err, 'Starting the message failed.'));
+    } finally {
+      this.busy.set(false);
     }
   }
 

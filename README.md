@@ -50,7 +50,7 @@ together; `Conundrum.Core/Conundrum.Core.sln` builds the engine and its tests.
 - **Docker** — local MongoDB (`docker compose up -d mongo`, port 27018) and the
   server integration tests (Testcontainers).
 - Optional **Azure auth** (e.g. `az login`) when `VaultUri` is set (the run
-  profiles set it) so Key Vault secrets load via `DefaultAzureCredential`.
+  profiles don't set it) so Key Vault secrets load via `DefaultAzureCredential`.
 
 ## Running the stack
 
@@ -88,7 +88,7 @@ dotnet run                       # or: dotnet run --launch-profile https
 # Local document DB
 docker compose up -d mongo
 
-# API (launch profile sets VaultUri; env var forces local Mongo)
+# API (local Mongo from appsettings.Development.json; an env var overrides it)
 cd conundrum-ui-angular.Server && dotnet run
 #   ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
 
@@ -129,7 +129,6 @@ docker run -d --name conundrum-e2e -p 8080:8080 \
   -e ASPNETCORE_ENVIRONMENT=Testing -e ASPNETCORE_HTTP_PORTS=8080 \
   -e ConnectionStrings__ConundrumDBConnection=mongodb://host.docker.internal:27018 \
   -e Mongo__DatabaseName=conundrum-e2e -e Mongo__SeedPresets=true \
-  -e "ApplicationInsights__ConnectionString=InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://localhost:9/;LiveEndpoint=http://localhost:9/" \
   conundrum:e2e
 
 dotnet build Tests/E2E/Conundrum.E2E.sln

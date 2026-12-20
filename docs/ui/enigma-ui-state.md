@@ -98,7 +98,8 @@ The repository can't work out a start state, because that takes a plug-in. `Mess
 - **An epoch guard.** If the operator undoes, resets, clears or re-keys while a request is under way, the request is
   cancelled, and an answer that still arrives is dropped.
 - **Failures.** The letters stay on the tape, greyed out, and a banner says why, with **Try again**. Typing or undoing a
-  letter tries again too.
+  letter tries again too. An answer without a step for every key is a failure as well: `CipherRunner` refuses it, because
+  it can't be laid beside what was typed, and the banner says that the answer didn't match.
 - **Lamp timing.** The lamp lights when the answer to the held key arrives and goes out when the key comes up. That is in
   the plug-in's machine view.
 
@@ -127,16 +128,26 @@ Then:
 
 - **Restore messages…** lists the account's other workspaces that no tab has open. Their messages can be brought into this
   tab or opened in a new window.
-- **Pop out** moves a message into a new workspace and opens `?ws=<newId>` in a new window.
-- **Cleanup**: each start deletes unclaimed workspaces that are empty, unreadable, or older than 30 days.
+- **Pop out** moves a message into a new workspace and opens `?ws=<newId>` in a new window. The window is opened without
+  an opener, so the page can't tell whether the browser blocked it. A notice says where the message went, and eight
+  seconds later the restore list is read again: a workspace that no window claimed shows up there.
+- The restore list is also read again whenever the window gets the focus back, because other tabs come and go. Not in
+  those eight seconds, though: a workspace on its way to a new window would look like a closed one.
+- **Cleanup**: each start deletes unclaimed workspaces that are empty, unreadable, or older than 30 days. A workspace
+  written by a later version of the app is deleted only for its age, so that a tab still running the old version can't
+  delete what a newer tab saved.
+- **If storage can't be read** (the browser blocks it for the site), `open` doesn't reject: it logs the reason and sets
+  `openFailed`. The Messages page says so and offers **Try again**, and so does the Settings page, where **New message**
+  stays off until then.
 - A browser without `navigator.locks` can open one workspace in two tabs. Every browser that runs the rest of the app has
   them, on HTTPS and on localhost, so there is no fallback.
 
 ## Shared data across tabs
 
 **Saved settings** are server data that every tab sees. After a create, update or delete, `CiphersRepository` posts the
-setting (`setting-saved`) or its id (`setting-deleted`) to `BroadcastChannel('conundrum')`, and the other tabs update their
-`ciphers` store with it.
+setting's id (`setting-saved` or `setting-deleted`) to `BroadcastChannel('conundrum')`. The other tabs fetch a saved
+setting from the server again, or take a deleted one out of their `ciphers` store. Only the id crosses between tabs, so
+a tab signed in with another account gets a 404 and ignores the notice.
 
 ## Snapshot plus notice
 

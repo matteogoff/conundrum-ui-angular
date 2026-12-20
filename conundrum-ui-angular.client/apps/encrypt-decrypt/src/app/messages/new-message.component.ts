@@ -16,7 +16,7 @@ import { CiphersRepository, PersistedCipher } from '@conundrum/shared-domain';
       <ul>
         @for (s of settings(); track s.id) {
           <li>
-            <button type="button" #choice [disabled]="registry.status(s.type) !== 'ready'" (click)="pick.emit(s)">
+            <button type="button" #choice [disabled]="disabled() || registry.status(s.type) !== 'ready'" (click)="pick.emit(s)">
               <span class="type">{{ registry.displayName(s.type) }}</span> {{ s.name }}
               @if (s.id === lastId()) { <em>last used</em> }
               <small>{{ describe(s) }}</small>
@@ -47,6 +47,8 @@ export class NewMessageComponent {
 
   /** The setting of the last message. */
   readonly lastId = input<string | null>(null);
+  /** While a message is being started from the last pick. */
+  readonly disabled = input(false);
   readonly pick = output<PersistedCipher>();
 
   private readonly choices = viewChildren<ElementRef<HTMLButtonElement>>('choice');

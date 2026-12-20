@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { CipherRegistry, MessageStarter } from '@conundrum/cipher-kit';
 import {
   CiphersRepository,
@@ -13,8 +13,8 @@ import { MessageComponent } from '../messages/message.component';
 import { NewMessageComponent } from '../messages/new-message.component';
 import { RestoreMessagesComponent } from '../messages/restore-messages.component';
 
-/** How long a closed message can be brought back, in milliseconds. */
-const UNDO_TIME = 8000;
+/** How long a notice stays, and with it the chance to bring a closed message back, in milliseconds. */
+const NOTICE_TIME = 8000;
 
 /**
  * Module 1 — Messages.
@@ -34,7 +34,7 @@ const UNDO_TIME = 8000;
       <p class="error" role="alert">This browser has no room to keep your messages. Close some of them.</p>
     }
     @if (workspace.ready()) {
-      <app-restore-messages />
+      <app-restore-messages [paused]="settling()" />
       <app-message-tabs
         [messages]="messages.messages()"
         [activeId]="messages.active()?.id"
@@ -45,10 +45,10 @@ const UNDO_TIME = 8000;
         (add)="choosing.set(!choosing())"
       />
       @if (choosing()) {
-        <app-new-message [lastId]="messages.lastSettingId()" (pick)="start($event)" />
+        <app-new-message [lastId]="messages.lastSettingId()" [disabled]="starting()" (pick)="start($event)" />
       }
       @for (message of shown(); track message.id) {
-        <app-message [message]="message" />
+        <app-message [message]="message" (poppedOut)="onPoppedOut($event)" />
       } @empty {
         @if (!choosing()) {
           <div class="empty">
@@ -57,14 +57,28 @@ const UNDO_TIME = 8000;
           </div>
         }
       }
+    } @else if (workspace.openFailed()) {
+      <div class="empty">
+        <p class="error" role="alert">
+          Your messages couldn't be read from this browser's storage. Check that the site is allowed to keep data.
+        </p>
+        <button type="button" (click)="workspace.retry()">Try again</button>
+      </div>
     } @else {
       <p class="hint">Loading your messages…</p>
     }
-    @if (closed(); as last) {
-      <div class="toast" role="status">
-        Closed “{{ last.message.title }}”. <button type="button" (click)="reopen(last)">Undo</button>
-      </div>
-    }
+    <div class="toasts">
+      @if (closed(); as last) {
+        <div class="toast" role="status">
+          Closed “{{ last.message.title }}”. <button type="button" (click)="reopen(last)">Undo</button>
+        </div>
+      }
+      @if (moved(); as title) {
+        <div class="toast" role="status">
+          Moved “{{ title }}” to a new window. If none opened, it will be under “Restore messages…”.
+        </div>
+      }
+    </div>
   `,
   styles: `
     h2 { margin: 0 0 1rem; }
@@ -73,7 +87,8 @@ const UNDO_TIME = 8000;
     .empty button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
     .hint { color: var(--muted); }
     .error { color: var(--err); }
-    .toast { position: fixed; left: 50%; bottom: 24px; z-index: 30; transform: translateX(-50%); display: flex; align-items: center; gap: 0.75rem; padding: 10px 16px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 10px; }
+    .toasts { position: fixed; left: 50%; bottom: 24px; z-index: 30; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .toast { display: flex; align-items: center; gap: 0.75rem; padding: 10px 16px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 10px; }
   `,
 })
 export class RemoteEntryComponent {
@@ -82,8 +97,16 @@ export class RemoteEntryComponent {
   private readonly starter = inject(MessageStarter);
 
   protected readonly choosing = signal(false);
+  /** While a new message waits for where its machine starts. */
+  protected readonly starting = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly closed = signal<ClosedMessage | null>(null);
+  /** The title of the message that was just popped out. */
+  protected readonly moved = signal<string | null>(null);
+  /** While a popped-out message's window has the time to claim its workspace. Until then it looks like a closed one. */
+  protected readonly settling = signal(false);
+
+  private readonly restore = viewChild(RestoreMessagesComponent);
 
   /** The active message as a list, so that every message gets a component of its own. */
   protected readonly shown = computed(() => {
@@ -92,6 +115,7 @@ export class RemoteEntryComponent {
   });
 
   private undoTimer?: ReturnType<typeof setTimeout>;
+  private movedTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     const ciphers = inject(CiphersRepository);
@@ -103,27 +127,51 @@ export class RemoteEntryComponent {
         registry.resolve(type).catch((err) => this.error.set(describeApiError(err, 'Could not load the cipher types.')));
       }
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.undoTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.undoTimer);
+      clearTimeout(this.movedTimer);
+    });
   }
 
   protected async start(setting: PersistedCipher): Promise<void> {
+    if (this.starting()) {
+      return; // a second click, before the first message is there
+    }
+    this.starting.set(true);
     this.error.set(null);
     try {
       await this.starter.open(setting);
       this.choosing.set(false);
     } catch (err) {
       this.error.set(describeApiError(err, 'Starting the message failed.'));
+    } finally {
+      this.starting.set(false);
     }
   }
 
   protected close(id: string): void {
     this.closed.set(this.messages.close(id));
     clearTimeout(this.undoTimer);
-    this.undoTimer = setTimeout(() => this.closed.set(null), UNDO_TIME);
+    this.undoTimer = setTimeout(() => this.closed.set(null), NOTICE_TIME);
   }
 
   protected reopen(closed: ClosedMessage): void {
     this.messages.restore(closed);
     this.closed.set(null);
+  }
+
+  /**
+   * The page can't tell whether the browser opened the window. If it didn't, the message is in a workspace that no
+   * tab has open, so list it once a window has had the time to claim it, and not before.
+   */
+  protected onPoppedOut(title: string): void {
+    this.moved.set(title);
+    this.settling.set(true);
+    clearTimeout(this.movedTimer);
+    this.movedTimer = setTimeout(() => {
+      this.moved.set(null);
+      this.settling.set(false);
+      this.restore()?.refresh();
+    }, NOTICE_TIME);
   }
 }

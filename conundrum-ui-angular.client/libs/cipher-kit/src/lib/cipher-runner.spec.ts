@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MessagesRepository, PersistedCipher, ciphersStore, workspaceStore } from '@conundrum/shared-domain';
+import { DescribedError, MessagesRepository, PersistedCipher, ciphersStore, workspaceStore } from '@conundrum/shared-domain';
 import { firstValueFrom, of } from 'rxjs';
 import { CipherGateway } from './cipher-gateway';
 import { CipherRegistry } from './cipher-registry';
@@ -34,7 +34,10 @@ describe('running ciphers', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CipherRegistry, useValue: { resolve: async (type: string) => (type === 'One' ? plugin : null) } },
+        {
+          provide: CipherRegistry,
+          useValue: { resolve: async (type: string) => (type === 'One' ? plugin : null), displayName: (type: string) => `Cipher ${type}` },
+        },
         { provide: CipherGateway, useValue: { catalog: () => of({ start: 7 }), keys } },
       ],
     });
@@ -61,9 +64,20 @@ describe('running ciphers', () => {
       expect(keys.mock.calls.map(([, { at, input }]) => [at, input.length])).toEqual([[0, 500], [500, 500], [1000, 1]]);
     });
 
-    it('fails for a type that is not supported', async () => {
+    it('fails for a type that is not supported, in words for the user', async () => {
       const pressed = firstValueFrom(TestBed.inject(CipherRunner).press({ ...setting, type: 'Two' }, 0, 'A'));
-      await expect(pressed).rejects.toThrow("'Two' isn't supported");
+      await expect(pressed).rejects.toThrow("Cipher Two isn't supported in this version.");
+      await expect(pressed).rejects.toBeInstanceOf(DescribedError);
+    });
+
+    it('fails when the answer has no step for a key', async () => {
+      keys.mockReturnValueOnce(of({ last: 0, input: '' }));
+
+      const pressed = firstValueFrom(TestBed.inject(CipherRunner).press(setting, 0, 'A'.repeat(501)));
+
+      await expect(pressed).rejects.toThrow("The server's answer doesn't match the keys that were sent.");
+      await expect(pressed).rejects.toBeInstanceOf(DescribedError);
+      expect(keys).toHaveBeenCalledOnce();
     });
   });
 

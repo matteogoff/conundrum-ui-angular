@@ -10,6 +10,8 @@ import { workspaceStore } from './workspace.store';
 const PREFIX = 'conundrum.ws.';
 /** In session storage, which is per browser tab and survives a reload: the workspace this tab had. */
 const TAB_KEY = 'conundrum.wsId';
+/** Where saved settings were kept in local storage, before every visit loaded them from the server. Nothing reads it. */
+const OLD_SETTINGS_KEY = 'conundrum.ciphers';
 const VERSION = 1;
 const KEEP_DAYS = 30;
 /** How long a reloaded page waits for its former self to let go of the workspace, in milliseconds. */
@@ -43,6 +45,8 @@ export class WorkspaceService {
   readonly ready = toSignal(workspaceStore.pipe(select(({ wsId }) => wsId !== '')), { requireSync: true });
   /** Whether the last save failed, because the browser's storage is full or switched off. */
   readonly saveFailed = signal(false);
+  /** Whether this tab's messages couldn't be loaded, because the browser's storage can't be read. {@link retry} tries again. */
+  readonly openFailed = signal(false);
 
   private owner = '';
   private opened?: Promise<void>;
@@ -59,10 +63,26 @@ export class WorkspaceService {
   /**
    * Opens this tab's workspace, for the account with this id: the one it had before a reload, the one it was opened
    * for, the last one that no other tab has open, or a new one. Only the first call does anything, because signing in
-   * with another account loads the page again.
+   * with another account loads the page again. It never rejects: a failure shows in {@link openFailed}.
    */
   open(owner: string): Promise<void> {
-    return (this.opened ??= this.load(owner));
+    return (this.opened ??= this.load(owner).then(
+      () => this.openFailed.set(false),
+      (error: unknown) => {
+        console.error('The workspace could not be opened.', error);
+        this.openFailed.set(true);
+      },
+    ));
+  }
+
+  /** Opens the workspace again after it failed. Does nothing otherwise. */
+  retry(): Promise<void> {
+    if (!this.openFailed()) {
+      return this.opened ?? Promise.resolve();
+    }
+    this.opened = undefined;
+    this.openFailed.set(false);
+    return this.open(this.owner);
   }
 
   /** Opens a workspace in a new window. Without an opener, or that window would start with a copy of this tab's session. */
@@ -123,8 +143,14 @@ export class WorkspaceService {
       setEntities(found?.saved.messages ?? []),
       setActiveId(found?.saved.activeId ?? null),
     );
-    sessionStorage.setItem(TAB_KEY, wsId);
-    await this.cleanUp(wsId);
+    // The messages are loaded. The rest is housekeeping, and a failure there mustn't count as one to load them: at
+    // worst a reload opens the workspace used last, and old ones stay a little longer.
+    try {
+      sessionStorage.setItem(TAB_KEY, wsId);
+      await this.cleanUp(wsId);
+    } catch {
+      // Nothing to tell the user.
+    }
   }
 
   /** The workspace this tab had before it was reloaded. A duplicated tab gets a copy of it. */
@@ -150,11 +176,17 @@ export class WorkspaceService {
     return undefined;
   }
 
-  /** Deletes workspaces that nobody will come back for, whoever they belong to. */
+  /**
+   * Deletes workspaces that nobody will come back for, whoever they belong to: the empty, the unreadable and those
+   * not used for a while. One that a later version of the app wrote stays until it is that old: a tab that still runs
+   * this version can't read it, but the user's other tabs can.
+   */
   private async cleanUp(own: string): Promise<void> {
+    localStorage.removeItem(OLD_SETTINGS_KEY);
     const oldest = Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000;
-    for (const { wsId, saved } of readAll()) {
-      if (wsId !== own && (!saved?.messages.length || saved.updatedAt < oldest)) {
+    for (const { wsId, saved, newer, updatedAt } of readAll()) {
+      const unused = updatedAt !== null && updatedAt < oldest;
+      if (wsId !== own && (newer ? unused : unused || !saved?.messages.length)) {
         await whileFree(wsId, () => localStorage.removeItem(PREFIX + wsId));
       }
     }
@@ -185,19 +217,31 @@ export class WorkspaceService {
   }
 }
 
-/** Every workspace in this browser. `saved` is `null` for one this version can't read. */
-function readAll(): { wsId: string; saved: SavedWorkspace | null }[] {
-  return Object.keys(localStorage)
-    .filter((key) => key.startsWith(PREFIX))
-    .map((key) => ({ wsId: key.slice(PREFIX.length), saved: parse(localStorage.getItem(key)) }));
+/** What is under a workspace's key. */
+interface ReadWorkspace {
+  /** `null` if this version can't read it. */
+  saved: SavedWorkspace | null;
+  /** Whether a later version of the app wrote it. */
+  newer: boolean;
+  /** When it was last used, if it says so. */
+  updatedAt: number | null;
 }
 
-function parse(json: string | null): SavedWorkspace | null {
+/** Every workspace in this browser. */
+function readAll(): ({ wsId: string } & ReadWorkspace)[] {
+  return Object.keys(localStorage)
+    .filter((key) => key.startsWith(PREFIX))
+    .map((key) => ({ wsId: key.slice(PREFIX.length), ...parse(localStorage.getItem(key)) }));
+}
+
+function parse(json: string | null): ReadWorkspace {
   try {
-    const saved = JSON.parse(json ?? 'null') as SavedWorkspace | null;
-    return saved?.version === VERSION ? saved : null;
+    const saved = JSON.parse(json ?? 'null') as Partial<SavedWorkspace> | null;
+    const updatedAt = typeof saved?.updatedAt === 'number' ? saved.updatedAt : null;
+    const readable = saved?.version === VERSION && Array.isArray(saved.messages) && updatedAt !== null;
+    return { saved: readable ? (saved as SavedWorkspace) : null, newer: Number(saved?.version) > VERSION, updatedAt };
   } catch {
-    return null;
+    return { saved: null, newer: false, updatedAt: null };
   }
 }
 

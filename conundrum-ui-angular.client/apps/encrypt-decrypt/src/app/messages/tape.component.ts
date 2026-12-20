@@ -27,6 +27,9 @@ import { inGroups, segments } from './tape';
         <button type="button" [disabled]="!message().tape.output" (click)="copy()">{{ copied() === message().tape.output ? 'Copied' : 'Copy output' }}</button>
         <button type="button" [disabled]="!message().pending && !message().tape.input" (click)="clear.emit()">Clear</button>
       </div>
+      @if (copyFailed()) {
+        <p class="problem" role="alert">The browser didn't allow the copy. Select the output on the tape and copy it yourself.</p>
+      }
     </fieldset>
   `,
   styles: `
@@ -41,6 +44,7 @@ import { inGroups, segments } from './tape';
     .mark { display: block; margin: 6px 0; padding-top: 4px; border-top: 1px dashed var(--line); font-size: 11px; color: var(--note); }
     .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .problem { display: block; color: var(--err); }
   `,
 })
 export class TapeComponent {
@@ -53,6 +57,8 @@ export class TapeComponent {
 
   /** The output that was copied last. */
   protected readonly copied = signal<string | null>(null);
+  /** Whether the browser refused the last copy. */
+  protected readonly copyFailed = signal(false);
 
   protected readonly rows = computed(() => {
     const { tape, pending } = this.message();
@@ -79,7 +85,13 @@ export class TapeComponent {
 
   protected async copy(): Promise<void> {
     const { output: letters } = this.message().tape;
-    await navigator.clipboard.writeText(inGroups(letters));
-    this.copied.set(letters);
+    try {
+      await navigator.clipboard.writeText(inGroups(letters));
+      this.copied.set(letters);
+      this.copyFailed.set(false);
+    } catch {
+      // Refused, or there is no clipboard: a page that isn't served over HTTPS has none.
+      this.copyFailed.set(true);
+    }
   }
 }

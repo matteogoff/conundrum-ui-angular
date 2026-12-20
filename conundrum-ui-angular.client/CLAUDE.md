@@ -38,7 +38,7 @@ reimplement it here.
   [README](libs/cipher-kit/README.md).
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
   `CipherSettingBase`, the `Message` model, `CipherApiService`,
-  `describeApiError`, and the Elf stores behind `CiphersRepository`,
+  `describeApiError` and `DescribedError`, and the Elf stores behind `CiphersRepository`,
   `MessagesRepository`, `SettingDraftRepository` and `WorkspaceService`.
   Re-exported from `src/index.ts`.
 
@@ -162,8 +162,11 @@ under Structure.
   `role="status"` and errors `role="alert"`. *Violation:* an `@if` on data
   that lacks a loading branch or an error branch; a double-submit path.
 - **U-20 Plain-language errors.** Problem details become one sentence through
-  `describeApiError`, with a fallback per action. *Violation:* a status code
-  or a raw error object in a template.
+  `describeApiError`, with a fallback per action. A failure the client finds
+  itself, and can put in words for the user, is thrown as a `DescribedError`;
+  any other error gets the fallback. *Violation:* a status code, a raw error
+  object, or the message of an `Error` that isn't a `DescribedError`, in a
+  template.
 - **U-21 Graceful degradation.** A page remote that can't load shows "This
   feature is currently unavailable". A cipher whose remote can't load is
   listed as "Not supported in this version": it can't be edited, it can be
