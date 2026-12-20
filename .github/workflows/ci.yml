@@ -39,8 +39,6 @@ env:
   CONFIGURATION: Release
   CORE_REPOSITORY: matteogoff/Conundrum.Core
   CORE_REF: ${{ vars.CORE_REF || 'main' }}
-  # appsettings.json names the real Application Insights resource; test runs must not report to it.
-  ApplicationInsights__ConnectionString: InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://localhost:9/;LiveEndpoint=http://localhost:9/
 
 jobs:
   lint-server:
@@ -260,7 +258,6 @@ jobs:
             --env ASPNETCORE_HTTP_PORTS=8080 \
             --env ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27017 \
             --env Mongo__SeedPresets=true \
-            --env ApplicationInsights__ConnectionString \
             conundrum:e2e
           curl --fail --silent --show-error --output /dev/null \
             --retry 30 --retry-delay 2 --retry-all-errors "$CONUNDRUM_E2E_UI_URL/"

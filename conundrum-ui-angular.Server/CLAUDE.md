@@ -153,8 +153,6 @@ Accepted, with what retires each:
 Gaps to fix, not to copy:
 
 - `EnigmaKeysHandler` turns position letters into indexes itself (X-2).
-- `appsettings.json` names one Application Insights resource (S-19). CI
-  overrides it so test runs don't report there.
 - `UserProvisioner` keeps a dictionary entry per user until the process
   restarts (S-16).
 - `api/v2/ciphers/{type}/keys` has its second-user check at unit level only
@@ -192,7 +190,8 @@ harder, such as new logic in a controller or a MongoDB type outside
 - **`Testing` environment** swaps Entra for `TestAuthHandler`: any request with
   an `X-Test-User: <id>` header is signed in as that id. Integration tests and
   the API E2E suite rely on it.
-- **`VaultUri` is optional.** When set (the launch profiles set it), Key Vault is
+- **`VaultUri` is optional.** When set (a deployed site sets it; the launch
+  profiles don't), Key Vault is
   added to configuration via `DefaultAzureCredential`; without it the app uses
   appsettings / user secrets / env vars only. In **Development**, an Azure sign-in
   failure (e.g. Visual Studio's expired token inside the "Container (Dockerfile)"
@@ -203,9 +202,11 @@ harder, such as new logic in a controller or a MongoDB type outside
   `ConnectionStrings--ConundrumDBConnection`). Database: `Mongo:DatabaseName` →
   `ConnectionStrings:ConundrumDBName` → `conundrum`. `appsettings.Development.json`
   points at `mongodb://localhost:27018` (root `docker-compose.yml`), **but user
-  secrets override it** — this machine's user secrets point at Cosmos
-  `conundrumdb-dev`. Use `ConnectionStrings__ConundrumDBConnection` env var to
-  force local Mongo.
+  secrets override it**, so check them. Use the
+  `ConnectionStrings__ConundrumDBConnection` env var to force local Mongo.
+- **Application Insights** has no connection string in `appsettings.json`: a
+  local or test run sends nothing, and a deployed site gets
+  `ApplicationInsights__ConnectionString` from its app settings.
 - **`Mongo:SeedPresets`** (true in Development) inserts the two preset templates
   when no templates exist, and replaces templates still in the legacy shape —
   against whatever database the connection string names.
@@ -294,7 +295,7 @@ existing databases keep their old templates (delete them to reseed).
 
 ```bash
 docker compose up -d mongo        # from the repo root: local Mongo on :27018
-dotnet run                        # launch profile (sets VaultUri); or:
+dotnet run                        # launch profile (SPA proxy, no Key Vault); or:
 ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
 
 dotnet test ../conundrum-ui-angular.sln   # unit + integration (Docker required)

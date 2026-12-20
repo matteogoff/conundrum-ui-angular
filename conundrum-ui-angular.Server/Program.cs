@@ -15,7 +15,7 @@ using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Key Vault is optional so the API (and its tests) can run without Azure; the run profiles set VaultUri.
+// Key Vault is optional so the API (and its tests) can run without Azure; a deployed site sets VaultUri.
 var vaultUri = builder.Configuration["VaultUri"];
 if (!string.IsNullOrWhiteSpace(vaultUri))
 {

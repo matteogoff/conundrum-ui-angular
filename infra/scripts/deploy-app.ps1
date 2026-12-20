@@ -58,6 +58,10 @@ $buildArgs = @(
 
 Write-Host "Building $loginServer/$image"
 Push-Location $repoRoot
+# The build log has characters outside the Windows code page (Nx prints check marks). With its
+# output redirected, the Azure CLI then fails while the build carries on in the registry.
+$previousEncoding = $env:PYTHONIOENCODING
+$env:PYTHONIOENCODING = 'utf-8'
 try {
     if ($LocalDocker) {
         Invoke-Checked docker (@('build', '--tag', "$loginServer/$image", '--file', $dockerfile) + $buildArgs + @('.'))
@@ -69,6 +73,7 @@ try {
     }
 }
 finally {
+    $env:PYTHONIOENCODING = $previousEncoding
     Pop-Location
 }
 

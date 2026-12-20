@@ -78,8 +78,9 @@ absence of planned work, only a change that makes it harder.
 
 - **The server needs a MongoDB connection string.** Cipher settings live in a
   document DB (local MongoDB via `docker compose up -d mongo` on :27018, or Azure
-  Cosmos DB for MongoDB). `VaultUri` is optional: when set (the run profiles set
-  it) Key Vault is loaded with `DefaultAzureCredential`. User secrets override
+  Cosmos DB for MongoDB). `VaultUri` is optional: when set (a deployed site sets
+  it; the local run profiles don't) Key Vault is loaded with
+  `DefaultAzureCredential`. User secrets override
   `appsettings.Development.json` — check them before assuming which DB you hit.
 - **The API requires Entra ID sign-in.** Every `/api` call needs a bearer token,
   and settings are scoped to the caller (`ownerUserId`). The server won't start

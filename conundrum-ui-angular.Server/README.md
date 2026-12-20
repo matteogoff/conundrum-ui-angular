@@ -21,7 +21,7 @@ solution; this project is the web/hosting/persistence layer that wraps it.
 
 - ASP.NET Core Web API, **.NET 10**, nullable + implicit usings enabled.
 - **MongoDB.Driver 3** against local **MongoDB** or **Azure Cosmos DB for
-  MongoDB** (`conundrumdb-dev` in Azure).
+  MongoDB** (created per environment by `infra/`).
 - **Azure.Identity** + Key Vault configuration provider (optional `VaultUri`).
 - **Application Insights**, **Swashbuckle**.
 - Tests: **xUnit**, **Testcontainers.MongoDb**, `Microsoft.AspNetCore.Mvc.Testing`.
@@ -120,7 +120,8 @@ stays free of database attributes. Documents written by the old adapter (no
 
 | Setting | Source | Default |
 | --- | --- | --- |
-| `VaultUri` | env var / launch profile | unset → Key Vault not used |
+| `VaultUri` | env var (a deployed site's app setting) | unset → Key Vault not used |
+| `ApplicationInsights:ConnectionString` | env var (a deployed site's app setting) | unset → no telemetry sent |
 | `ConnectionStrings:ConundrumDBConnection` | Key Vault (`ConnectionStrings--ConundrumDBConnection`), user secrets, env var, `appsettings.Development.json` | dev: `mongodb://localhost:27018` |
 | `Mongo:DatabaseName` | config, else `ConnectionStrings:ConundrumDBName` | `conundrum` |
 | `Mongo:CiphersCollection` | config | `Ciphers` |
@@ -134,8 +135,8 @@ For Cosmos DB for MongoDB the connection string must include
 ```bash
 docker compose up -d mongo          # from the repo root
 cd conundrum-ui-angular.Server
-dotnet run                           # launch profile: sets VaultUri, starts the SPA proxy
-# or force local Mongo and skip Key Vault:
+dotnet run                           # launch profile: starts the SPA proxy
+# or name the database explicitly and skip the profile:
 ConnectionStrings__ConundrumDBConnection=mongodb://localhost:27018 dotnet run --no-launch-profile
 ```
 
