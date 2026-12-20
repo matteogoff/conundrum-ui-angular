@@ -131,7 +131,14 @@ namespace Conundrum.Server.Tests.Unit
             }
         }
 
-        public Task EnsureIndexesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        /// <summary>
+        /// When set, the store can't be opened: <see cref="EnsureIndexesAsync"/> fails with it, as it does when the
+        /// database is unreachable.
+        /// </summary>
+        public Exception? OpenFailure { get; set; }
+
+        public Task EnsureIndexesAsync(CancellationToken cancellationToken = default)
+            => OpenFailure is null ? Task.CompletedTask : Task.FromException(OpenFailure);
 
         private bool TryGetOwned(string ownerUserId, string id, out CipherSetting setting)
         {

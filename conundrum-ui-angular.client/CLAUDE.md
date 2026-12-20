@@ -251,7 +251,7 @@ Not rules yet, so don't flag their absence.
   1. each remote's `federation.config.mjs` (`name` + `exposes`),
   2. the host's `public/federation.manifest.json` (dev URLs) and
      `deploy/federation.manifest.json` (production, same-origin `/remotes/...`),
-  3. for a page, `loadRemoteModule('<name>', './Routes')` in
+  3. for a page, `loadRemoteRoutes('<name>')` in
      `src/app/app.routes.ts`; for a cipher, the `remote` name the server gives
      its type (`AddCipher`, listed by `GET /api/v2/ciphers`).
 
@@ -271,7 +271,9 @@ Not rules yet, so don't flag their absence.
   repositories; `provideCipherKit`), so it publishes both.
 - **`loadRemoteModule` reaches `cipher-kit` through DI**
   (`provideCipherKit({ loadRemoteModule })` in the app config). The federation
-  runtime keeps its state per copy, so the library mustn't import its own.
+  runtime keeps its state per copy, so the library mustn't import its own. The
+  host's routes inject the same loader (`REMOTE_MODULE_LOADER`), which is how
+  `app.routes.spec.ts` stands in a remote that is down.
 - A page remote exposes its feature through `remote-entry/entry.routes.ts`
   (`export const remoteRoutes`); the host loads exactly that and falls back to
   `RemoteUnavailableComponent` if the remote is down.
