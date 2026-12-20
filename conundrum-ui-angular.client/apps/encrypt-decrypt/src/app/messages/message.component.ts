@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CipherMachineHostComponent, MessageStarter, SegmentedComponent, isForMachine } from '@conundrum/cipher-kit';
 import { Message, MessagesRepository, PersistedCipher, WorkspaceService, describeApiError, isLocked } from '@conundrum/shared-domain';
@@ -26,7 +26,7 @@ import { TapeComponent } from './tape.component';
       <div class="banner" role="status">
         @if (setting.latest; as latest) {
           “{{ setting.name }}” was edited after this message took its copy.
-          <button type="button" (click)="rekey(latest)">Re-key this message</button>
+          <button type="button" [disabled]="rekeying()" (click)="rekey(latest)">Re-key this message</button>
           <button type="button" (click)="messages.keepKey(message().id)">Keep my copy</button>
         } @else {
           “{{ setting.name }}” was deleted. This message keeps its copy.
@@ -93,6 +93,8 @@ export class MessageComponent {
   private readonly workspace = inject(WorkspaceService);
 
   readonly message = input.required<Message>();
+  /** The message was moved to a workspace of its own, for a new window. Carries its title. */
+  readonly poppedOut = output<string>();
 
   protected readonly modes = [
     { value: 'keys' as const, name: 'Keyboard' },
@@ -100,6 +102,8 @@ export class MessageComponent {
   ];
   protected readonly mode = signal<'keys' | 'paste'>('keys');
   protected readonly error = signal<string | null>(null);
+  /** While the new key's start is on its way. */
+  protected readonly rekeying = signal(false);
   protected readonly locked = computed(() => isLocked(this.message()));
   protected readonly stale = computed(() => this.messages.stale().get(this.message().id));
 
@@ -116,18 +120,26 @@ export class MessageComponent {
   }
 
   protected async rekey(latest: PersistedCipher): Promise<void> {
+    if (this.rekeying()) {
+      return; // a second click would mark the tape twice
+    }
+    this.rekeying.set(true);
     this.error.set(null);
     try {
       await this.starter.rekey(this.message(), latest);
     } catch (err) {
       this.error.set(describeApiError(err, 'Re-keying the message failed.'));
+    } finally {
+      this.rekeying.set(false);
     }
   }
 
   protected popOut(): void {
-    const wsId = this.workspace.popOut(this.message().id);
+    const { id, title } = this.message();
+    const wsId = this.workspace.popOut(id);
     if (wsId) {
       this.workspace.openWindow(wsId);
+      this.poppedOut.emit(title);
     }
   }
 }

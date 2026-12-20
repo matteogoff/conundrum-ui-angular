@@ -196,8 +196,9 @@ the SPA and the API. See [infra/README.md](infra/README.md).
   `npm install` without a lockfile crashes; use `npx npm@11 install` to change
   deps).
 - **Branches:** the default branch is `main` in both repos, and changes reach it
-  by pull request. Here, work on a feature branch; in Core, work on `dev`.
-  (`origin/master` in this repo is stale.) Commit only when asked.
+  by pull request. Work on `dev` in both repos, or on a short-lived branch cut
+  from it. `dev` is long-lived: keep it when its pull request merges, and bring
+  it up to `main` before starting the next change. Commit only when asked.
 - **Prefer the extensible design.** The app is a demo of complex software
   design, so when a shortcut and a seam both work, build the seam (X-3, X-4).
 - **Docs move with code.** A change to a pattern updates its rule in the

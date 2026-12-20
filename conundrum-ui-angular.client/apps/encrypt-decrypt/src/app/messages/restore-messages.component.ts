@@ -1,11 +1,15 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { ClosedWorkspace, WorkspaceService } from '@conundrum/shared-domain';
 
-/** Gets back the messages of browser tabs that are no longer open. Shows nothing when there are none. */
+/**
+ * Gets back the messages of browser tabs that are no longer open. Shows nothing when there are none. Other tabs come
+ * and go, so it looks again whenever this window gets the focus back.
+ */
 @Component({
   selector: 'app-restore-messages',
   imports: [DatePipe],
+  host: { '(window:focus)': 'onFocus()' },
   template: `
     @if (closed().length) {
       <details>
@@ -35,6 +39,9 @@ import { ClosedWorkspace, WorkspaceService } from '@conundrum/shared-domain';
 export class RestoreMessagesComponent {
   private readonly workspace = inject(WorkspaceService);
 
+  /** Holds off looking again on focus, while a workspace that is on its way to a new window would look closed. */
+  readonly paused = input(false);
+
   protected readonly closed = signal<readonly ClosedWorkspace[]>([]);
 
   constructor() {
@@ -51,7 +58,18 @@ export class RestoreMessagesComponent {
     this.closed.update((closed) => closed.filter((w) => w.wsId !== wsId));
   }
 
-  private async refresh(): Promise<void> {
-    this.closed.set(await this.workspace.closed());
+  /** Reads the list again. Keeps the one it has if the browser's storage can't be read. */
+  async refresh(): Promise<void> {
+    try {
+      this.closed.set(await this.workspace.closed());
+    } catch {
+      // The page says so when a save fails; a list that is a little old needs no notice of its own.
+    }
+  }
+
+  protected onFocus(): void {
+    if (!this.paused()) {
+      this.refresh();
+    }
   }
 }

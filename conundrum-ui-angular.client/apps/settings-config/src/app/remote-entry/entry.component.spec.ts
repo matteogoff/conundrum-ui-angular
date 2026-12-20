@@ -336,6 +336,47 @@ describe('Settings Config RemoteEntryComponent', () => {
     expect(active()).toMatchObject({ source: { settingId: 'two-id' }, startState: { at: 'monday' } });
   });
 
+  it('says why no message can be started when the browser keeps none, and tries again', async () => {
+    localStorage.setItem('conundrum.ws.other', '{}');
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const page = await open([saved]);
+    await TestBed.inject(WorkspaceService).open('ada');
+    await page.fixture.whenStable();
+    expect(page.element.querySelector('[role="alert"]')?.textContent).toContain("Messages can't be started");
+    expect(page.buttons('New message').map((b) => b.disabled)).toEqual([true]);
+
+    blocked.mockRestore();
+    await page.click('Try again');
+    await vi.waitFor(async () => {
+      await page.fixture.whenStable();
+      expect(page.buttons('New message').map((b) => b.disabled)).toEqual([false]);
+    });
+    expect(page.element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('starts one message when New message is clicked twice', async () => {
+    const page = await open([saved]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await TestBed.inject(WorkspaceService).open('ada');
+    await vi.waitFor(async () => {
+      await page.fixture.whenStable();
+      expect(page.buttons('New message').map((b) => b.disabled)).toEqual([false]);
+    });
+    const [button] = page.buttons('New message');
+
+    button.click();
+    button.click();
+    TestBed.tick();
+    expect(button.disabled).toBe(true);
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/encrypt-decrypt'));
+    await page.fixture.whenStable();
+    expect(TestBed.inject(MessagesRepository).messages()).toHaveLength(1);
+    expect(page.buttons('New message').map((b) => b.disabled)).toEqual([false]);
+  });
+
   describe('Test panel', () => {
     const nextKeys = (type: string) => vi.waitFor(() => http.expectOne(`/api/v2/ciphers/${type}/keys`));
 

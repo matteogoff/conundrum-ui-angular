@@ -91,6 +91,6 @@ Judge by how hard the break is to undo once it has merged.
 
 ## Before comparing
 
-- The base branch is `main`. `origin/master` is stale.
+- The base branch is `main`. Work happens on `dev`, which is long-lived.
 - `Conundrum.Core/` is a separate, nested repository with its own history.
   Its changes are in its own diff (`git -C Conundrum.Core diff main...HEAD`).
