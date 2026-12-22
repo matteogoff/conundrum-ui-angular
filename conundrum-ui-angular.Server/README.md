@@ -31,10 +31,10 @@ solution; this project is the web/hosting/persistence layer that wraps it.
 | Folder | Contents |
 | --- | --- |
 | `Controllers/` | `EncryptController`, `CipherSettingsController`, `CiphersController`. |
-| `Ciphers/` | The cipher type registry, the per-type interfaces and their shared base classes. One folder per type (`Enigma/`, `Caesar/`): setting mapper, catalog provider, keys handler, registration. |
+| `Ciphers/` | The cipher type registry, the per-type interfaces and their shared base classes. One folder per type (`Enigma/`, `Caesar/`, `Vigenere/`): setting mapper, catalog provider, keys handler, registration. |
 | `Persistence/` | `ICipherSettingsRepository`, `MongoCipherSettingsRepository`, `MongoOptions`, `MongoMappings`, `CipherSettingsInitializer`. |
 | `Factory/` | `EnigmaMachineFactory` — preset settings and machines. |
-| `Models/` | Web DTOs (`CipherSettingDto` with `EnigmaSettingDto` and `CaesarSettingDto`, `EncodeRequest`/`Response`, the catalog and keys shapes) and the polymorphic JSON converter. |
+| `Models/` | Web DTOs (`CipherSettingDto` with `EnigmaSettingDto`, `CaesarSettingDto` and `VigenereSettingDto`, `EncodeRequest`/`Response`, the catalog and keys shapes) and the polymorphic JSON converter. |
 | `Properties/` | `launchSettings.json` and service-dependency configuration. |
 | `Program.cs` | Bootstrap, DI, middleware pipeline. |
 
@@ -63,16 +63,17 @@ Angular client / Swagger
 | `PUT` | `api/ciphersettings/{id}` | Replace and bump `revision`; 400 on validation/id mismatch or a different cipher type, 404 if missing, 409 if the body's `revision` is stale. |
 | `DELETE` | `api/ciphersettings/{id}` | Delete; 204 or 404. |
 | `GET` | `api/v2/ciphers` | The supported cipher types: `type`, `displayName`, `remote` (the client's federation remote with the type's UI) and `reciprocal` (whether encrypting again decrypts). |
-| `GET` | `api/v2/ciphers/{type}/catalog` | The type's reference data; 404 for an unsupported type. Enigma: every model with its rotors, Greek wheels and reflectors, plus the Enigma-Uhr code tables and the UKW-D letter mapping. Caesar: `presets`, ready-made ciphers, and `multipliers`, the affine alphabets. Cacheable (`Cache-Control: private, max-age=3600`). |
-| `POST` | `api/v2/ciphers/{type}/keys` | Stateless key presses on an inline `setting` or a stored `cipherSettingId` (+ optional `revision`, 409 if stale). The rest of the body and the response are the type's own. Enigma: starts from optional `positions` (`"ADU"`, left to right) and `reflectorPosition`. Returns per key: output, positions, what stepped (incl. the double step) and the signal `path`; plus the final positions to send with the next batch. Caesar: needs `direction` (`"encrypt"` or `"decrypt"`) and starts from an optional `position` letter. Returns per key: output and position; plus the final position. At most 500 keys. |
+| `GET` | `api/v2/ciphers/{type}/catalog` | The type's reference data; 404 for an unsupported type. Enigma: every model with its rotors, Greek wheels and reflectors, plus the Enigma-Uhr code tables and the UKW-D letter mapping. Caesar: `presets`, ready-made ciphers, and `multipliers`, the affine alphabets. Vigenère: `variants`, each with the characters its key may have, an example key and whether it is reciprocal, and `maxKeyLength`. Cacheable (`Cache-Control: private, max-age=3600`). |
+| `POST` | `api/v2/ciphers/{type}/keys` | Stateless key presses on an inline `setting` or a stored `cipherSettingId` (+ optional `revision`, 409 if stale). The rest of the body and the response are the type's own. Enigma: starts from optional `positions` (`"ADU"`, left to right) and `reflectorPosition`. Returns per key: output, positions, what stepped (incl. the double step) and the signal `path`; plus the final positions to send with the next batch. Caesar: needs `direction` (`"encrypt"` or `"decrypt"`) and starts from an optional `position` letter. Returns per key: output and position; plus the final position. Vigenère: needs `direction`, and starts from an optional `upcomingKey`, the key letters still to come. Returns per key: output and `upcomingKey`; plus the final `upcomingKey`. At most 500 keys. |
 
 Encoding is stateless: every request starts from the positions it is given (or
 the setting's own). On an Enigma, sending the ciphertext back with the same
-setting decodes it; Caesar isn't reciprocal, so it has a `direction`. Letters are upper-cased; other characters must be in the setting's
+setting decodes it; Caesar and Vigenère aren't reciprocal, so they have a
+`direction`. Letters are upper-cased; other characters must be in the setting's
 `bypassCharacters`.
 
 **Cipher types.** `{type}` is the setting discriminator in any case:
-`Enigma` or `Caesar`. A setting's `type` can be anywhere in the JSON, and a
+`Enigma`, `Caesar` or `Vigenere` (no accent). A setting's `type` can be anywhere in the JSON, and a
 request without one is read as Enigma. Adding a type means adding its classes and
 one registration: see [CLAUDE.md](CLAUDE.md#a-new-cipher-type).
 
@@ -80,6 +81,11 @@ one registration: see [CLAUDE.md](CLAUDE.md#a-new-cipher-type).
 once), `startingPosition` a letter, and `step` how many letters the position
 moves on before every letter, from 0 to 25. With 0 the shift is fixed, as in the
 classic Caesar. Without a `step` it is 1. `bypassCharacters` can't contain
+letters.
+
+**Vigenère setting shape.** `variant` is a catalog id (`Vigenere`, `Gronsfeld`,
+`Beaufort`, `VariantBeaufort` or `Autokey`), and `key` has 1 to 40 characters:
+capital letters, or digits for a Gronsfeld. `bypassCharacters` can't contain
 letters.
 
 **Enigma setting shape.** `model` is a catalog id (`EnigmaI`, `M4`, …) or `Custom`,

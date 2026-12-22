@@ -34,6 +34,7 @@
     <ProjectReference Include="..\Conundrum.Core\Conundrum.Model\Conundrum.Model.csproj" />
     <ProjectReference Include="..\Conundrum.Core\Conundrum.Crypto\Conundrum.Crypto.csproj" />
     <ProjectReference Include="..\Conundrum.Core\Conundrum.Caesar\Conundrum.Caesar.csproj" />
+    <ProjectReference Include="..\Conundrum.Core\Conundrum.Vigenere\Conundrum.Vigenere.csproj" />
     <ProjectReference Include="..\Conundrum.Core\Conundrum.Enigma\Conundrum.Enigma.csproj" />
   </ItemGroup>
 

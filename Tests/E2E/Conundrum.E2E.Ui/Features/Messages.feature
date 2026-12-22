@@ -27,6 +27,21 @@ Feature: Messages
     And I type "DWWDFNDWGDZQ" on the keyboard
     Then the tape reads "ATTAC KATDA WN"
 
+  Scenario: An Autokey message is read back with Decrypt
+    Given I am on the Settings Config page
+    When I choose the cipher type "Vigenère"
+    And I choose the Vigenère variant "Autokey"
+    And I enter the key "Queenly"
+    And I enter the name "E2E Queenly"
+    And I save the setting
+    And I start a new message with "E2E Queenly"
+    And I type "ATTACK AT DAWN" on the keyboard
+    Then the tape reads "QNXEPV YT WTWP"
+    When I clear the message
+    And I switch the machine to "Decrypt"
+    And I type "QNXEPVYTWTWP" on the keyboard
+    Then the tape reads "ATTAC KATDA WN"
+
   Scenario: The start can be set before the first letter only
     Given a cipher setting named "E2E Start" exists
     And I am on the Messages page

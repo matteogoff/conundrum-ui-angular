@@ -21,7 +21,8 @@
       // Serves the federation HOST (shell) on https://localhost:50700.
       // The host's serve target depends on the remotes' serve targets, so this
       // also starts encryptDecrypt (:50710), settingsConfig (:50720),
-      // cipherEnigma (:50730) and cipherCaesar (:50740) via Native Federation.
+      // cipherEnigma (:50730), cipherCaesar (:50740) and cipherVigenere (:50750)
+      // via Native Federation.
       // Uses the SSL cert that the package.json "prestart" step exports from
       // dotnet dev-certs to .certs/ on every start.
       // Keeps running: it is the dev server. "web-ready" below decides when it's usable.
@@ -114,6 +115,24 @@
       "label": "serve-cipher-caesar",
       "type": "shell",
       "command": "npx nx serve cipherCaesar",
+      "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "(.*?)",
+          "endsPattern": "Local:\\s+https?://localhost"
+        }
+      },
+      "presentation": { "group": "web" }
+    },
+    {
+      // Serves ONLY the Vigenère cipher remote as a standalone app on :50750.
+      "label": "serve-cipher-vigenere",
+      "type": "shell",
+      "command": "npx nx serve cipherVigenere",
       "options": { "cwd": "${workspaceFolder}/conundrum-ui-angular.client", "env": { "NX_TUI": "false" } },
       "isBackground": true,
       "problemMatcher": {

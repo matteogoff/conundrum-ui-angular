@@ -3,6 +3,7 @@ using conundrum_ui_angular.Server.Authentication;
 using conundrum_ui_angular.Server.Ciphers;
 using conundrum_ui_angular.Server.Ciphers.Caesar;
 using conundrum_ui_angular.Server.Ciphers.Enigma;
+using conundrum_ui_angular.Server.Ciphers.Vigenere;
 using conundrum_ui_angular.Server.Controllers;
 using conundrum_ui_angular.Server.Persistence;
 using conundrum_ui_angular.Server.Users;
@@ -87,6 +88,7 @@ builder.Services.AddOptions<CipherSettingsOptions>()
 builder.Services.AddCipherTypes();
 builder.Services.AddEnigma();
 builder.Services.AddCaesar();
+builder.Services.AddVigenere();
 
 // Document store: MongoDB locally, Azure Cosmos DB for MongoDB in Azure.
 MongoMappings.Register();

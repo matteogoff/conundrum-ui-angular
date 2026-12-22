@@ -121,7 +121,8 @@
             "encryptDecrypt",
             "settingsConfig",
             "cipherEnigma",
-            "cipherCaesar"
+            "cipherCaesar",
+            "cipherVigenere"
           ],
           "target": "serve"
         }

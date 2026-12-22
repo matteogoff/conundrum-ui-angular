@@ -126,7 +126,7 @@ under "A new cipher type". A keys request carries the direction and no position.
 ## Order
 
 Phase 0 of the [Caesar and Vigenère plan](caesar-and-vigenere-plan.md) is done: it moved the alphabet checks
-where this type can use them. Next is phase 1, then phase 2. Neither needs Vigenère.
+where this type can use them. Phases 1 and 2 are done too, and nothing here needs them.
 
 ## Not planned
 

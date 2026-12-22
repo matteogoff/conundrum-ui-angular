@@ -11,7 +11,7 @@ which component each region became. User guide: [user-guide.md](user-guide.md).
 | Topic | Decision |
 | --- | --- |
 | Visual style | Modern and flat, dark theme, driven by CSS custom properties (no UI library) |
-| Cipher types | **Enigma** and **Caesar** (a fixed or a moving shift). New types are added as a server handler plus a client remote, with no change to the shell. |
+| Cipher types | **Enigma**, **Caesar** (a fixed or a moving shift) and **Vigenère** with four relatives, added later ([plan](caesar-and-vigenere-plan.md)). New types are added as a server handler plus a client remote, with no change to the shell. |
 | Machine models | Enigma I (with UKW-D and Uhr), M3, M4, Enigma D, K, Swiss-K, Railway (physical and Bletchley wirings), Zählwerk G31/A28, G-312, G-260, Enigma T. Wirings, stepping rules and test vectors: [enigma-models-reference.md](enigma-models-reference.md) |
 | Engine accuracy | Make `Conundrum.Core` historically accurate. Existing stored settings may change ciphertext; rotor storage order switches to left→right with a document migration |
 | Where encryption runs | On the server only, through Core. A browser engine is on hold (R2). |

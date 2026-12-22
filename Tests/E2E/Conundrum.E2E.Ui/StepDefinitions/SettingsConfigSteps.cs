@@ -54,6 +54,12 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         [When("I choose the Enigma model {string}")]
         public Task WhenIChooseTheEnigmaModel(string name) => _settings.ChooseModelAsync(name);
 
+        [When("I choose the Vigenère variant {string}")]
+        public Task WhenIChooseTheVigenereVariant(string name) => _settings.VigenereVariant.SelectOptionAsync(name);
+
+        [When("I enter the key {string}")]
+        public Task WhenIEnterTheKey(string key) => _settings.VigenereKey.FillAsync(key);
+
         [When("I put rotor {string} in the {string} slot")]
         public Task WhenIPutARotorIn(string rotor, string slot) => _settings.PutRotorAsync(rotor, slot);
 

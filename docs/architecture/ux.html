@@ -122,10 +122,10 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
 <!-- ======================================================= PLUG-INS -->
 <h2 id="plugins">Cipher plug-ins <span class="badge today">today</span></h2>
 <div class="plain"><b>The test of the idea</b>
-  <p>Search the shell, the Settings page and the Messages page for the words “Enigma” and “Caesar”. Outside
+  <p>Search the shell, the Settings page and the Messages page for the words “Enigma”, “Caesar” and “Vigenère”. Outside
   their tests, the words aren't there, not even in a comment. A page gets a setting whose <code>type</code> is some string, asks the
   registry for the plug-in of that name, and draws whatever component it is handed. That is why the pages' own tests
-  run with a made-up cipher, and why a third cipher needs no change to them.</p>
+  run with a made-up cipher, and why the third cipher, the Vigenère, needed no change to them.</p>
 </div>
 <p>Each cipher type is its own federated remote. The server's <code>GET /api/v2/ciphers</code> lists the types and names
 each one's remote. The shell, the Settings page and the Messages page know only the <code>type</code> string; everything
@@ -154,12 +154,13 @@ else about a cipher comes from its plug-in.</p>
       <div class="node cyan" id="g-gw"><span class="tag">cipher-kit</span><b>CipherGateway</b><small>Abstract. <code>HttpCipherGateway</code> is the only implementation: <code>catalog(type)</code> and <code>keys(type, body)</code>.</small></div>
     </div>
   </div>
-  <div class="lane"><span class="lt">cipher remotes · ./Plugin</span>
+  <div class="lane" id="g-plugins"><span class="lt">cipher remotes · ./Plugin</span>
     <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
       <div class="node" id="g-enigma"><span class="tag">cipherEnigma · 50730</span><b>Enigma plug-in</b><small>Configurator, machine view with the message-key helper, models and catalog types.</small></div>
       <div class="node" id="g-caesar"><span class="tag">cipherCaesar · 50740</span><b>Caesar plug-in</b><small>Configurator, machine view with an Encrypt / Decrypt switch, models.</small></div>
-      <div class="node ext" id="g-next"><b>Next cipher type</b><small>A new remote plus a server handler. No change to the shell or the pages.</small></div>
+      <div class="node" id="g-vigenere"><span class="tag">cipherVigenere · 50750</span><b>Vigenère plug-in</b><small>Configurator, machine view with the key letters still to come, models.</small></div>
       <div></div>
+      <div class="node ext" id="g-next" style="grid-column:1 / span 3"><b>Next cipher type</b><small>A new remote plus a server handler. No change to the shell or the pages.</small></div>
     </div>
   </div>
   <div class="row" style="grid-template-columns:repeat(4,1fr); gap:18px 64px">
@@ -175,8 +176,7 @@ else about a cipher comes from its plug-in.</p>
     {"from":"g-msg","to":"g-hosts"},
     {"from":"g-msg","to":"g-gw","label":"keys"},
     {"from":"g-hosts","to":"g-reg","label":"resolve"},
-    {"from":"g-reg","to":"g-enigma","type":"load"},
-    {"from":"g-reg","to":"g-caesar","type":"load"},
+    {"from":"g-reg","to":"g-plugins","type":"load","label":"one for each type"},
     {"from":"g-gw","to":"g-api","type":"flow","label":"HTTPS + token"}
   ]</script>
 </div>
@@ -190,6 +190,7 @@ else about a cipher comes from its plug-in.</p>
     <tr><td><code>apps/encrypt-decrypt</code></td><td><code>encryptDecrypt</code></td><td>50710</td><td><code>./Routes</code></td><td>The generic <b>Messages</b> page</td></tr>
     <tr><td><code>apps/cipher-enigma</code></td><td><code>cipherEnigma</code></td><td>50730</td><td><code>./Plugin</code></td><td>Everything Enigma: configurator, machine view, models and catalog types</td></tr>
     <tr><td><code>apps/cipher-caesar</code></td><td><code>cipherCaesar</code></td><td>50740</td><td><code>./Plugin</code></td><td>Everything Caesar: configurator, machine view, models</td></tr>
+    <tr><td><code>apps/cipher-vigenere</code></td><td><code>cipherVigenere</code></td><td>50750</td><td><code>./Plugin</code></td><td>Everything Vigenère: configurator, machine view, models</td></tr>
   </tbody>
 </table></div>
 <p>Adding a cipher remote touches the two federation manifests, the Dockerfile, the host's <code>serve</code> target and
@@ -348,7 +349,7 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
 <div class="legend"><span><i class="flow"></i>updates</span></div>
 <ul>
   <li><b>Saved settings only.</b> A message always starts from a saved setting; the last-used one comes first in the list. It keeps a frozen copy of that setting, so two messages from the same setting never move each other's wheels.</li>
-  <li><b>Start state, then locked.</b> Before the first letter, the operator may change the message's start state (Enigma: the window letters, by turning the wheels or through the message-key helper; Caesar: the position and the Encrypt / Decrypt direction). After the first letter it is locked; clearing every letter unlocks it. <code>locked</code> is derived from the tape, not stored.</li>
+  <li><b>Start state, then locked.</b> Before the first letter, the operator may change the message's start state (Enigma: the window letters, by turning the wheels or through the message-key helper; Caesar: the position and the Encrypt / Decrypt direction; Vigenère: the direction). After the first letter it is locked; clearing every letter unlocks it. <code>locked</code> is derived from the tape, not stored.</li>
   <li><b>Snapshot plus notice.</b> If the saved setting is edited or deleted later, the message shows a banner and the operator chooses whether to re-key.</li>
   <li><b>On this device only.</b> Messages live in this browser's <code>localStorage</code>, per workspace. Nothing about a message is stored on the server. A workspace belongs to the account that made it, so the next person to sign in on this browser doesn't see it.</li>
   <li><b>Per-tab workspaces.</b> Each browser tab holds a lock (<code>navigator.locks</code>) on its workspace for as long as it lives, so tabs restore their own messages and never overwrite each other. A duplicated tab gets a copy. A message can be popped out to a window of its own.</li>
@@ -414,9 +415,9 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
 </div>
 <div class="legend"><span><i></i>contains</span><span><i class="load"></i>rendered from a plug-in</span></div>
 <ul>
-  <li><b>Generic parts in the page, cipher parts in the plug-in.</b> The tab strip, tape, stale-key banner and Paste mode belong to the Messages page. The machine parts live in their cipher remote: <code>apps/cipher-enigma</code> holds the plugboard, lampboard and signal path; the Caesar plug-in draws an alphabet strip with the current offset, a keyboard and an Encrypt / Decrypt switch. The letter wheel and the keyboard, which both use, are in <code>cipher-kit</code>.</li>
+  <li><b>Generic parts in the page, cipher parts in the plug-in.</b> The tab strip, tape, stale-key banner and Paste mode belong to the Messages page. The machine parts live in their cipher remote: <code>apps/cipher-enigma</code> holds the plugboard, lampboard and signal path; the Caesar plug-in draws an alphabet strip with the current offset, a keyboard and an Encrypt / Decrypt switch; the Vigenère plug-in draws the upcoming key instead of the strip. The keyboard and the letter wheel, which more than one of them uses, are in <code>cipher-kit</code>.</li>
   <li><b>The page owns the lock.</b> The page passes <code>locked</code> to the machine view; <code>CipherMachineHost</code> drops a start change while locked, and the repository refuses one. A plug-in can't type past the rule.</li>
-  <li><b>Boundaries by lint.</b> Nx tags: <code>type:page</code> (settings-config, encrypt-decrypt) and the host may import <code>cipher-kit</code> and <code>shared-domain</code>, never a cipher remote. <code>type:cipher</code> (cipher-enigma, cipher-caesar) may import the same two libraries, never each other or a page. <span class="badge today">today</span></li>
+  <li><b>Boundaries by lint.</b> Nx tags: <code>type:page</code> (settings-config, encrypt-decrypt) and the host may import <code>cipher-kit</code> and <code>shared-domain</code>, never a cipher remote. <code>type:cipher</code> (cipher-enigma, cipher-caesar, cipher-vigenere) may import the same two libraries, never each other or a page. <span class="badge today">today</span></li>
   <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object. The lampboard takes one: the letter to light.</li>
   <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
 </ul>
@@ -512,7 +513,7 @@ carries the message's setting and current state, so messages can't interfere wit
     <tr><td><b>Unit</b></td><td>Vitest in every project: the repository against a fake HTTP backend, the feature components and the sign-in config.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Plug-ins</b></td><td>Vitest: <code>CipherRegistry</code> resolves and caches, and gives “unsupported” for an unknown type or a remote that fails to load; the host components render a fake plug-in and relay its outputs; the Settings page works with a made-up cipher; each plug-in's components and keys body.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Messages</b></td><td>Vitest: the start-state lock (locked after one letter, unlocked after Clear); <code>KeyQueue</code> batching and late answers; workspace reload, duplicated tab, adopting and restoring.</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen. Covered: saving settings of both types, building and trying an M4, an Enigma message typed and typed back, a Caesar message read back with Decrypt, the start lock, Paste mode, reload, and undoing a close. Still to add: the 1941 message and a phone-sized screen.</td><td><span class="badge partly">partly</span></td></tr>
+    <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) drive the real UI in a browser with Playwright. Page objects keep selectors in one place per screen. Covered: saving Enigma and Caesar settings, building and trying an M4, an Enigma message typed and typed back, a Caesar and an Autokey message read back with Decrypt, the start lock, Paste mode, reload, and undoing a close. Still to add: the 1941 message and a phone-sized screen.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Boundaries</b></td><td>Nx tags <code>type:page</code> and <code>type:cipher</code>, with lint rules that stop a page importing a cipher remote, or one cipher remote importing another.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Accessibility</b></td><td>Automated checks plus keyboard-only scenarios for each machine part.</td><td><span class="badge planned">planned</span></td></tr>
   </tbody>

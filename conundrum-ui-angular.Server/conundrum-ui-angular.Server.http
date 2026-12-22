@@ -153,6 +153,43 @@ Content-Type: application/json
   "input": "ATTACK"
 }
 
+### The Vigenère catalog: the variants and the longest key
+GET {{host}}/api/v2/ciphers/vigenere/catalog
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Accept: application/json
+
+### Press keys on an inline Vigenère machine (ATTACKATDAWN -> LXFOPVEFRNHR; the response's upcomingKey is "MONLE")
+POST {{host}}/api/v2/ciphers/vigenere/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "type": "Vigenere", "date": "2026-12-20", "name": "Draft", "bypassCharacters": " ",
+    "variant": "Vigenere", "key": "LEMON"
+  },
+  "direction": "encrypt",
+  "input": "ATTACKATDAWN"
+}
+
+### Carry on with an Autokey message halfway (ATTACK has been typed with QUEENLY, AT DAWN -> YT WTWP)
+POST {{host}}/api/v2/ciphers/vigenere/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "type": "Vigenere", "date": "2026-12-20", "name": "Draft", "bypassCharacters": " ",
+    "variant": "Autokey", "key": "QUEENLY"
+  },
+  "direction": "encrypt",
+  "upcomingKey": "YATTACK",
+  "input": "AT DAWN"
+}
+
 ### Delete the created setting
 DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}
 Authorization: Bearer {{token}}

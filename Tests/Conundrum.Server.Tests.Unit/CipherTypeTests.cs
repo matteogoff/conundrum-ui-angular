@@ -14,6 +14,7 @@ namespace Conundrum.Server.Tests.Unit
         [InlineData("enigma", "Enigma")]
         [InlineData("ENIGMA", "Enigma")]
         [InlineData("caesar", "Caesar")]
+        [InlineData("vigenere", "Vigenere")]
         public void TryFind_AnyCase_ReturnsTheCanonicalType(string type, string expected)
         {
             // Act & Assert
@@ -54,6 +55,7 @@ namespace Conundrum.Server.Tests.Unit
             // Act & Assert
             Assert.IsType<EnigmaSettingDto>(TestCiphers.Mapper.ToDto(new EnigmaMachineSetting()));
             Assert.IsType<CaesarSettingDto>(TestCiphers.Mapper.ToDto(new CaesarMachineSetting()));
+            Assert.IsType<VigenereSettingDto>(TestCiphers.Mapper.ToDto(new VigenereMachineSetting()));
         }
 
         [Fact]
