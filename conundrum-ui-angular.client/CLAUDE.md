@@ -26,8 +26,9 @@ reimplement it here.
 - **Page remote** `settingsConfig` — `apps/settings-config/`, the **Settings**
   page (saved settings, configurator, Test panel). Exposes `./Routes`. Dev port
   **50720**.
-- **Cipher remotes** `cipherEnigma` (`apps/cipher-enigma/`, **50730**) and
-  `cipherCaesar` (`apps/cipher-caesar/`, **50740**). Each exposes `./Plugin`:
+- **Cipher remotes** `cipherEnigma` (`apps/cipher-enigma/`, **50730**),
+  `cipherCaesar` (`apps/cipher-caesar/`, **50740**) and `cipherVigenere`
+  (`apps/cipher-vigenere/`, **50750**). Each exposes `./Plugin`:
   one `CipherPlugin` object with the type's configurator, machine view, summary,
   defaults, start state and keys body. Everything about one cipher lives here,
   models included.
@@ -129,7 +130,7 @@ under Structure.
 - **U-16 Library direction.** `cipher-kit` may import `shared-domain`, never
   the reverse. Lint doesn't check this one.
 - **U-17 The plug-in contract is a breaking surface.** A change to
-  `CipherPlugin` or its component interfaces updates both cipher remotes and
+  `CipherPlugin` or its component interfaces updates every cipher remote and
   the made-up plug-ins in the specs in the same change.
 - **U-18 Specs use a made-up cipher.** Host, page and library specs never
   import a real cipher remote, and they register made-up plug-ins. A real
@@ -314,7 +315,7 @@ Not rules yet, so don't flag their absence.
 - **Styles:** `theme.css` also styles the bare elements and is listed in every
   project's `styles`.
 - **Selector prefixes:** `app` for the host and pages, `cipher` for cipher-kit,
-  `enigma` / `caesar` for the cipher remotes.
+  `enigma` / `caesar` / `vigenere` for the cipher remotes.
 - **State:** local UI state in `signal(...)`; cross-app state goes through the
   repositories in `shared-domain`: `CiphersRepository` (saved settings, kept in
   step across browser tabs; not persisted), `MessagesRepository` (the open
@@ -335,7 +336,7 @@ Add a component under `apps/<remote>/src/app/` and route to it from that remote'
 ### A new cipher type
 1. On the server, add the type; its `AddCipher` call names the remote (see
    [its CLAUDE.md](../conundrum-ui-angular.Server/CLAUDE.md)).
-2. Copy `apps/cipher-caesar/`, the smaller plug-in. Give it a unique project
+2. Copy `apps/cipher-vigenere/`, the smallest plug-in. Give it a unique project
    name (the `remote` from step 1), port and selector prefix, keep the tag
    `type:cipher`, and export your `CipherPlugin` from `src/app/plugin.ts`.
 3. Wire it up as a remote: steps 2 and 3 below, without the route and nav entry,

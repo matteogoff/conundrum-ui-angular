@@ -1,8 +1,8 @@
 # Conundrum
 
-A cipher-machine simulator. Configure classic encryption devices — a Caesar
-cipher and a full **Enigma** machine — and encode/decode messages through them
-from a web UI backed by a .NET API.
+A cipher-machine simulator. Configure classic ciphers — a full **Enigma**
+machine, a **Caesar** cipher, and the **Vigenère** cipher with its relatives — and
+encode/decode messages through them from a web UI backed by a .NET API.
 
 The repository is a full stack in three parts:
 
@@ -21,13 +21,13 @@ covers how the pieces fit together and how to **run and test** the whole stack.
 Browser
    │
    ▼
-conundrum-ui-angular.client  (Angular host :50700 + remotes :50710–:50740)
+conundrum-ui-angular.client  (Angular host :50700 + remotes :50710–:50750)
    │  HTTP /api/*  (dev: proxied · prod: same origin)
    ▼
 conundrum-ui-angular.Server  (ASP.NET Core Web API)
    │  references
    ▼
-Conundrum.Core  (Conundrum.Model · Conundrum.Crypto · Conundrum.Caesar · Conundrum.Enigma)
+Conundrum.Core  (Conundrum.Model · Conundrum.Crypto · Conundrum.Caesar · Conundrum.Vigenere · Conundrum.Enigma)
    │
    ▼
 MongoDB / Cosmos DB for MongoDB   +   Azure Key Vault (optional)   +   App Insights
@@ -79,7 +79,7 @@ dotnet run                       # or: dotnet run --launch-profile https
 - **Web: shell + remotes (Edge/Chrome)** — the federation host + its remotes on
   <https://localhost:50700>.
 - **Web: …only** — a single remote standalone: a page (`:50710` / `:50720`) or a
-  cipher with sample data (`:50730` / `:50740`).
+  cipher with sample data (`:50730` / `:50740` / `:50750`).
 - **Full stack (API + Web)** — compound that runs the API and web together.
 
 ### Running the parts manually
@@ -99,8 +99,8 @@ cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # :50710
 ```
 
 Dev ports: host **50700**, Messages remote **50710**, Settings
-remote **50720**, Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020**
-(https) / **5080** (http).
+remote **50720**, Enigma plug-in **50730**, Caesar plug-in **50740**, Vigenère
+plug-in **50750**, API **7020** (https) / **5080** (http).
 
 ## Testing
 

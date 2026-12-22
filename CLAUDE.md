@@ -116,7 +116,7 @@ cd conundrum-ui-angular.Server && dotnet run     # API+Swagger https://localhost
 
 # Or run parts manually:
 docker compose up -d mongo                        # local MongoDB on :27018
-cd conundrum-ui-angular.client && npm start       # host :50700 + remotes :50710–:50740
+cd conundrum-ui-angular.client && npm start       # host :50700 + remotes :50710–:50750
 cd conundrum-ui-angular.client && npx nx serve encryptDecrypt   # one remote :50710
 ```
 
@@ -124,8 +124,8 @@ In VS Code, use the configs in `/.vscode/launch.json` (e.g. **Full stack (API +
 Web)**), backed by `/.vscode/tasks.json`.
 
 Ports: host **50700**, encrypt-decrypt (Messages) **50710**, settings-config **50720**,
-Enigma plug-in **50730**, Caesar plug-in **50740**, API **7020** (https) /
-**5080** (http).
+Enigma plug-in **50730**, Caesar plug-in **50740**, Vigenère plug-in **50750**,
+API **7020** (https) / **5080** (http).
 
 ## Test
 

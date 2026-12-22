@@ -36,8 +36,8 @@ and incomplete elsewhere. Check every change for these:
   integration test that a second user is answered 404 (S-17, S-20, X-5).
 - **A repository method** that doesn't take the owner, or that
   `InMemoryCipherSettingsRepository` doesn't honour the same way (S-6).
-- **A change to `CipherPlugin`** or its component interfaces without both
-  cipher remotes and the made-up plug-ins in the specs (U-17).
+- **A change to `CipherPlugin`** or its component interfaces without every
+  cipher remote and the made-up plug-ins in the specs (U-17).
 - **A new machine or part** without the settings round trip, identity fields
   included, and its tests (C-4, C-9).
 - **A renamed or added remote** without every place its name is wired: see

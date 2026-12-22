@@ -124,29 +124,30 @@ is no moment between checking and saving for a third save to slip into.</p>
 <!-- ======================================================= CIPHER TYPES -->
 <h2 id="ciphers">Cipher types and routes <span class="badge today">today</span></h2>
 <p>The API is built so a new cipher type is new classes, not edits. The client asks the server which types exist, and
-each route names its type in the URL. <b>Enigma</b> and <b>Caesar</b> are served today.</p>
+each route names its type in the URL. <b>Enigma</b>, <b>Caesar</b> and <b>Vigenère</b> are served today.</p>
 
 <h3>Routes</h3>
 <div class="table-scroll"><table>
   <thead><tr><th style="width:38%">Route</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
-    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made ciphers, such as ROT13, and the affine alphabets.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made ciphers, such as ROT13, and the affine alphabets. Vigenère: the variants, the characters each one's key may have, and the longest key.</td></tr>
     <tr><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
     <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type. A saved setting keeps its type: a PUT that would change it answers 400.</td></tr>
     <tr><td><code>POST /api/encrypt</code></td><td>Enigma-only.</td></tr>
   </tbody>
 </table></div>
-<p><code>{type}</code> is the setting discriminator (<code>Enigma</code>, <code>Caesar</code>), matched case-insensitively.
+<p><code>{type}</code> is the setting discriminator (<code>Enigma</code>, <code>Caesar</code>, <code>Vigenere</code>), matched case-insensitively.
 An unknown type answers 404 with a problem details body.</p>
 <pre><code><span class="c">// GET /api/v2/ciphers</span>
 [
   { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>, <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> },
-  { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
+  { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> },
+  { <span class="s">"type"</span>: <span class="s">"Vigenere"</span>, <span class="s">"displayName"</span>: <span class="s">"Vigenère"</span>, <span class="s">"remote"</span>: <span class="s">"cipherVigenere"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
 ]</code></pre>
 <p><code>remote</code> is the client's federation remote name. The client's own manifest maps it to a URL per
 environment, so the server never knows where the client is deployed. <code>reciprocal</code> tells the client whether the
-same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar).</p>
+same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar, Vigenère).</p>
 
 <h3>One handler per type: keyed DI</h3>
 <p>Each type registers three services under its name, and the route's <code>{type}</code> picks them. Nothing in
@@ -154,6 +155,7 @@ between decides: the name in the URL <em>is</em> the key the services were regis
 <code>CipherTypeRegistry</code> holds the registered descriptors and builds the <code>GET /api/v2/ciphers</code> list.
 It also turns <code>caesar</code> or <code>CAESAR</code> into <code>Caesar</code> first, because keyed services are
 matched letter for letter.</p>
+<p>The diagram shows two of the three types. Vigenère is registered the same way, under <code>"Vigenere"</code>.</p>
 
 <div class="diagram" id="d-keyed">
   <svg class="edges"></svg><span class="cap">fig 3 · keyed services per cipher type</span>
@@ -208,7 +210,9 @@ services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="
   <li><b>Each handler owns its body.</b> The keys request and response are per type. Enigma's: positions in,
   steps with the signal path out. Caesar's request is <code>{ cipherSettingId? | setting?, revision?, position?,
   direction: "encrypt" | "decrypt", input }</code>, and its response is <code>{ steps: [{ input, output, position }],
-  position }</code>, where <code>position</code> is the current offset letter.</li>
+  position }</code>, where <code>position</code> is the current offset letter. Vigenère's are the same with an
+  <code>upcomingKey</code> in place of the position: the key letters still to come. With the key <code>LEMON</code> it is
+  <code>EMONL</code> after one letter.</li>
   <li><b>The common part is written once.</b> <code>CipherKeysHandler&lt;…&gt;</code> finds the setting, checks its revision
   and records that it was used. A type only writes the code that runs its machine.</li>
   <li><b>The client passes bodies through.</b> Its gateway sends the body untyped; the cipher's plug-in builds and reads
@@ -316,7 +320,8 @@ handler. The controllers, the repository and the JSON converter follow the regis
 <span class="c">// Controllers/EncryptController.cs: Enigma-only by design, so it refuses anything else</span>
 <span class="k">if</span> (setting <span class="k">is not</span> <span class="t">EnigmaMachineSetting</span> enigma) <span class="k">return</span> Invalid(<span class="s">"cipherSettingId"</span>, …);
 cipher = <span class="k">new</span> <span class="t">EnigmaMachine</span>(enigma);</code></pre>
-<p>Caesar avoids the first: its presets are data in Core's <code>CaesarCatalog</code>, so a new one is a new entry.
+<p>Caesar and Vigenère avoid the first: Caesar's presets and Vigenère's variants are data in Core's <code>CaesarCatalog</code>
+and <code>VigenereCatalog</code>, so a new one is a new entry.
 A third, smaller one is in Core: <code>Steppers.For</code>
 turns the catalog's <code>Lever</code> or <code>CogWheel</code> into a stepper with a <code>switch</code>. The
 <a href="#factory">factory design</a> below replaces it with a lookup.</p>
@@ -472,8 +477,8 @@ change it, and a mapper translates between them.</p>
   <thead><tr><th style="width:15%">Shape</th><th>Used for</th><th>Today <span class="badge today">today</span></th><th>Planned <span class="badge planned">planned</span></th></tr></thead>
   <tbody>
     <tr><td><b>Wire</b></td><td>The JSON clients send and receive</td><td>A polymorphic <code>CipherSettingDto</code> with one subtype per cipher type (below), the encode request and response, and the v2 catalog and keys shapes, in <code>Models/</code>.</td><td>A frozen snapshot of each version's OpenAPI document, so a released shape can't change without the build failing. The rule is already in force: new routes go under <code>/api/v2</code>, the unversioned routes count as the first version, and a released route keeps its path and fields.</td></tr>
-    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
-    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. Both <code>Enigma</code> and <code>Caesar</code> documents are mapped. One old shape is already upgraded as it's read: an Enigma setting with no <code>model</code>, which lists its rotors right to left.</td><td>Separate document classes with a <code>schemaVersion</code>, so every old shape is upgraded the same way as it's read, and new documents are always written in the latest shape.</td></tr>
+    <tr><td><b>Domain</b></td><td>The rules and the engine</td><td><code>EnigmaMachineSetting</code>, <code>CaesarMachineSetting</code>, <code>VigenereMachineSetting</code> and friends, in <code>Conundrum.Model</code>. No web or database attributes.</td><td>Later, <code>Conundrum.Model</code> renamed <code>Conundrum.Domain</code>; still one current shape that both edges map to.</td></tr>
+    <tr><td><b>Storage</b></td><td>Documents in the database</td><td>The domain class itself, with its database mapping registered separately in <code>Persistence/MongoMappings.cs</code>. <code>Enigma</code>, <code>Caesar</code> and <code>Vigenere</code> documents are mapped. One old shape is already upgraded as it's read: an Enigma setting with no <code>model</code>, which lists its rotors right to left.</td><td>Separate document classes with a <code>schemaVersion</code>, so every old shape is upgraded the same way as it's read, and new documents are always written in the latest shape.</td></tr>
   </tbody>
 </table></div>
 <div class="plain"><b>Why three shapes?</b>
@@ -493,7 +498,8 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
     <span class="t">DateOnly</span> Date, <span class="k">int</span>? Revision, <span class="k">string</span>? BypassCharacters);
 
 <span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);
-<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition, …, <span class="k">int</span>? Step = <span class="k">null</span>) : <span class="t">CipherSettingDto</span>(…);</code></pre>
+<span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition, …, <span class="k">int</span>? Step = <span class="k">null</span>) : <span class="t">CipherSettingDto</span>(…);
+<span class="k">public record</span> <span class="t">VigenereSettingDto</span>(…, <span class="k">string</span> Variant, <span class="k">string</span> Key, …) : <span class="t">CipherSettingDto</span>(…);</code></pre>
 <ul>
   <li><b>Existing clients keep working.</b> The Enigma's fields didn't change on the wire, and a missing
   <code>type</code> still reads as <code>Enigma</code>. An unsupported one answers 400.</li>
@@ -525,7 +531,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
   <tbody>
     <tr><td><b>Unit</b></td><td>xUnit. Controllers, mapper and provisioner run against in-memory test doubles.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Integration</b></td><td>The whole API hosted in memory (<code>WebApplicationFactory</code>) with a real MongoDB in a throwaway Docker container (Testcontainers).</td><td><span class="badge today">today</span></td></tr>
-    <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, keys for both types (Caesar in both directions), hidden documents of unsupported types, and 404 for an unknown type.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>Cipher types</b></td><td>Unit and integration tests on every v2 route: keyed-handler resolution, <code>GET /api/v2/ciphers</code>, polymorphic JSON, keys for every type (Caesar and Vigenère in both directions), a second user's 404, hidden documents of unsupported types, and 404 for an unknown type.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>End to end</b></td><td>Plain-English scenarios (Reqnroll) that call the API, or drive the UI in a real browser with Playwright. The API scenarios cover saved settings; the <code>/api/v2</code> routes are reached through the UI scenarios and the integration tests, with none of their own yet.</td><td><span class="badge partly">partly</span></td></tr>
     <tr><td><b>Style and warnings</b></td><td>CI runs <code>dotnet format</code> and builds with warnings as errors before the tests.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Architecture rules</b></td><td>The rules are numbered in the repository's guides, and each change is reviewed against them before its pull request, as advice. Planned: ArchUnitNET tests that fail when a layer references one it shouldn't, or when code outside a factory constructs a machine.</td><td><span class="badge partly">partly</span></td></tr>
@@ -541,13 +547,14 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 ├─ <b>Conundrum.Domain/</b> settings, catalog definitions, value objects<br>
 ├─ <b>Conundrum.Enigma/</b> machine · Strategies · Catalog · <em>Factories/</em><br>
 ├─ <b>Conundrum.Caesar/</b> machine · validator · catalog<br>
+├─ <b>Conundrum.Vigenere/</b> machine · letter and key rules · validator · catalog<br>
 ├─ <b>Conundrum.Crypto/</b> machine and factory interfaces<br>
 ├─ <em>Conundrum.Application/</em> use cases, validators, ports<br>
 └─ Tests/ unit · vectors · <em>contract suites</em><br>
 <br>
 <b>Conundrum.Api/</b> (today: conundrum-ui-angular.Server)<br>
 ├─ Contracts/ V1 · V2 · polymorphic settings<br>
-├─ Ciphers/ CipherTypeRegistry · Enigma (mapper, catalog provider, keys handler) · Caesar (the same)<br>
+├─ Ciphers/ CipherTypeRegistry · Enigma (mapper, catalog provider, keys handler) · Caesar and Vigenere (the same)<br>
 ├─ Endpoints/ V1 · V2<br>
 ├─ Authentication/ · Users/ · Program.cs<br>
 <em>Conundrum.Infrastructure.Mongo/</em><br>

@@ -10,8 +10,9 @@ reference **A2** in [enigma-models-reference.md](enigma-models-reference.md)).
 3. [Encrypting a message](#3-encrypting-a-message)
 4. [Decrypting a message](#4-decrypting-a-message)
 5. [Using a Caesar setting](#5-using-a-caesar-setting)
-6. [Managing your messages](#6-managing-your-messages)
-7. [Troubleshooting](#7-troubleshooting)
+6. [Using a Vigenère setting](#6-using-a-vigenère-setting)
+7. [Managing your messages](#7-managing-your-messages)
+8. [Troubleshooting](#8-troubleshooting)
 
 ## Getting around
 
@@ -24,7 +25,7 @@ Conundrum has two pages, both in the top bar:
 
 The top bar also shows **Active message** (the message tab you are typing on) and **Sign out**.
 
-Conundrum has two cipher types:
+Conundrum has three cipher types:
 
 - **Enigma** is **reciprocal**: the same setting, started from the same rotor positions, turns
   plaintext into ciphertext and ciphertext back into plaintext. Encrypting and decrypting are the
@@ -32,6 +33,9 @@ Conundrum has two cipher types:
 - **Caesar** is usually **not reciprocal**. To read a Caesar message you switch the machine to
   **Decrypt**, with the same setting and start position as the sender. See
   [section 5](#5-using-a-caesar-setting).
+- **Vigenère** takes its shifts from a key word. Its relatives (Gronsfeld, Beaufort, Variant Beaufort
+  and Autokey) are variants of the same type. All but the Beaufort need **Decrypt** to be read. See
+  [section 6](#6-using-a-vigenère-setting).
 
 Encryption always happens on the Conundrum server, so you need to be online and signed in.
 
@@ -65,7 +69,7 @@ Your account is created automatically on your first request:
 ### 1.3 Find your way around Settings
 
 Go to **Settings**. The **Saved settings** list shows every setting you own, of every type. Each
-one has a type badge (**Enigma** or **Caesar**) and a one-line summary of its key, plus three
+one has a type badge (**Enigma**, **Caesar** or **Vigenère**) and a one-line summary of its key, plus three
 actions:
 
 - **Edit** loads it into the form.
@@ -285,7 +289,7 @@ WXC KCH   EDPUD NRGYS ZRCXN …
 
 Decrypting an Enigma message is the same as encrypting: same setting, same start positions, then
 type the **ciphertext**. The lamps show the plaintext. (For Caesar, see
-[5.4](#54-decrypt-a-caesar-message).)
+[5.4](#54-decrypt-a-caesar-message), and for Vigenère, [6.4](#64-decrypt-a-vigenère-message).)
 
 ### 4.1 Decrypt a message sent from the start position
 
@@ -421,7 +425,77 @@ letter. **Clear** unlocks them.
 
 ---
 
-## 6. Managing your messages
+## 6. Using a Vigenère setting
+
+### 6.1 How it works
+
+A Caesar cipher has one shift. A Vigenère has a row of them, spelled by a **key word**: A is 0, B is 1,
+up to Z, which is 25. The word is used one letter at a time, and then starts again. With the key `LEMON`:
+
+| Letter | H | E | L | L | O | W | O | R | L | D |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Key | L | E | M | O | N | L | E | M | O | N |
+| Shift | 11 | 4 | 12 | 14 | 13 | 11 | 4 | 12 | 14 | 13 |
+| Becomes | S | I | X | Z | B | H | S | D | Z | Q |
+
+The two Ls of `HELLO` come out as X and Z, so counting the most common letter no longer works. A short
+key has a weakness of its own: letters that are one key length apart share a shift, and someone who
+works out the length can take each shift as a Caesar. A longer key makes that harder.
+
+There are five variants. The last two columns show each one's key, and what it makes of `HELLOWORLD`:
+
+| Variant | What is different | Key | `HELLOWORLD` becomes |
+| --- | --- | --- | --- |
+| **Vigenère** | Adds the key to the letter, as above | `LEMON` | `SIXZBHSDZQ` |
+| **Gronsfeld** | The key is a number, and each digit is a shift | `31415` | `KFPMTZPVMI` |
+| **Beaufort** | Takes the letter away from the key | `LEMON` | `EABDZPQVDK` |
+| **Variant Beaufort** | Takes the key away from the letter | `LEMON` | `WAZXBLKFXQ` |
+| **Autokey** | After the key word, the message itself is the key | `LEMON` | `SIXZBDSCWR` |
+
+Two of them behave in a way to know about:
+
+- **Beaufort undoes itself**, as an Enigma does: encrypt `EABDZ` with the same key and `HELLO` comes
+  back. There is no direction to choose.
+- **Autokey never repeats its key.** Its first five letters match the Vigenère's, and then they part,
+  because the sixth letter is shifted by the H of `HELLO` and not by the L of `LEMON`.
+
+### 6.2 Create a Vigenère setting
+
+In **Settings**, pick **Vigenère** as the **Cipher type**. Fill in **Name** and **Summary**, then:
+
+- **Variant**: one of the five above. If your key can't be used with the one you pick, the form puts in
+  an example key. Replace it with your own.
+- **Key**: up to 40 characters. They are letters, or digits for a Gronsfeld. If you type something the
+  variant can't use, a warning below the box names it.
+- **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
+  don't use up a letter of the key.
+
+Try it in the **Test** panel, then choose **Save setting**. The Test panel shows the **Encrypt /
+Decrypt** switch for a Beaufort too, where it makes no difference.
+
+### 6.3 Encrypt a Vigenère message
+
+1. Start a message on the setting, from **Settings** (**New message**) or **Messages**
+   (**+ New message**).
+2. Check the **Encrypt / Decrypt** switch is on **Encrypt**. A Beaufort message has no switch.
+3. Type the message. The **upcoming key** shows the key letters still to come, with the next one
+   marked. On an Autokey you can watch your own message join the end of it.
+
+A message always starts at the beginning of the key, so there is no start position to agree on. The
+switch locks after the first letter. **Clear** unlocks it.
+
+### 6.4 Decrypt a Vigenère message
+
+1. Start a new message on the sender's setting: the same variant and the same key.
+2. Switch to **Decrypt**, unless it is a Beaufort.
+3. Type or paste the ciphertext. With the key `LEMON`, `SIXZB` decrypts to `HELLO`.
+
+Check an Autokey message letter by letter as you type it. Each letter you read becomes part of the key,
+so one wrong letter also spoils the letter one key length later, and the one after that, to the end.
+
+---
+
+## 7. Managing your messages
 
 Each message tab has these controls:
 
@@ -450,7 +524,7 @@ the Conundrum server, and they don't follow you to another browser or device.
 
 ---
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | What you see | Likely cause | Fix |
 | --- | --- | --- |
@@ -458,6 +532,8 @@ the Conundrum server, and they don't follow you to another browser or device.
 | First few letters right, then gibberish | An extra or missing letter, so the machine drifted | **Undo** back to the mistake, or **Clear** and retype |
 | Right for a stretch, then wrong until a point, then right again | An Enigma ring setting is off (the turnover happens at the wrong letter) | Fix the **Ring** wheels in **Settings**, then start a new message |
 | A Caesar message doesn't come back when you type the ciphertext | Caesar isn't usually reciprocal | Start a new message, switch to **Decrypt**, and type it again |
+| A Vigenère message doesn't come back when you type the ciphertext | Only the Beaufort undoes itself | Start a new message, switch to **Decrypt**, and type it again |
+| An Autokey message goes wrong at regular intervals | One letter of the ciphertext is wrong, and it spoils a later letter each time the key comes round | **Undo** back to the first wrong letter and retype from there |
 | The wheels or the **Encrypt / Decrypt** switch won't move | The message already has letters, so its start positions are locked | **Clear** the message, then set them |
 | You can't change the rotors, rings or plugs on the Messages page | Those come from the setting | Edit the setting in **Settings**, then **Re-key this message** or start a new one |
 | A banner says the setting was edited | Someone (or you, in another tab) saved changes | **Re-key this message** to use the new key, or **Keep my copy** |

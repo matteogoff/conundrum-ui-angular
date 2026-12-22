@@ -62,6 +62,16 @@ namespace Conundrum.E2E.Ui.Pages
             _page.Locator("enigma-model-picker").GetByRole(AriaRole.Button).Filter(new() { HasText = name }).ClickAsync();
 
         /// <summary>
+        /// The list of Vigenère variants.
+        /// </summary>
+        public ILocator VigenereVariant => _page.Locator("vigenere-configurator").GetByLabel("Variant");
+
+        /// <summary>
+        /// The key of a Vigenère setting.
+        /// </summary>
+        public ILocator VigenereKey => _page.Locator("vigenere-configurator input.key");
+
+        /// <summary>
         /// Picks a slot of the machine, then the rotor that goes in it.
         /// </summary>
         public async Task PutRotorAsync(string rotor, string slot)

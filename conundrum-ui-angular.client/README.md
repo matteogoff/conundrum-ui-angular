@@ -20,6 +20,7 @@ serves the built client in production.
 | `settingsConfig` | `apps/settings-config/` | application | **remote** | 50720 |
 | `cipherEnigma` | `apps/cipher-enigma/` | application | **cipher remote** | 50730 |
 | `cipherCaesar` | `apps/cipher-caesar/` | application | **cipher remote** | 50740 |
+| `cipherVigenere` | `apps/cipher-vigenere/` | application | **cipher remote** | 50750 |
 | `cipher-kit` | `libs/cipher-kit/` | library | shared singleton | — |
 | `shared-domain` | `libs/shared-domain/` | library | shared singleton | — |
 
@@ -41,6 +42,9 @@ serves the built client in production.
     procedure.
   - `cipherCaesar` — the substitution map with presets, a keyword and a multiplier
     to fill it, how far the shift moves, and an Encrypt / Decrypt switch.
+  - `cipherVigenere` — the variant and its key, and a machine that shows the key
+    letters still to come. The Encrypt / Decrypt switch is hidden for a variant that
+    works the same both ways.
 - **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
   that finds plug-ins, the gateway that runs ciphers on the server, the components
   that host a plug-in, and the design tokens. Details: its
@@ -65,10 +69,10 @@ serves the built client in production.
          └────────┬─────────┘
                   │ CipherRegistry.resolve(type)
                   │   → loadRemoteModule('<remote>', './Plugin')
-         ┌────────┴─────────┐
-         ▼                  ▼
- cipherEnigma (50730)     cipherCaesar (50740)
-   remoteEntry.json         remoteEntry.json
+         ┌────────┴─────────┬────────────────────────┐
+         ▼                  ▼                        ▼
+ cipherEnigma (50730)     cipherCaesar (50740)     cipherVigenere (50750)
+   remoteEntry.json         remoteEntry.json         remoteEntry.json
 
      shared singletons (one copy at runtime): @angular/*, rxjs,
      @ngneat/elf*, @conundrum/shared-domain, @conundrum/cipher-kit

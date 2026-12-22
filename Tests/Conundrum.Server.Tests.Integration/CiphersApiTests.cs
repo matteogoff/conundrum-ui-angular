@@ -31,6 +31,11 @@ namespace Conundrum.Server.Tests.Integration
             "map": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "startingPosition": "A"
             """;
 
+        private const string Vigenere = """
+            "type": "Vigenere", "date": "2026-12-20", "name": "Raw Vigenere", "bypassCharacters": " ",
+            "variant": "Autokey", "key": "QUEENLY"
+            """;
+
         private readonly ConundrumApiFixture _fixture;
         private readonly string _userId = Guid.NewGuid().ToString();
         private readonly HttpClient _client;
@@ -72,6 +77,7 @@ namespace Conundrum.Server.Tests.Integration
                 {
                     new CipherTypeDto("Enigma", "Enigma", "cipherEnigma", Reciprocal: true),
                     new CipherTypeDto("Caesar", "Caesar", "cipherCaesar", Reciprocal: false),
+                    new CipherTypeDto("Vigenere", "Vigenère", "cipherVigenere", Reciprocal: false),
                 },
                 types);
         }
@@ -263,6 +269,70 @@ namespace Conundrum.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Catalog_Vigenere_ListsTheVariants()
+        {
+            // Act
+            var catalog = await JsonAsync(await _client.GetAsync("/api/v2/ciphers/vigenere/catalog"));
+
+            // Assert: the response shape clients depend on
+            Assert.Equal(40, catalog.GetProperty("maxKeyLength").GetInt32());
+            var variants = catalog.GetProperty("variants");
+            Assert.Equal(new[] { "Vigenere", "Gronsfeld", "Beaufort", "VariantBeaufort", "Autokey" }, variants.EnumerateArray().Select(v => v.GetProperty("id").GetString()));
+            Assert.Equal(new[] { "description", "exampleKey", "id", "keyCharacters", "name", "reciprocal" }, variants[0].EnumerateObject().Select(p => p.Name).Order());
+        }
+
+        [Fact]
+        public async Task Settings_Vigenere_IsStoredAndTypedOnInBothDirections()
+        {
+            // Act: create
+            var created = await PostAsync("/api/ciphersettings", $$"""{ {{Vigenere}} }""");
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await JsonAsync(created)).GetProperty("id").GetString()!;
+
+            // Assert: the stored and the fetched shapes
+            var raw = await _fixture.Ciphers.Find(new BsonDocument("_id", ObjectId.Parse(id))).SingleAsync();
+            Assert.Contains("Vigenere", raw["_t"].AsBsonArray.Select(v => v.AsString));
+            Assert.Equal("Autokey", raw["variant"].AsString);
+            Assert.Equal("QUEENLY", raw["key"].AsString);
+            var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
+            Assert.Equal(
+                new[] { "bypassCharacters", "date", "id", "key", "name", "revision", "summary", "type", "variant" },
+                fetched.EnumerateObject().Select(p => p.Name).Order());
+
+            // Act & Assert: encrypt in one go, then decrypt in two requests that carry the key on
+            async Task<JsonElement> TypeAsync(string rest) => await JsonAsync(
+                await PostAsync("/api/v2/ciphers/vigenere/keys", $$"""{ "cipherSettingId": "{{id}}", "revision": 1, {{rest}} }"""));
+            var encrypted = await TypeAsync("""  "direction": "encrypt", "input": "attack at dawn" """);
+            Assert.Equal(new[] { "steps", "upcomingKey" }, encrypted.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal(new[] { "input", "output", "upcomingKey" }, encrypted.GetProperty("steps")[0].EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal("QNXEPV YT WTWP", Output(encrypted));
+            var first = await TypeAsync(""" "direction": "decrypt", "input": "QNXEPV" """);
+            var rest = await TypeAsync($$""" "direction": "decrypt", "upcomingKey": "{{first.GetProperty("upcomingKey").GetString()}}", "input": " YT WTWP" """);
+            Assert.Equal("ATTACK AT DAWN", Output(first) + Output(rest));
+
+            // Assert: a second user can't see it or type on it
+            var other = _fixture.CreateClient(Guid.NewGuid().ToString());
+            Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/ciphersettings/{id}")).StatusCode);
+            var theirs = await other.PostAsync("/api/v2/ciphers/vigenere/keys", new StringContent($$"""{ "cipherSettingId": "{{id}}", "direction": "encrypt", "input": "A" }""", Encoding.UTF8, "application/json"));
+            await AssertProblemAsync(HttpStatusCode.NotFound, theirs);
+        }
+
+        [Fact]
+        public async Task Vigenere_InvalidSettingOrBody_ReturnsValidationProblem()
+        {
+            // Arrange
+            async Task<IEnumerable<string>> ErrorsAsync(string fields)
+                => ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, await PostAsync("/api/v2/ciphers/vigenere/keys", $$"""{ "setting": { {{Vigenere}} }, "input": "A"{{fields}} }""")));
+
+            // Act & Assert
+            Assert.Contains("setting", ErrorKeys(await AssertProblemAsync(HttpStatusCode.BadRequest, await PostAsync("/api/ciphersettings", $$"""{ {{Vigenere.Replace("Autokey", "Gronsfeld")}} }"""))));
+            Assert.Contains("Direction", await ErrorsAsync(""));
+            Assert.Contains("UpcomingKey", await ErrorsAsync(""", "direction": "encrypt", "upcomingKey": "" """));
+            Assert.Contains("UpcomingKey", await ErrorsAsync($$""", "direction": "encrypt", "upcomingKey": "{{new string('A', 41)}}" """));
+            Assert.Contains("upcomingKey", await ErrorsAsync(""", "direction": "encrypt", "upcomingKey": "31415" """));
+        }
+
+        [Fact]
         public async Task Keys_InvalidBody_ReturnsValidationProblem()
         {
             // Arrange
@@ -366,7 +436,7 @@ namespace Conundrum.Server.Tests.Integration
             // Assert
             var body = document.Paths["/api/CipherSettings"].Operations?[HttpMethod.Post].RequestBody?.Content?["application/json"].Schema;
             Assert.NotNull(body?.OneOf);
-            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto" }, body.OneOf.Select(s => Assert.IsType<OpenApiSchemaReference>(s).Reference.Id));
+            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto", "VigenereSettingDto" }, body.OneOf.Select(s => Assert.IsType<OpenApiSchemaReference>(s).Reference.Id));
         }
     }
 }

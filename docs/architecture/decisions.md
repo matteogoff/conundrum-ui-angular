@@ -105,7 +105,8 @@ So Vigenère and its relatives are one new type, `Vigenere`.
   it (U-3). One type with two state shapes would need a check in every part.
 - **Replaces** answer 20 of the UI plan's resolved questions (no other
   classical ciphers named).
-- **Still to do:** the type. See the
+- **Done** 2026-12-22: five variants, each an entry in Core's `VigenereCatalog`.
+  The state is the key letters still to come. See the
   [Caesar and Vigenère plan](../ui/caesar-and-vigenere-plan.md).
 
 ## D-9 Glyphs are Unicode characters in fonts we ship (2026-12-20)

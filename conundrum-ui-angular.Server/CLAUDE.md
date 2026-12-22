@@ -26,7 +26,7 @@ web/hosting/persistence layer.
   `CipherSettingMapper` (hands a setting of any type to its type's mapper),
   `CipherKeysHandler<…>` (the part of key presses every type shares),
   `CipherKeysResult` and `AddCipherTypes`/`AddCipher`. One folder per type:
-  `Ciphers/Enigma/`, `Ciphers/Caesar/`.
+  `Ciphers/Enigma/`, `Ciphers/Caesar/`, `Ciphers/Vigenere/`.
 - **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
   Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
 - **`Users/`** — `UserProvisioner` (copies preset templates into a user's account
@@ -39,10 +39,11 @@ web/hosting/persistence layer.
   preset `EnigmaMachineSetting`s (`CreateSetting`, wirings from Core's
   `EnigmaCatalog`) and machines built from them (`Create`).
 - **`Models/`** — web DTOs: the abstract `CipherSettingDto` with
-  `EnigmaSettingDto` (+ rotor/reflector/Uhr records), `CaesarSettingDto` and
-  `CipherSettingDtoConverter`, `CipherTypeDto`, `EncodeRequest`/`EncodeResponse`,
-  `EnigmaCatalogDto`, `CaesarCatalogDto`, and `CipherKeysRequest<T>` with each
-  type's request and response (`EnigmaKeysModels.cs`, `CaesarKeysModels.cs`).
+  `EnigmaSettingDto` (+ rotor/reflector/Uhr records), `CaesarSettingDto`,
+  `VigenereSettingDto` and `CipherSettingDtoConverter`, `CipherTypeDto`, `EncodeRequest`/`EncodeResponse`,
+  `EnigmaCatalogDto`, `CaesarCatalogDto`, `VigenereCatalogDto`, and
+  `CipherKeysRequest<T>` with each type's request and response
+  (`EnigmaKeysModels.cs`, `CaesarKeysModels.cs`, `VigenereKeysModels.cs`).
 - **`Program.cs`** — bootstrap, DI, middleware pipeline.
 
 ## Architecture rules
@@ -153,8 +154,6 @@ Gaps to fix, not to copy:
 - `EnigmaKeysHandler` turns position letters into indexes itself (X-2).
 - `UserProvisioner` keeps a dictionary entry per user until the process
   restarts (S-16).
-- `api/v2/ciphers/{type}/keys` has its second-user check at unit level only
-  (S-20).
 
 ### Planned direction
 
@@ -210,7 +209,7 @@ harder, such as new logic in a controller or a MongoDB type outside
   against whatever database the connection string names.
 - **Mongo concerns stay here.** `Conundrum.Model` is storage-agnostic (string
   ids, no attributes); `MongoMappings.Register()` maps `Id` ↔ ObjectId, sets the
-  `_t` discriminator (`Enigma`, `Caesar`), camelCases element names, stores
+  `_t` discriminator (`Enigma`, `Caesar`, `Vigenere`), camelCases element names, stores
   `char` as string and unmaps `CollectionName`. Register new model types there.
 - **Cipher types are keyed services.** The key is the setting discriminator
   (`"Enigma"`), and keyed DI compares keys exactly, which is why S-3 asks for
@@ -223,8 +222,10 @@ harder, such as new logic in a controller or a MongoDB type outside
   stored setting, an inline one or the preset). `api/encrypt` starts at the
   setting's positions; `api/v2/ciphers/enigma/keys` starts at the `positions` the
   client sends and returns where the wheels end up; `caesar/keys` does the same
-  with `position`, and needs a `direction` because Caesar isn't reciprocal. The
-  server keeps no session.
+  with `position`, and needs a `direction` because Caesar isn't reciprocal.
+  `vigenere/keys` takes a `direction` too, and its state is the `upcomingKey`: the
+  handler checks the setting first, then builds a machine whose key is the
+  upcoming one. The server keeps no session.
 - **A stored setting keeps its type.** A PUT that would change it answers 400:
   messages hold state that only fits the type they were started with.
 - **Enigma setting shape.** `Model` set and rotors **left to right**. Documents without
@@ -236,7 +237,8 @@ harder, such as new logic in a controller or a MongoDB type outside
   wins. Documents with no `revision` element count as 1 (`RevisionIs` in the
   Mongo repository). `ReplaceAsync` returns `ReplaceResult.Conflict` → 409.
 - **Validation** uses Core's validator for the type (`EnigmaSettingValidator`,
-  `CaesarSettingValidator`) through `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
+  `CaesarSettingValidator`, `VigenereSettingValidator`) through
+  `CipherSettingMapper.TryToDomain`; failures return `ValidationProblemDetails`
   (400). Invalid characters in encode input also return 400.
 - **Cosmos DB for MongoDB:** connection strings need `retryWrites=false`; sorting
   needs an index (the initializer creates `{ownerUserId, name}`); enable server-side

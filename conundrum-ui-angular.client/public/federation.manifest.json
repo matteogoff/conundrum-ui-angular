@@ -2,5 +2,6 @@
   "encryptDecrypt": "http://localhost:50710/remoteEntry.json",
   "settingsConfig": "http://localhost:50720/remoteEntry.json",
   "cipherEnigma": "http://localhost:50730/remoteEntry.json",
-  "cipherCaesar": "http://localhost:50740/remoteEntry.json"
+  "cipherCaesar": "http://localhost:50740/remoteEntry.json",
+  "cipherVigenere": "http://localhost:50750/remoteEntry.json"
 }

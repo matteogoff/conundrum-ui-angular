@@ -103,6 +103,15 @@
       "preLaunchTask": "serve-cipher-caesar",
       "url": "http://localhost:50740",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/cipher-caesar"
+    },
+    {
+      // Vigenère cipher plug-in served on its own with sample data (http, :50750).
+      "name": "Web: Vigenère cipher only",
+      "type": "msedge",
+      "request": "launch",
+      "preLaunchTask": "serve-cipher-vigenere",
+      "url": "http://localhost:50750",
+      "webRoot": "${workspaceFolder}/conundrum-ui-angular.client/apps/cipher-vigenere"
     }
   ],
   "compounds": [

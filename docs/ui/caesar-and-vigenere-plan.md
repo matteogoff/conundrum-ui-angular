@@ -1,6 +1,6 @@
 # Caesar options and Vigenère: plan
 
-Status: **partly built**, 2026-12-20. Phases 0 and 1 are built; the rest is planned. The open steps are on the
+Status: **partly built**, 2026-12-22. Phases 0, 1 and 2 are built; phase 3 is planned. The open steps are on the
 [pending work](../architecture/pending.md) list, and the choices behind them are decisions
 [D-7 and D-8](../architecture/decisions.md). The third new cipher, made of symbols, has
 [a plan of its own](glyph-cipher-plan.md).
@@ -114,6 +114,14 @@ the existing vectors:
 
 ## Phase 2: the `Vigenere` type
 
+**Status: built** 2026-12-22. The text below is the plan as it was written. Where the build differs:
+
+- The queue of key letters is called the **upcoming key** (`UpcomingKey`, `upcomingKey`), because the client already has a
+  `KeyQueue` for key presses. The server carries on mid-message by building a machine whose key is the upcoming one.
+- Choosing a variant that can't use the current key, such as a Gronsfeld after `LEMON`, fills in that variant's example
+  key.
+- No page, host code or shared library changed. The only controller edit is to its comments, which no longer name a type.
+
 ### How it works
 
 Each letter of the key is a shift: A is 0, B is 1, up to Z, which is 25. The key `LEMON` shifts the message by 11, 4, 12,
@@ -162,8 +170,13 @@ The four As become L, O, E and N, which hides them from anyone counting letters.
 
 ### Vectors
 
-The Vigenère, Beaufort and Autokey rows are the usual published examples. The other two come from the same script as the
-Caesar vectors, so check them against a second source before they become tests.
+The Vigenère, Beaufort and Autokey rows are the usual published examples. The other two came from the same script as the
+Caesar vectors, so the tests also have the worked examples from the American Cryptogram Association's sheets for those two
+ciphers, which the same script reproduces:
+
+- Gronsfeld, key `9321492`: `THISONEUSESTENOFTHETWENTYSIXVIGENEREALPHABETS` becomes
+  `CKKTSWGDVGTXNPXIVIICYNQVZWRZELIFRNTNDNQLJDNWU`.
+- Variant Beaufort, key `APPLE`: `CEQUALSPMINUSK` becomes `CPBJWLDABENFDZ`.
 
 | Variant | Key | Plaintext | Ciphertext |
 | --- | --- | --- | --- |
@@ -183,7 +196,7 @@ Caesar vectors, so check them against a second source before they become tests.
 ## Order
 
 Core merges before the app each time. Phase 0, then 1, then 2, then 3. The [glyph plan](glyph-cipher-plan.md) also needs
-phase 0, and nothing else here, so it can go before or after phase 2.
+phase 0, and nothing else here, so it can go before or after phase 3.
 
 ## Risks
 

@@ -59,6 +59,12 @@ namespace conundrum_ui_angular.Server.Persistence
                 cm.SetDiscriminator(CaesarMachineSetting.MachineType);
             });
 
+            BsonClassMap.TryRegisterClassMap<VigenereMachineSetting>(cm =>
+            {
+                cm.AutoMap();
+                cm.SetDiscriminator(VigenereMachineSetting.MachineType);
+            });
+
             // A user's _id is their identity-provider object id (a GUID string), not an ObjectId, so the
             // unique _id doubles as the guard against copying presets twice.
             BsonClassMap.TryRegisterClassMap<User>(cm =>

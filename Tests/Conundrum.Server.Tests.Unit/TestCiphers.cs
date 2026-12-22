@@ -1,6 +1,7 @@
 using conundrum_ui_angular.Server.Ciphers;
 using conundrum_ui_angular.Server.Ciphers.Caesar;
 using conundrum_ui_angular.Server.Ciphers.Enigma;
+using conundrum_ui_angular.Server.Ciphers.Vigenere;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Conundrum.Server.Tests.Unit
@@ -10,7 +11,7 @@ namespace Conundrum.Server.Tests.Unit
     /// </summary>
     internal static class TestCiphers
     {
-        private static readonly IServiceProvider Services = new ServiceCollection().AddCipherTypes().AddEnigma().AddCaesar().BuildServiceProvider();
+        private static readonly IServiceProvider Services = new ServiceCollection().AddCipherTypes().AddEnigma().AddCaesar().AddVigenere().BuildServiceProvider();
 
         public static CipherTypeRegistry Types { get; } = Services.GetRequiredService<CipherTypeRegistry>();
 
