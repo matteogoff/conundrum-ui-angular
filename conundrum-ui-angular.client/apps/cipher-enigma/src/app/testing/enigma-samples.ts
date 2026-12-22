@@ -5,6 +5,8 @@ import { EnigmaKeyStep } from '../models/enigma-keys';
 const enigmaI: EnigmaModel = {
   id: 'EnigmaI',
   name: 'Enigma I',
+  group: 'Army and Air Force',
+  note: '1932–45. The Air Force added the UKW-D and the Uhr in 1944.',
   entryWheel: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
   stepping: 'Lever',
   rotorSlots: 3,
@@ -35,6 +37,8 @@ const enigmaM4: EnigmaModel = {
   ...enigmaI,
   id: 'M4',
   name: 'Enigma M4',
+  group: 'Navy',
+  note: 'U-boats, from 1942. A Greek wheel beside a thin reflector.',
   rotors: [
     ...enigmaI.rotors,
     { name: 'VI', wiring: 'JPGVOUMFYQBENHZRDKASXLICTW', turnovers: 'ZM' },
@@ -57,6 +61,8 @@ const enigmaM4: EnigmaModel = {
 const enigmaK: EnigmaModel = {
   id: 'K',
   name: 'Enigma K',
+  group: 'Commercial',
+  note: '1927. As the D, with the notch on the letter ring.',
   entryWheel: 'QWERTZUIOASDFGHJKPYXCVBNML',
   stepping: 'Lever',
   rotorSlots: 3,
@@ -76,6 +82,11 @@ const enigmaK: EnigmaModel = {
 };
 
 export const sampleCatalog: EnigmaCatalog = {
+  about: {
+    summary: 'A rotor machine that rewires itself after every key.',
+    description:
+      "An Enigma sends each letter through a plugboard, three or four wired rotors and a reflector. The rotors turn with every key, so the wiring keeps changing. Germany's armed forces used it through the Second World War. Polish mathematicians first broke it in 1932, and Bletchley Park read it during the war. Its weakness is that a letter never comes out as itself.",
+  },
   models: [enigmaI, enigmaM4, enigmaK],
   uhr: {
     positions: 40,

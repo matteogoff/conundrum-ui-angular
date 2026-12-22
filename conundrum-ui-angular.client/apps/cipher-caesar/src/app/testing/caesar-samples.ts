@@ -2,6 +2,11 @@ import { CaesarCatalog } from '../models/caesar';
 
 /** The catalog as the API sends it, for the tests and the standalone preview. */
 export const sampleCatalog: CaesarCatalog = {
+  about: {
+    summary: 'Moves every letter a fixed number of places along the alphabet.',
+    description:
+      'A Caesar cipher moves every letter the same number of places along the alphabet. Julius Caesar used a shift of three for his private letters. It is easy to break: there are only 25 shifts to try, and the most common letter gives the shift away. A mixed alphabet, and a shift that moves with every letter, were the first attempts to fix that. This form offers both.',
+  },
   presets: [
     {
       name: 'Classic Caesar',

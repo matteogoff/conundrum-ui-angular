@@ -302,7 +302,9 @@ namespace Conundrum.Server.Tests.Integration
                 .Select(_ => client.GetFromJsonAsync<List<EnigmaSettingDto>>("/api/ciphersettings")));
 
             // Assert
-            Assert.All(lists, list => Assert.Equal(new[] { "One rotor preset", "Three rotor preset" }, list!.Select(s => s.Name)));
+            Assert.All(lists, list => Assert.Equal(
+                new[] { "Classic Caesar", "One rotor preset", "Three rotor preset", "Vigenère with the key LEMON" },
+                list!.Select(s => s.Name).Order(StringComparer.Ordinal)));
         }
 
         [Fact]
@@ -329,7 +331,7 @@ namespace Conundrum.Server.Tests.Integration
             await initializer.StartAsync(CancellationToken.None);
 
             // Assert
-            Assert.Equal(2, await _fixture.Ciphers.CountDocumentsAsync(templates));
+            Assert.Equal(4, await _fixture.Ciphers.CountDocumentsAsync(templates));
             var indexes = await (await _fixture.Ciphers.Indexes.ListAsync()).ToListAsync();
             Assert.Contains(indexes, i => i["key"].AsBsonDocument == new BsonDocument { { "ownerUserId", 1 }, { "name", 1 } });
         }

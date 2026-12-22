@@ -11,7 +11,8 @@ Feature: Settings Config
 
   Scenario: Save a new setting
     Given I am on the Settings Config page
-    When I fill in a new setting:
+    When I choose the cipher type "Enigma"
+    And I fill in a new setting:
       | field              | value             |
       | Name               | E2E From the UI   |
       | Summary            | Typed in the form |
@@ -33,7 +34,8 @@ Feature: Settings Config
 
   Scenario: Build and test an M4 before saving it
     Given I am on the Settings Config page
-    When I choose the Enigma model "Enigma M4"
+    When I choose the cipher type "Enigma"
+    And I choose the Enigma model "Enigma M4"
     And I put rotor "VIII" in the "Left rotor" slot
     And I type "AAAAA" in the Test panel
     Then the Test panel shows 5 letters
@@ -62,7 +64,8 @@ Feature: Settings Config
 
   Scenario: Server validation errors are shown
     Given I am on the Settings Config page
-    When I fill in a new setting named "E2E Invalid" with plugboard pairs "AA"
+    When I choose the cipher type "Enigma"
+    And I fill in a new setting named "E2E Invalid" with plugboard pairs "AA"
     And I save the setting
     Then I see the error "Plugboard pair 'AA' must be two different letters A-Z."
     And no setting named "E2E Invalid" is stored

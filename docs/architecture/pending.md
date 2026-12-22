@@ -33,8 +33,10 @@ checked against the code on 2026-12-19.
 - [ ] **`EnigmaKeysHandler` stops turning position letters into indexes itself** (X-2). That is engine knowledge.
 - [ ] **`UserProvisioner` forgets users it has provisioned** (S-16). It keeps a dictionary entry for each one until the
   process restarts.
-- [ ] **A type supplies its own starter settings** (S-3, X-3). `CipherSettingsInitializer` seeds only Enigma presets, and
-  `EnigmaMachineFactory.CreateSetting` grows a `switch` arm for each preset.
+- [ ] **Starter settings as catalog data** (X-3, C-13). `EnigmaMachineFactory.CreateSetting` grows a `switch` arm for
+  each preset, and `CaesarStarterSettings` and `VigenereStarterSettings` choose the bypass characters, and the second its
+  name, in the server. Each client plug-in's `newSetting` writes the same choices again. One entry per starter in each
+  type's Core catalog would serve both.
 - [ ] **A frozen OpenAPI snapshot for each API version** (D-1, S-17), so a released shape can't change without the build
   failing.
 - [ ] **Architecture tests** (ArchUnitNET) for S-5, S-6 and X-4, and one contract test that every repository
@@ -97,6 +99,28 @@ scenarios, the accessibility checks) aren't repeated here.
   `/api/encrypt`, calls without signing in, saves over a newer revision (409) or signs in as a second user.
 - [ ] **Browser suite: what goes wrong and what spans tabs.** No scenario for an API error, a page whose remote is down
   (U-21, unit-tested only), the re-key notice after a setting is edited, undo, clear and reset, pop out, or a second tab. It runs in Chromium at desktop size only.
+
+## Simpler forms and teaching text
+
+Built (D-10, D-11); the [plan](../ui/simple-forms-plan.md) is the record. Left over:
+
+- [ ] **Check the history against sources.** The dates and names in Core's About text and on the pages under
+  `docs/ciphers/` were written from memory. The cipher examples were checked against the engine.
+- [ ] **Six proposals from this work and its review of 2026-12-22, to decide:**
+  - C-13 could name the About text beside wirings, alphabets and presets, so that D-11 has a rule to cite;
+  - a client rule for D-10: a configurator shows the few controls most settings need and puts the rest in
+    `cipher-section`, and a closed section reads its values back;
+  - U-12 could say what a `cipher-kit` building block may inject: a configuration token that `provideCipherKit`
+    supplies (today `DOCS_URL`), and nothing else;
+  - U-17 or U-3, and the comment on the plug-in contract, could say that the page owns `name`, `summary` and
+    `bypassCharacters`, and that a configurator's values for them are ignored after `newSetting`;
+  - a client rule that an address outside the app is one named constant in the host, passed down through
+    `provideCipherKit`, with none in a remote or a library;
+  - S-17 could say that the order of `GET api/v2/ciphers` is part of the contract: simplest first (D-10).
+- [ ] **A name to settle before this merges** (S-17). `description` is the one sentence on the type list, and the
+  paragraph inside a catalog's `about`, where the sentence is called `summary`. Once released, neither can be renamed.
+- [ ] Someone who signed in before the Caesar and Vigenère starter settings existed doesn't get them. Accepted for now:
+  they can make one from the form's defaults.
 
 ## New ciphers
 

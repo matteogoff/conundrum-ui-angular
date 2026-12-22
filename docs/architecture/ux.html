@@ -59,7 +59,7 @@ library, shown here; <a href="#plugins">Cipher plug-ins</a> shows the rest.</p>
   </div>
   <div class="lane"><span class="lt">features · loaded at run time</span>
     <div class="row" style="grid-template-columns:1fr 1fr; gap:18px 64px">
-      <div class="node" id="u-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>Create, edit and delete settings of any cipher type. The page owns the name and saving; the type's plug-in draws the rest of the form.</small></div>
+      <div class="node" id="u-set"><span class="tag">settings-config · 50720</span><b>Settings</b><small>Create, edit and delete settings of any cipher type. The page owns the type cards, the name, the pass-through characters and saving; the type's plug-in draws the rest of the form.</small></div>
       <div class="node" id="u-enc"><span class="tag">encrypt-decrypt · 50710</span><b>Messages</b><small>A tab per message, each started from a saved setting. Type on its machine, or paste a whole text.</small></div>
     </div>
   </div>
@@ -421,8 +421,11 @@ its own <code>localStorage</code> key, so no tab overwrites another's messages.<
   <li><b>Narrow inputs.</b> Each part takes the few values it shows, not a whole store object. The lampboard takes one: the letter to light.</li>
   <li><b>OnPush everywhere.</b> Components re-render only when their inputs or signals change.</li>
 </ul>
-<p>The Settings page has the same shape: the page owns Name, Summary, Save and the Test panel, and
-<code>CipherConfiguratorHost</code> renders the plug-in's configurator below them. The
+<p>The Settings page has the same shape: the page owns the type cards, Name, Summary, the characters that pass through
+unchanged, Save and the Test panel, and <code>CipherConfiguratorHost</code> renders the plug-in's configurator below
+them. A configurator opens with <code>cipher-about</code>, a short panel of teaching text that comes from Core's catalog
+(D-11), shows the few controls most settings need, and puts the rest in <code>cipher-section</code>, a collapsible
+section whose closed line reads its values back and which opens itself for a warning (D-10). The
 <a href="../ui/enigma-ui-mockup.html">interactive mockup</a> that both pages were built from still works on its own.</p>
 
 <!-- ======================================================= SOLID -->
@@ -479,6 +482,7 @@ providers: [{ provide: <span class="t">CipherGateway</span>, useClass: <span cla
     <tr><td><b>Settings first, then messages</b></td><td>Keys are set up on the Settings page, and tried in its Test panel, which never creates a message. Each saved setting has a <b>New message</b> action that opens Messages with a message on it.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Start positions, then type</b></td><td>Turn the wheels or use the message-key helper before the first letter. After that the start state is locked; clearing every letter unlocks it.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Unsupported, not broken</b></td><td>A saved setting whose cipher type this version can't load is listed but disabled, as “Not supported in this version”. It can still be deleted.</td><td><span class="badge today">today</span></td></tr>
+    <tr><td><b>A short form first</b></td><td>A new setting starts on the simplest cipher, and each form shows only what most settings need. The rest is in sections that start closed, say what they hold, and open themselves when something in them needs fixing. Each form begins with a few lines on what the cipher is and where it comes from, with a link to its page in the docs.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Direct manipulation</b></td><td>Turn the wheels, drag plug cables and type on a keyboard that lights a lamp, instead of filling in text fields. The wheels and the plugboard are on the Settings page; the keyboard and lamps are on Messages.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Undo and restore</b></td><td>Each message keeps an undo history, and messages come back after closing the browser, on the same device. A closed message can be brought back for a few seconds. Letters the server didn't answer wait, with <b>Try again</b>.</td><td><span class="badge today">today</span></td></tr>
     <tr><td><b>Accessible by default</b></td><td>Built: every wheel is a spin button that turns with the arrow keys and jumps to a typed letter; the tape and the Enigma's turnover line are read out as they change; the plugboard has a text field beside its cables; animations stop when the system asks for reduced motion. Not built: an automated check, and keyboard-only test scenarios.</td><td><span class="badge partly">partly</span></td></tr>

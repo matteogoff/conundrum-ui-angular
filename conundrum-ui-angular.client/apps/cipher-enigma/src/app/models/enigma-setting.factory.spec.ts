@@ -1,6 +1,6 @@
 import { sampleCatalog } from '../testing/enigma-samples';
 import { EnigmaMachineSetting } from './enigma-setting';
-import { newEnigmaSetting, parseStartLetters, slotNames, startState, withStartLetters } from './enigma-setting.factory';
+import { defaultReflector, newEnigmaSetting, slotNames, startState } from './enigma-setting.factory';
 
 describe('newEnigmaSetting', () => {
   it('is an unnamed Enigma I with rotors I-II-III and reflector B', () => {
@@ -34,29 +34,13 @@ describe('startState', () => {
   });
 });
 
-describe('start letters', () => {
-  it('takes one per rotor, A where there are too few, and ignores anything else', () => {
-    expect(parseStartLetters('q-e', 3)).toBe('QEA');
-    expect(parseStartLetters('abcd', 3)).toBe('ABC');
-  });
+describe('defaultReflector', () => {
+  it("is B, or the model's first where it has no B", () => {
+    const [enigmaI, m4, k] = sampleCatalog.models;
 
-  it('changes only where the rotors start, and clears a saved position', () => {
-    const oneRotor: EnigmaMachineSetting = {
-      id: 'abc',
-      date: '2026-12-01',
-      type: 'Enigma',
-      model: 'Custom',
-      name: 'One rotor preset',
-      bypassCharacters: ' -',
-      rotors: [{ name: 'I', startingPosition: 'C', position: 7, ringSetting: 2, map: 'EKMFLGDQVZNTOWYHXUSPAIBRCJ', notches: 'F' }],
-      reflector: { name: 'Reflector', map: 'YRUHQSLDPXNGOKMIEBFZCWVJAT' },
-      plugboard: ['AK', 'BZ'],
-    };
-
-    const changed = withStartLetters(oneRotor, 'Q');
-
-    expect(changed).toEqual({ ...oneRotor, rotors: [{ ...oneRotor.rotors[0], startingPosition: 'Q', position: null }] });
-    expect(oneRotor.rotors[0].startingPosition).toBe('C');
+    expect(defaultReflector(enigmaI).name).toBe('B');
+    expect(defaultReflector(m4).name).toBe('B-thin');
+    expect(defaultReflector(k).name).toBe('UKW');
   });
 });
 

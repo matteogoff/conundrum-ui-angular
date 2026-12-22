@@ -32,7 +32,7 @@ class FakeConfiguratorComponent {
   readonly settingChange = output<PlugSetting>();
 
   turn(): void {
-    this.settingChange.emit({ ...this.setting(), key: 'turned', name: 'not yours' });
+    this.settingChange.emit({ ...this.setting(), key: 'turned', name: 'not yours', bypassCharacters: 'not yours' });
   }
 }
 
@@ -47,9 +47,9 @@ const fakePlugin = (type: string) => ({
 });
 
 const types: CipherTypeDescriptor[] = [
-  { type: 'One', displayName: 'Cipher One', remote: 'cipherOne', reciprocal: true },
-  { type: 'Two', displayName: 'Cipher Two', remote: 'cipherTwo', reciprocal: false },
-  { type: 'Broken', displayName: 'Broken one', remote: 'cipherBroken', reciprocal: true },
+  { type: 'One', displayName: 'Cipher One', description: 'The cipher One cipher.', remote: 'cipherOne', reciprocal: true },
+  { type: 'Two', displayName: 'Cipher Two', description: 'The cipher Two cipher.', remote: 'cipherTwo', reciprocal: false },
+  { type: 'Broken', displayName: 'Broken one', description: 'The broken one cipher.', remote: 'cipherBroken', reciprocal: true },
 ];
 
 const saved: PersistedCipher & PlugSetting = {
@@ -125,13 +125,22 @@ describe('Settings Config RemoteEntryComponent', () => {
       button.click();
       await fixture.whenStable();
     };
+    const picker = () => element.querySelector<HTMLElement>('.cards');
+    const cards = () => [...(picker()?.querySelectorAll('button') ?? [])];
+    const card = (displayName: string) => {
+      const found = cards().find((c) => c.querySelector('b')?.textContent === displayName);
+      if (!found) {
+        throw new Error(`No "${displayName}" card`);
+      }
+      return found;
+    };
     const choose = async (displayName: string) => {
-      const select = field('Cipher type') as HTMLSelectElement;
-      select.selectedIndex = [...select.options].findIndex((o) => o.text === displayName);
-      select.dispatchEvent(new Event('change'));
+      card(displayName).click();
       await fixture.whenStable();
     };
-    return { fixture, element, field, type, buttons, click, choose, legend: () => element.querySelector('legend')?.textContent?.trim() };
+    const bypass = () => TestBed.inject(SettingDraftRepository).draft()?.bypassCharacters;
+    const legend = () => element.querySelector('legend')?.textContent?.trim();
+    return { fixture, element, field, type, buttons, click, picker, cards, card, choose, bypass, legend };
   }
 
   it('saves a new setting as the plug-in made it, under the name typed on the page', async () => {
@@ -165,6 +174,51 @@ describe('Settings Config RemoteEntryComponent', () => {
     expect(page.legend()).toBe('New Cipher Two setting');
   });
 
+  it('shows each type as a card with its description, and marks the chosen one', async () => {
+    const page = await open();
+    const read = () => page.cards().map((c) => [c.querySelector('b')?.textContent, c.querySelector('span')?.textContent, c.getAttribute('aria-pressed')]);
+
+    expect(page.picker()?.getAttribute('role')).toBe('group');
+    const name = page.element.querySelector(`#${page.picker()?.getAttribute('aria-labelledby')}`);
+    expect(name?.textContent).toBe('Cipher type');
+    expect(read()).toEqual([
+      ['Cipher One', 'The cipher One cipher.', 'true'],
+      ['Cipher Two', 'The cipher Two cipher.', 'false'],
+      ['Broken one', 'The broken one cipher.', 'false'],
+    ]);
+    expect(page.cards().map((c) => c.disabled)).toEqual([false, false, false]);
+
+    await page.choose('Cipher Two');
+    await vi.waitFor(() => http.expectOne('/api/v2/ciphers/Two/catalog').flush({ key: 'two' }));
+    await vi.waitFor(() => expect(page.element.textContent).toContain('Turn two'));
+
+    expect(read().map(([, , pressed]) => pressed)).toEqual(['false', 'true', 'false']);
+  });
+
+  it('keeps what was typed when the chosen type is picked again', async () => {
+    const page = await open();
+    await page.type('Name', 'Half done');
+    await page.click('Turn one');
+
+    await page.choose('Cipher One');
+
+    expect(page.field('Name').value).toBe('Half done');
+    expect(page.buttons('Turn turned')).toHaveLength(1);
+  });
+
+  it('disables the cards while a setting is being saved', async () => {
+    const page = await open();
+    await page.type('Name', 'Daily key');
+
+    await page.click('Save setting');
+    expect(page.cards().map((c) => c.disabled)).toEqual([true, true, true]);
+
+    const request = http.expectOne('/api/ciphersettings');
+    request.flush({ ...request.request.body, id: 'new-id' });
+    await page.fixture.whenStable();
+    expect(page.cards().map((c) => c.disabled)).toEqual([false, false, false]);
+  });
+
   it('says so when a type has no working plug-in, and the rest keeps working', async () => {
     const page = await open([saved, { ...saved, id: 'broken-id', type: 'Broken', name: 'Old thing' }]);
     await vi.waitFor(async () => {
@@ -175,10 +229,84 @@ describe('Settings Config RemoteEntryComponent', () => {
 
     expect(page.buttons('Edit').map((b) => b.disabled)).toEqual([false, true]);
     expect(page.buttons('Delete').map((b) => b.disabled)).toEqual([false, false]);
+    expect(page.cards().map((c) => c.disabled)).toEqual([false, false, true]);
+  });
+
+  it('says so when the type picked turns out to have no working plug-in', async () => {
+    const page = await open();
 
     await page.choose('Broken one');
-    expect(page.element.querySelector('.error')?.textContent?.trim()).toBe("Broken one isn't supported in this version.");
+
+    await vi.waitFor(async () => {
+      await page.fixture.whenStable();
+      expect(page.element.querySelector('.error')?.textContent?.trim()).toBe("Broken one isn't supported in this version.");
+    });
+    expect(page.element.querySelector('.error')?.getAttribute('role')).toBe('alert');
     expect(page.buttons('Save setting')[0].disabled).toBe(true);
+    expect(page.card('Broken one').disabled).toBe(true);
+    expect(page.card('Cipher One').disabled).toBe(false);
+  });
+
+  describe('Bypass characters', () => {
+    const label = 'Characters that pass through unchanged';
+
+    it('shows a space as ␣, and says what the box is for', async () => {
+      const page = await open([{ ...saved, bypassCharacters: ' -' }]);
+      expect(page.field(label).value).toBe(''); // the made-up cipher starts with none
+
+      await page.click('Edit');
+
+      expect(page.field(label).value).toBe('␣-');
+      const hint = page.element.querySelector(`#${page.field(label).getAttribute('aria-describedby')}`);
+      expect(hint?.textContent).toContain('Such as a space or a full stop.');
+    });
+
+    it.each(['␣.', ' .'])('takes "%s" as a space and a full stop', async (typed) => {
+      const page = await open();
+
+      await page.type(label, typed);
+
+      expect(page.bypass()).toBe(' .');
+      expect(page.field(label).value).toBe('␣.');
+    });
+
+    it('drops a character that is there already, keeping the first', async () => {
+      const page = await open();
+
+      await page.type(label, '-␣- .-');
+
+      expect(page.bypass()).toBe('- .');
+      expect(page.field(label).value).toBe('-␣.');
+
+      await page.type(label, '-␣..'); // the draft doesn't change, and the box still follows it
+      expect(page.bypass()).toBe('- .');
+      expect(page.field(label).value).toBe('-␣.');
+    });
+
+    it('takes them all away', async () => {
+      const page = await open([{ ...saved, bypassCharacters: ' -' }]);
+      await page.click('Edit');
+
+      await page.type(label, '');
+
+      expect(page.bypass()).toBe('');
+    });
+
+    it('saves them with the setting, whatever the plug-in sends back', async () => {
+      const page = await open();
+      await page.type('Name', 'Daily key');
+      await page.type(label, '␣.');
+      await page.click('Turn one');
+      expect(page.field(label).value).toBe('␣.');
+
+      await page.click('Save setting');
+
+      const request = http.expectOne('/api/ciphersettings');
+      expect(request.request.body).toEqual({ type: 'One', name: 'Daily key', date: '2026-12-18', key: 'turned', bypassCharacters: ' .' });
+      request.flush({ ...request.request.body, id: 'new-id' });
+      await page.fixture.whenStable();
+      expect(page.field(label).value).toBe('␣.'); // they stay with the key, ready for the next setting
+    });
   });
 
   it('edits a saved setting in place, sending back its revision', async () => {
@@ -187,7 +315,7 @@ describe('Settings Config RemoteEntryComponent', () => {
     await page.click('Edit');
     expect(page.legend()).toBe('Edit “Daily key”');
     expect(page.field('Name').value).toBe('Daily key');
-    expect(page.field('Cipher type')).toBeUndefined(); // the type of a saved setting is fixed
+    expect(page.picker()).toBeNull(); // the type of a saved setting is fixed
 
     await page.type('Summary', '');
     await page.click('Turn monday');

@@ -1,5 +1,4 @@
-using conundrum_ui_angular.Server.Factories;
-using Conundrum.Enigma;
+using conundrum_ui_angular.Server.Ciphers;
 using Conundrum.Model;
 using Microsoft.Extensions.Options;
 
@@ -16,15 +15,26 @@ namespace conundrum_ui_angular.Server.Persistence
     public class CipherSettingsInitializer : IHostedService
     {
         private readonly ICipherSettingsRepository _repository;
+        private readonly IReadOnlyList<(string Type, ICipherStarterSettings Starters)> _starters;
         private readonly IOptions<MongoOptions> _options;
         private readonly ILogger<CipherSettingsInitializer> _logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CipherSettingsInitializer"/> class.
         /// </summary>
-        public CipherSettingsInitializer(ICipherSettingsRepository repository, IOptions<MongoOptions> options, ILogger<CipherSettingsInitializer> logger)
+        /// <param name="repository">The settings store.</param>
+        /// <param name="types">The registered cipher types.</param>
+        /// <param name="services">Where each type's starter settings are found, keyed by its discriminator.</param>
+        /// <param name="options">The storage options.</param>
+        /// <param name="logger">The logger.</param>
+        public CipherSettingsInitializer(ICipherSettingsRepository repository, CipherTypeRegistry types, IServiceProvider services, IOptions<MongoOptions> options, ILogger<CipherSettingsInitializer> logger)
         {
             _repository = repository;
+            _starters = types.Types
+                .Select(type => (type.Type, Starters: services.GetKeyedService<ICipherStarterSettings>(type.Type)))
+                .Where(entry => entry.Starters is not null)
+                .Select(entry => (entry.Type, entry.Starters!))
+                .ToList();
             _options = options;
             _logger = logger;
         }
@@ -37,23 +47,30 @@ namespace conundrum_ui_angular.Server.Persistence
                 await _repository.EnsureIndexesAsync(cancellationToken);
 
                 // Templates have no owner; each user gets their own copies on first sign-in (see UserProvisioner).
-                // Templates seeded before machine models existed are replaced, so new users get the current presets.
+                // Each cipher type supplies its own. Templates a type calls outdated are all replaced, so new users
+                // get the current ones, and a type with no template yet gets its starters.
                 if (_options.Value.SeedPresets)
                 {
                     var templates = await _repository.ListTemplatesAsync(cancellationToken);
-                    if (templates.OfType<EnigmaMachineSetting>().Any(EnigmaSettingUpgrader.IsLegacy))
+                    if (templates.Any(template => _starters.Any(s => s.Type == template.Type && s.Starters.IsOutdated(template))))
                     {
                         var deleted = await _repository.DeleteTemplatesAsync(cancellationToken);
-                        _logger.LogInformation("Deleted {Count} preset templates in the legacy shape", deleted);
+                        _logger.LogInformation("Deleted {Count} preset templates in an outdated shape", deleted);
                         templates = Array.Empty<CipherSetting>();
                     }
-                    if (templates.Count == 0)
+
+                    var seeded = 0;
+                    foreach (var (_, starters) in _starters.Where(s => templates.All(template => template.Type != s.Type)))
                     {
-                        foreach (var preset in Enum.GetValues<EnigmaPreset>())
+                        foreach (var setting in starters.Create())
                         {
-                            await _repository.CreateAsync(EnigmaMachineFactory.CreateSetting(preset), cancellationToken);
+                            await _repository.CreateAsync(setting, cancellationToken);
+                            seeded++;
                         }
-                        _logger.LogInformation("Seeded {Count} preset templates", Enum.GetValues<EnigmaPreset>().Length);
+                    }
+                    if (seeded > 0)
+                    {
+                        _logger.LogInformation("Seeded {Count} preset templates", seeded);
                     }
                 }
             }

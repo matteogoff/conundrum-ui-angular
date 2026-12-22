@@ -15,13 +15,31 @@ namespace Conundrum.E2E.Ui.Pages
             _page = page;
         }
 
-        public ILocator CipherType => _page.GetByLabel("Cipher type");
+        public ILocator CipherTypes => _page.GetByRole(AriaRole.Group, new() { Name = "Cipher type" }).GetByRole(AriaRole.Button);
+
+        /// <summary>
+        /// Picks a cipher type for a new setting by the name on its card.
+        /// </summary>
+        public Task ChooseCipherTypeAsync(string displayName) =>
+            CipherTypes.Filter(new() { Has = _page.GetByText(displayName, new() { Exact = true }) }).ClickAsync();
 
         public ILocator Name => _page.GetByLabel("Name", new() { Exact = true });
 
         public ILocator Summary => _page.GetByLabel("Summary", new() { Exact = true });
 
-        public ILocator StartingPositions => _page.GetByLabel("Starting positions");
+        /// <summary>
+        /// Turns the Start wheels of a three-rotor Enigma, left to right, by typing a letter on each.
+        /// </summary>
+        public async Task SetStartingPositionsAsync(string letters)
+        {
+            var slots = new[] { "Left rotor start", "Middle rotor start", "Right rotor start" };
+            for (var i = 0; i < slots.Length; i++)
+            {
+                var wheel = _page.GetByRole(AriaRole.Spinbutton, new() { Name = slots[i], Exact = true });
+                await wheel.FocusAsync();
+                await wheel.PressAsync(letters[i].ToString());
+            }
+        }
 
         public ILocator PlugboardPairs => _page.GetByLabel("Plugboard pairs");
 
@@ -56,10 +74,13 @@ namespace Conundrum.E2E.Ui.Pages
         }
 
         /// <summary>
-        /// Picks an Enigma model by the name on its card.
+        /// Picks an Enigma model by the name on its card. The cards are in a section that starts closed.
         /// </summary>
-        public Task ChooseModelAsync(string name) =>
-            _page.Locator("enigma-model-picker").GetByRole(AriaRole.Button).Filter(new() { HasText = name }).ClickAsync();
+        public async Task ChooseModelAsync(string name)
+        {
+            await _page.Locator("enigma-configurator summary").Filter(new() { HasText = "Change model" }).ClickAsync();
+            await _page.Locator("enigma-model-picker").GetByRole(AriaRole.Button).Filter(new() { HasText = name }).ClickAsync();
+        }
 
         /// <summary>
         /// The list of Vigenère variants.

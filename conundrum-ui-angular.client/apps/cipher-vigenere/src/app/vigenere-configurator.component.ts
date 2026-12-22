@@ -1,13 +1,17 @@
 import { Component, computed, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CipherConfigurator, keptText } from '@conundrum/cipher-kit';
+import { AboutComponent, CipherConfigurator, keptText } from '@conundrum/cipher-kit';
 import { VigenereCatalog, VigenereSetting, refusedCharacters, spell, summarize } from './models/vigenere';
 
-/** Edits a Vigenère setting: the variant, the key and the bypass characters. */
+/** Edits a Vigenère setting: the variant and the key. The Settings page has the bypass characters. */
 @Component({
   selector: 'vigenere-configurator',
-  imports: [FormsModule],
+  imports: [AboutComponent, FormsModule],
   template: `
+    @if (catalog().about; as about) {
+      <cipher-about heading="About the Vigenère cipher" [about]="about" page="ciphers/vigenere.html" />
+    }
+
     <label>
       Variant
       <select [ngModel]="setting().variant" (ngModelChange)="choose($event)">
@@ -17,27 +21,20 @@ import { VigenereCatalog, VigenereSetting, refusedCharacters, spell, summarize }
       </select>
       <small>{{ variant()?.description }}</small>
     </label>
-    <div class="row">
-      <label>
-        Key
-        <input
-          class="key"
-          autocomplete="off"
-          spellcheck="false"
-          [maxLength]="catalog().maxKeyLength"
-          [ngModel]="keyText()"
-          (ngModelChange)="typeKey($event)"
-        />
-        <small>{{ hint() }}</small>
-      </label>
-      <label>
-        Bypass characters
-        <input class="mono" autocomplete="off" spellcheck="false" [ngModel]="setting().bypassCharacters" (ngModelChange)="change({ bypassCharacters: $event })" />
-        <small>These stay as they are, and don't use up the key.</small>
-      </label>
-    </div>
+    <label>
+      Key
+      <input
+        class="key"
+        autocomplete="off"
+        spellcheck="false"
+        [maxLength]="catalog().maxKeyLength"
+        [ngModel]="keyText()"
+        (ngModelChange)="typeKey($event)"
+      />
+      <small>{{ hint() }}</small>
+    </label>
     @if (refused(); as characters) {
-      <p class="warning">This key can't have: {{ characters }}</p>
+      <p class="warning" role="alert">This key can't have: {{ characters }}</p>
     }
 
     <p class="mono">{{ summary() }}</p>
@@ -48,8 +45,6 @@ import { VigenereCatalog, VigenereSetting, refusedCharacters, spell, summarize }
     input, select { color: var(--text); }
     .mono, .key { font-family: var(--mono); }
     .key { text-transform: uppercase; letter-spacing: 0.18em; }
-    .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
-    .row label { flex: 1 1 240px; }
     p { margin: 0; font-size: 12px; color: var(--amber); overflow-wrap: anywhere; }
     .warning { color: var(--err); }
   `,

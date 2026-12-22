@@ -6,6 +6,7 @@ import { PlugboardComponent } from './components/plugboard.component';
 import { SignalPathComponent } from './components/signal-path.component';
 import { EnigmaConfiguratorComponent } from './enigma-configurator.component';
 import { EnigmaMachineComponent } from './enigma-machine.component';
+import { EnigmaCatalog } from './models/enigma-catalog';
 import { EnigmaKeyStep, EnigmaState } from './models/enigma-keys';
 import { EnigmaMachineSetting } from './models/enigma-setting';
 import { FIRST_UKW_D_PAIRS, withModel } from './models/machine-parts';
@@ -75,14 +76,17 @@ describe('the counter', () => {
 });
 
 describe('EnigmaConfiguratorComponent', () => {
-  async function open(initial: EnigmaMachineSetting) {
-    const view = render(EnigmaConfiguratorComponent, { setting: initial, catalog: sampleCatalog });
+  async function open(initial: EnigmaMachineSetting, catalog: EnigmaCatalog = sampleCatalog) {
+    const view = render(EnigmaConfiguratorComponent, { setting: initial, catalog });
     let current = initial;
     // As the page does: take every change and hand it back.
     view.component.settingChange.subscribe((changed) => view.set({ setting: (current = changed) }));
     await view.fixture.whenStable();
+    /** A text field, by its label or, where a heading stands in for the label, by its name. */
     const input = (label: string) => {
-      const field = [...view.element.querySelectorAll('label')].find((l) => l.textContent?.includes(label))?.querySelector('input');
+      const field =
+        view.element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) ??
+        [...view.element.querySelectorAll('label')].find((l) => l.textContent?.includes(label))?.querySelector('input');
       if (!field) {
         throw new Error(`No "${label}" field`);
       }
@@ -105,63 +109,180 @@ describe('EnigmaConfiguratorComponent', () => {
       button.click();
       await view.fixture.whenStable();
     };
-    const slots = () => [...view.element.querySelectorAll('enigma-rotor-slot .name')].map((name) => name.textContent?.trim());
-    return { ...view, input, type, wheel, click, slots, current: () => current };
+    const sections = () => [...view.element.querySelectorAll<HTMLElement>('cipher-section')];
+    const headings = () => sections().map((s) => s.querySelector('summary b')?.textContent);
+    /** A part of the form that starts closed, by its heading. */
+    const section = (heading: string) => {
+      const element = sections().find((s) => s.querySelector('summary b')?.textContent === heading);
+      if (!element) {
+        throw new Error(`No "${heading}" section`);
+      }
+      const line = () => element.querySelector('summary span');
+      return {
+        element,
+        isOpen: () => !!element.querySelector('details')?.open,
+        /** What it says beside its heading. */
+        line: () => line()?.textContent,
+        changed: () => !!line()?.classList.contains('changed'),
+        problem: () => !!line()?.classList.contains('problem'),
+      };
+    };
+    /** The rotors in the machine, left to right. */
+    const slots = () => [...view.element.querySelectorAll('enigma-wheel-order enigma-rotor-slot .name')].map((name) => name.textContent?.trim());
+    const reflector = () => view.find('enigma-rings-reflector enigma-rotor-slot .name').textContent?.trim();
+    return { ...view, input, type, wheel, click, headings, section, slots, reflector, current: () => current };
   }
 
-  it('sets the start from the text field and shows it on the wheels', async () => {
-    const { type, find, current } = await open(setting);
+  it('says what the machine is, in the words of the catalog', async () => {
+    const { find, element } = await open(setting);
 
-    const field = await type('Starting positions', 'qe');
-
-    expect(current().rotors.map((r) => r.startingPosition)).toEqual(['Q', 'E', 'A']);
-    expect(find('[aria-label="Middle rotor start"]').getAttribute('aria-valuetext')).toBe('E');
-    expect(field.value).toBe('qe'); // not completed under the caret
+    expect(find('cipher-about h3').textContent).toBe('About the Enigma machine');
+    expect(find('cipher-about p').textContent).toContain('a letter never comes out as itself');
+    expect(element.firstElementChild?.localName).toBe('cipher-about');
   });
 
-  it('sets the start and the ring from the wheels and shows them in the text', async () => {
-    const { fixture, wheel, find, input, current } = await open(setting);
+  it('works with a catalog cached before it had the text: no About panel, and models with no note', async () => {
+    const models = sampleCatalog.models.map((model) => ({ ...model, group: undefined, note: undefined }));
+    const { element, find } = await open(setting, { ...sampleCatalog, about: undefined, models });
 
+    expect(element.querySelector('cipher-about')).toBeNull();
+    expect(find('[data-chosen-model="EnigmaI"]').textContent?.trim()).toBe('Enigma I');
+    expect([...element.querySelectorAll('enigma-model-picker h4')].map((h) => h.textContent)).toEqual(['Other']);
+  });
+
+  it('shows the chosen model as a card, and keeps the others under "Change model"', async () => {
+    const { find, element, section } = await open(setting);
+    const change = section('Change model');
+
+    expect(element.querySelectorAll('[data-chosen-model]')).toHaveLength(1);
+    expect(find('[data-chosen-model="EnigmaI"]').textContent).toContain('Enigma I');
+    expect(find('[data-chosen-model="EnigmaI"]').textContent).toContain('The Air Force added the UKW-D');
+    expect(find('[aria-label="About this model"]').textContent).toContain('takes an Uhr');
+
+    expect(change.isOpen()).toBe(false);
+    expect(change.line()).toBe('3 models in 3 groups');
+    expect(change.changed()).toBe(false);
+    expect(change.element.querySelectorAll('[data-model]')).toHaveLength(3);
+    expect(element.querySelectorAll('[data-model]')).toHaveLength(3); // nowhere else
+  });
+
+  it('takes the groups and the notes of the models from the catalog', async () => {
+    const models = sampleCatalog.models.map((model, i) => ({ ...model, group: i ? 'Museum pieces' : 'On loan', note: `Shelf ${i + 1}.` }));
+    const { find, section } = await open(setting, { ...sampleCatalog, models });
+    const change = section('Change model');
+
+    expect([...change.element.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['On loan', 'Museum pieces']);
+    expect(find('[data-model="M4"] span').textContent).toBe('Shelf 2.');
+    expect(find('[data-chosen-model] span').textContent).toBe('Shelf 1.');
+    expect(change.line()).toBe('3 models in 2 groups');
+  });
+
+  it('has the sections of the model, all closed', async () => {
+    const { headings, section } = await open(setting);
+
+    expect(headings()).toEqual(['Change model', 'Plugboard board', 'Rings and reflector', 'Uhr and UKW-D']);
+    expect(headings().map((heading) => section(heading as string).isOpen())).toEqual([false, false, false, false]);
+  });
+
+  it('has no text box for the start: the Start wheels set it', async () => {
+    const { fixture, element, wheel, find, current } = await open(setting);
+    expect(element.textContent).not.toContain('Starting positions');
+    expect(element.querySelector('enigma-wheel-order input')).toBeNull();
+
+    wheel('Middle rotor start', 'e');
     wheel('Right rotor start', 'v');
+    await fixture.whenStable();
+
+    expect(current().rotors.map((r) => r.startingPosition)).toEqual(['A', 'E', 'V']);
+    expect(current().rotors[2]).toMatchObject({ startingPosition: 'V', position: null });
+    expect(find('[aria-label="Middle rotor start"]').getAttribute('aria-valuetext')).toBe('E');
+    expect(find('.key-sheet').textContent).toContain('Grund AEV');
+  });
+
+  it('keeps the starts on show and the rings under "Rings and reflector", which says what they are', async () => {
+    const { fixture, wheel, find, section, current } = await open(setting);
+    const rings = section('Rings and reflector');
+    expect(rings.line()).toBe('Rings 01 01 01 · Reflector B');
+    expect(rings.changed()).toBe(false);
+    expect(rings.element.querySelector('[aria-label="Left rotor ring"]')).not.toBeNull();
+    expect(rings.element.querySelector('[aria-label="Left rotor start"]')).toBeNull();
+    expect(find('enigma-wheel-order [aria-label="Left rotor start"]')).toBeTruthy();
+
     wheel('Left rotor ring', 'ArrowUp');
     await fixture.whenStable();
 
-    expect(current().rotors[2]).toMatchObject({ startingPosition: 'V', position: null });
     expect(current().rotors[0].ringSetting).toBe(1);
-    expect(input('Starting positions').value).toBe('AAV');
     expect(find('.key-sheet').textContent).toContain('Ringe 02 01 01');
+    expect(rings.line()).toBe('Rings 02 01 01 · Reflector B');
+    expect(rings.changed()).toBe(true);
+    expect(rings.isOpen()).toBe(false); // a change is not a problem
   });
 
-  it('keeps the plugboard text and the board in step', async () => {
-    const { fixture, type, element, find, current } = await open(setting);
+  it('says so when the reflector is not the one a new setting gets', async () => {
+    const { click, find, section, reflector, current } = await open(setting);
+    const rings = section('Rings and reflector');
+
+    await click('C', find('[aria-label="Reflector"]'));
+
+    expect(current().reflector).toEqual({ name: 'C' });
+    expect(reflector()).toBe('C');
+    expect(rings.line()).toBe('Rings 01 01 01 · Reflector C');
+    expect(rings.changed()).toBe(true);
+  });
+
+  it('keeps the plugboard text and the board in step, with the board under "Plugboard board"', async () => {
+    const { fixture, type, find, section, current } = await open(setting);
+    const board = section('Plugboard board');
+    expect(board.line()).toBe('26 sockets to click');
+    expect(board.changed()).toBe(false);
+    expect(board.element.querySelectorAll('[data-socket]')).toHaveLength(26);
 
     const field = await type('Plugboard pairs', 'ab, c');
+    expect(board.element.contains(field)).toBe(false); // the text stays on show
     expect(current().plugboard).toEqual(['AB', 'C']);
-    expect(element.querySelectorAll('button.plugged')).toHaveLength(2);
+    expect(board.element.querySelectorAll('button.plugged')).toHaveLength(2);
+    expect(board.line()).toBe('1 cable plugged');
+    expect(board.changed()).toBe(true);
 
     find('[data-socket="A"]').click();
     await fixture.whenStable();
     expect(current().plugboard).toEqual(['C']);
     expect(field.value).toBe('C');
+    expect(board.line()).toBe('26 sockets to click');
   });
 
   it('shows what the model has: a settable reflector, no plugboard', async () => {
-    const { element, find } = await open(settable);
+    const { element, headings, section } = await open(settable);
+    const rings = section('Rings and reflector');
 
-    expect(find('[aria-label="Reflector start"]').getAttribute('aria-valuetext')).toBe('M');
+    expect(rings.element.querySelector('[aria-label="Reflector start"]')?.getAttribute('aria-valuetext')).toBe('M');
+    expect(rings.element.querySelector('[aria-label="Reflector ring"]')).not.toBeNull();
+    expect(rings.line()).toBe('Rings 01 01 01 · Reflector UKW, ring 01, start M');
+    expect(rings.changed()).toBe(true);
     expect(element.textContent).not.toContain('Plugboard pairs');
+    expect(headings()).toEqual(['Change model', 'Rings and reflector']);
+  });
+
+  it('has no ring or start for a reflector that is fixed', async () => {
+    const { element } = await open(setting);
+
+    expect(element.querySelector('[aria-label="Reflector start"], [aria-label="Reflector ring"]')).toBeNull();
   });
 
   it('fits the wheels to another model', async () => {
-    const { click, slots, find, input, current } = await open(setting);
+    const { click, slots, reflector, find, section, current } = await open(setting);
 
-    await click('Enigma M4');
+    await click('Enigma M4', section('Change model').element);
 
     expect(current().model).toBe('M4');
-    expect(slots()).toEqual(['B-thin', 'Beta', 'I', 'II', 'III']);
-    expect(input('Starting positions').value).toBe('AAAA');
+    expect(slots()).toEqual(['Beta', 'I', 'II', 'III']);
+    expect(reflector()).toBe('B-thin');
+    expect(find('.key-sheet').textContent).toContain('Grund AAAA');
     expect(find('[data-model="M4"]').getAttribute('aria-pressed')).toBe('true');
+    expect(find('[data-chosen-model="M4"]').textContent).toContain('U-boats, from 1942');
     expect(find('[aria-label="About this model"]').textContent).toContain('Greek wheel');
+    expect(find('enigma-wheel-order [aria-label="Greek wheel"]')).toBeTruthy();
+    expect(section('Rings and reflector').line()).toBe('Rings 01 01 01 01 · Reflector B-thin');
   });
 
   it('fills the slots from the box, from left to right or where one was picked', async () => {
@@ -170,25 +291,72 @@ describe('EnigmaConfiguratorComponent', () => {
 
     await click('IV', box);
     await click('V', box);
-    expect(slots()).toEqual(['B', 'IV', 'V', 'III']);
+    expect(slots()).toEqual(['IV', 'V', 'III']);
 
     find('[aria-label^="Left rotor: IV"]').click();
     await fixture.whenStable();
     await click('III', box);
-    expect(slots()).toEqual(['B', 'III', 'V', 'IV']); // they changed places
+    expect(slots()).toEqual(['III', 'V', 'IV']); // they changed places
   });
 
-  it('wires the UKW-D, which takes up the place of the Greek wheel', async () => {
-    const { click, slots, type, find, current } = await open(withModel(setting, sampleCatalog.models[1]));
+  it('takes a rotor that is dragged from the box and dropped on a slot', async () => {
+    const { slots, find, element, fixture } = await open(setting);
+    const carried = new Map<string, string>();
+    const dataTransfer = {
+      setData: (type: string, value: string) => carried.set(type, value),
+      getData: (type: string) => carried.get(type) ?? '',
+      get types() {
+        return [...carried.keys()];
+      },
+    };
+    const drag = (type: string, target: Element) =>
+      target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer }));
+
+    drag('dragstart', find('[aria-label="Rotor V"]'));
+    const middle = element.querySelectorAll('enigma-wheel-order enigma-rotor-slot')[1];
+    expect(drag('dragover', middle)).toBe(false); // it says it takes the drop
+    drag('drop', middle);
+    await fixture.whenStable();
+
+    expect(slots()).toEqual(['I', 'V', 'III']);
+  });
+
+  it('wires the UKW-D under "Uhr and UKW-D", which opens itself while cables are missing', async () => {
+    const { click, slots, reflector, type, find, section, current } = await open(withModel(setting, sampleCatalog.models[1]));
 
     await click('D', find('[aria-label="Reflector"]'));
 
-    expect(slots()).toEqual(['D', 'I', 'II', 'III']);
+    expect(slots()).toEqual(['I', 'II', 'III']); // it takes up the place of the Greek wheel
+    expect(reflector()).toBe('D');
     expect(current().reflector.pairs).toEqual(FIRST_UKW_D_PAIRS);
-    expect(find('[aria-label="UKW-D"]').querySelectorAll('[data-socket]')).toHaveLength(24); // J and Y have none
+    const extras = section('Uhr and UKW-D');
+    expect(extras.element.querySelector('[aria-label="UKW-D"]')?.querySelectorAll('[data-socket]')).toHaveLength(24); // J and Y have none
+    expect(extras.line()).toBe('UKW-D wired');
+    expect(extras.changed()).toBe(true);
+    expect(extras.isOpen()).toBe(false);
+    expect(extras.element.querySelector('[role="alert"]')).toBeNull();
 
     await type('UKW-D pairs', 'ab cd');
     expect(current().reflector).toEqual({ name: 'D', pairs: ['AB', 'CD'] });
+    expect(extras.isOpen()).toBe(true);
+    expect(extras.line()).toBe('1 problem');
+    expect(extras.problem()).toBe(true);
+    expect(extras.element.querySelector('[role="alert"]')?.textContent).toBe('The UKW-D needs all 12 cables.');
+
+    await click('Random 12', extras.element);
+    expect(extras.element.querySelector('[role="alert"]')).toBeNull();
+    expect(extras.line()).toBe('UKW-D wired');
+    expect(extras.isOpen()).toBe(true); // it never closes by itself
+  });
+
+  it('has no "Uhr and UKW-D" on a model with neither', async () => {
+    const commercial = await open(settable);
+    expect(commercial.headings()).not.toContain('Uhr and UKW-D');
+    expect(commercial.element.textContent).not.toContain('Uhr attached');
+
+    TestBed.resetTestingModule();
+    const navy = await open(withModel(setting, sampleCatalog.models[1]));
+    expect(navy.headings()).toEqual(['Change model', 'Plugboard board', 'Rings and reflector']);
   });
 
   it('plugs in cables at random, and takes them all out', async () => {
@@ -202,21 +370,30 @@ describe('EnigmaConfiguratorComponent', () => {
   });
 
   it('sets the Uhr by its position or its code, and asks for ten cables', async () => {
-    const { element, find, input, type, click, fixture, current } = await open(setting);
+    const { find, input, type, click, section, fixture, current } = await open(setting);
+    const extras = section('Uhr and UKW-D');
+    const warning = () => extras.element.querySelector('[role="alert"]')?.textContent;
+    expect(extras.line()).toBe('Off');
+    expect(extras.changed()).toBe(false);
 
     input('Uhr attached').click();
     await fixture.whenStable();
     expect(current().uhr).toEqual({ position: 0 });
-    expect(element.textContent).toContain('needs exactly 10 cables');
+    expect(warning()).toBe('The Uhr needs exactly 10 cables.');
+    expect(extras.line()).toBe('1 problem');
+    expect(extras.isOpen()).toBe(true);
 
     await click('Random 10');
-    expect(element.textContent).not.toContain('needs exactly');
+    expect(warning()).toBeUndefined();
+    expect(extras.line()).toBe('Uhr at 0');
+    expect(extras.changed()).toBe(true);
     expect(find('[data-socket="' + current().plugboard[2][1] + '"] b').textContent).toBe('3b');
 
     const code = await type('Uhr code', 'kihg');
     expect(current().uhr).toEqual({ position: 12 });
     expect(input('Uhr position').value).toBe('12');
     expect(code.value).toBe('kihg');
+    expect(extras.line()).toBe('Uhr at 12');
 
     await type('Uhr position', '40');
     expect(current().uhr).toEqual({ position: 12 }); // the dial ends at 39
@@ -224,26 +401,34 @@ describe('EnigmaConfiguratorComponent', () => {
     input('Uhr attached').click();
     await fixture.whenStable();
     expect(current().uhr).toBeNull();
+    expect(extras.line()).toBe('Off');
   });
 
-  it('shows the rings as numbers when asked', async () => {
-    const { click, find, fixture } = await open(setting);
-    const ring = () => find('[aria-label="Left rotor ring"]').getAttribute('aria-valuetext');
-    expect(ring()).toBe('A');
+  it('shows the rings and the starts as numbers when asked', async () => {
+    const { click, find, section, fixture } = await open(setting);
+    const shown = (label: string) => find(`[aria-label="${label}"]`).getAttribute('aria-valuetext');
+    expect(shown('Left rotor ring')).toBe('A');
 
-    await click('01–26');
+    await click('01–26', section('Rings and reflector').element);
     fixture.detectChanges();
 
-    expect(ring()).toBe('01');
+    expect(shown('Left rotor ring')).toBe('01');
+    expect(shown('Left rotor start')).toBe('01');
   });
 
   it('lets a custom machine keep its wheels', async () => {
-    const { element, slots, type, current } = await open({ ...setting, model: 'Custom' });
+    const { element, slots, reflector, wheel, find, fixture, current } = await open({ ...setting, model: 'Custom' });
 
-    expect(slots()).toEqual(['B', 'I', 'II', 'III']);
+    expect(slots()).toEqual(['I', 'II', 'III']);
+    expect(reflector()).toBe('B');
     expect(element.querySelector('[aria-label="Rotor box"]')).toBeNull();
-    await type('Starting positions', 'XYZ');
-    expect(current().rotors.map((r) => r.startingPosition)).toEqual(['X', 'Y', 'Z']);
+    expect(element.querySelector('[aria-label="Reflector"]')).toBeNull();
+    expect(element.querySelector('[data-chosen-model]')).toBeNull();
+    expect(find('[aria-label="About this model"]').textContent).toContain('A custom machine, with wirings of its own.');
+
+    wheel('Left rotor start', 'x');
+    await fixture.whenStable();
+    expect(current().rotors.map((r) => r.startingPosition)).toEqual(['X', 'A', 'A']);
   });
 });
 

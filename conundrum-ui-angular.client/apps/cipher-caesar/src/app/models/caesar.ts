@@ -1,4 +1,4 @@
-import { CipherDirection, today } from '@conundrum/cipher-kit';
+import { CipherAbout, CipherDirection, today } from '@conundrum/cipher-kit';
 import type { CipherSettingBase } from '@conundrum/shared-domain';
 
 /**
@@ -21,6 +21,8 @@ export interface CaesarSetting extends CipherSettingBase {
 
 /** `GET /api/v2/ciphers/caesar/catalog`. */
 export interface CaesarCatalog {
+  /** What the cipher is, for the top of the form. Missing in a catalog the browser cached before there was any. */
+  readonly about?: CipherAbout;
   /** Ready-made ciphers. A new setting starts from the first. */
   presets: CaesarPreset[];
   /** The alphabets of the affine ciphers, `ax + b`. Missing in a catalog the browser cached before there were any. */

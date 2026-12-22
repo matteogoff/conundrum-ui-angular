@@ -1,4 +1,5 @@
 using conundrum_ui_angular.Server.Models;
+using Conundrum.Caesar;
 using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Ciphers.Caesar
@@ -13,8 +14,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Caesar
         /// </summary>
         public static IServiceCollection AddCaesar(this IServiceCollection services)
         {
-            return services.AddCipher<CaesarMachineSetting, CaesarSettingDto, CaesarSettingMapper, CaesarCatalogProvider, CaesarKeysHandler>(
-                CaesarMachineSetting.MachineType, "Caesar", remote: "cipherCaesar", reciprocal: false);
+            return services.AddCipher<CaesarMachineSetting, CaesarSettingDto, CaesarSettingMapper, CaesarCatalogProvider, CaesarKeysHandler, CaesarStarterSettings>(
+                CaesarMachineSetting.MachineType, "Caesar", CaesarCatalog.About.Summary, remote: "cipherCaesar", reciprocal: false);
         }
     }
 }

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { keptText } from '@conundrum/cipher-kit';
 import { UhrReference } from '../models/enigma-catalog';
 import { UhrSetting } from '../models/enigma-setting';
+import { uhrMiscabled } from '../models/section-summaries';
 import { readUhrCode, writeUhrCode } from '../models/uhr-code';
 
 /** The Enigma-Uhr: a box between the plugboard's cables whose dial changes what they connect. */
@@ -23,8 +24,8 @@ import { readUhrCode, writeUhrCode } from '../models/uhr-code';
         Uhr code
         <input class="code" maxlength="4" autocomplete="off" spellcheck="false" [ngModel]="code()" (ngModelChange)="typeCode($event)" />
       </label>
-      @if (cables() !== reference().cables) {
-        <p>The Uhr needs exactly {{ reference().cables }} cables.</p>
+      @if (miscabled()) {
+        <p role="alert">The Uhr needs exactly {{ reference().cables }} cables.</p>
       }
     }
   `,
@@ -46,6 +47,7 @@ export class UhrComponent {
   /** `null` when it was taken off. */
   readonly uhrChange = output<UhrSetting | null>();
 
+  protected readonly miscabled = computed(() => uhrMiscabled(this.uhr(), this.cables(), this.reference()));
   private readonly written = computed(() => writeUhrCode(this.uhr()?.position ?? 0, this.reference()));
   /** One position has many codes, so the one that was typed stays. */
   protected readonly code = keptText(this.written, (text) => {

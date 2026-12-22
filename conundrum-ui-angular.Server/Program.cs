@@ -84,11 +84,12 @@ builder.Services.AddOptions<CipherSettingsOptions>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-// The supported cipher types. A new one is a registration here plus its classes in Ciphers/<type>/.
+// The supported cipher types. A new one is a registration here plus its classes in Ciphers/<type>/. The API lists them
+// in this order, simplest first, and a client starts a new setting on the first (D-10).
 builder.Services.AddCipherTypes();
-builder.Services.AddEnigma();
 builder.Services.AddCaesar();
 builder.Services.AddVigenere();
+builder.Services.AddEnigma();
 
 // Document store: MongoDB locally, Azure Cosmos DB for MongoDB in Azure.
 MongoMappings.Register();

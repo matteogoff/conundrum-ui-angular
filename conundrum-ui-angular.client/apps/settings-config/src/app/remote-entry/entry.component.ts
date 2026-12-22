@@ -14,13 +14,16 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { TestPanelComponent } from './test-panel.component';
 
+/** How the bypass box writes a space, which couldn't be seen as it is. */
+const SPACE_MARK = '␣';
+
 /**
  * Module 2 — Settings Config.
  *
- * Creates, edits, tests and deletes the user's cipher settings, of any type. The page owns the name, the summary and
- * saving; everything else in the form comes from the plug-in for the setting's type. The setting in the form is a
- * draft in its own store, so it's still there after visiting another page or reloading this one. Saving goes through
- * the shared ciphers store, so the Messages page sees changes immediately.
+ * Creates, edits, tests and deletes the user's cipher settings, of any type. The page owns the choice of type, the
+ * name, the summary, the bypass characters and saving; everything else in the form comes from the plug-in for the
+ * setting's type. The setting in the form is a draft in its own store, so it's still there after visiting another page
+ * or reloading this one. Saving goes through the shared ciphers store, so the Messages page sees changes immediately.
  */
 @Component({
   selector: 'app-settings-config-entry',
@@ -33,20 +36,32 @@ import { TestPanelComponent } from './test-panel.component';
           <legend>Edit “{{ setting.name }}”</legend>
         } @else {
           <legend>New {{ registry.displayName(type()) }} setting</legend>
-          <label>
-            Cipher type
-            <select [ngModel]="type()" (ngModelChange)="startNew($event)" [disabled]="busy()">
+          <div class="picker">
+            <span id="cipher-type-label" class="caption">Cipher type</span>
+            <div class="cards" role="group" aria-labelledby="cipher-type-label">
               @for (t of registry.types(); track t.type) {
-                <option [ngValue]="t.type" [disabled]="registry.status(t.type) === 'unsupported'">{{ t.displayName }}</option>
+                <button type="button" [attr.data-type]="t.type" [attr.aria-pressed]="t.type === type()" [disabled]="busy() || registry.status(t.type) === 'unsupported'" (click)="pick(t.type)">
+                  <b>{{ t.displayName }}</b>
+                  <span>{{ t.description }}</span>
+                </button>
+              } @empty {
+                <span class="hint">{{ typesFailed() ? 'No cipher types to choose from.' : 'Loading…' }}</span>
               }
-            </select>
-          </label>
+            </div>
+          </div>
         }
 
         @if (draft(); as setting) {
           <div class="row">
             <label>Name <input [ngModel]="setting.name" (ngModelChange)="drafts.patch({ name: $event })" /></label>
             <label>Summary <input [ngModel]="setting.summary ?? ''" (ngModelChange)="drafts.patch({ summary: $event })" /></label>
+          </div>
+          <div class="bypass">
+            <label>
+              Characters that pass through unchanged
+              <input autocomplete="off" spellcheck="false" aria-describedby="bypass-hint" [value]="bypassText()" (input)="setBypass($event)" />
+            </label>
+            <small id="bypass-hint">Such as a space or a full stop. They are passed on as typed. A space shows as {{ spaceMark }}.</small>
           </div>
           <cipher-configurator-host [setting]="setting" (settingChange)="configure($event)" />
         }
@@ -118,9 +133,16 @@ import { TestPanelComponent } from './test-panel.component';
     .side { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
     fieldset { display: flex; flex-direction: column; gap: 0.75rem; }
     label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); }
-    label input, label select { color: var(--text); }
+    label input { color: var(--text); }
+    .picker, .bypass { display: flex; flex-direction: column; gap: 0.25rem; }
+    .caption { color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .cards button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
+    .cards button[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--panel-3); }
+    .cards span { font-size: 11.5px; line-height: 1.35; color: var(--muted); }
     .row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
     .row label { flex: 1 1 220px; }
+    .bypass input { font-family: var(--mono); }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
     ul { list-style: none; padding: 0; margin: 0; }
@@ -139,6 +161,9 @@ import { TestPanelComponent } from './test-panel.component';
     @media (max-width: 1000px) {
       .columns { grid-template-columns: minmax(0, 1fr); }
       .side { position: static; max-height: none; overflow: visible; }
+    }
+    @media (max-width: 760px) {
+      .cards { grid-template-columns: minmax(0, 1fr); }
     }
   `,
 })
@@ -167,10 +192,16 @@ export class RemoteEntryComponent {
   /** The type of the next new setting. */
   protected readonly type = signal(this.draft()?.type ?? '');
 
+  protected readonly spaceMark = SPACE_MARK;
+  /** The draft's bypass characters as the box shows them. */
+  protected readonly bypassText = computed(() => (this.draft()?.bypassCharacters ?? '').replaceAll(' ', SPACE_MARK));
+
   protected readonly canSave = computed(() => !this.busy() && !!this.draft()?.name.trim());
 
   /** Goes up whenever the form moves on, so a new setting that was still loading doesn't replace what came after. */
   private formVersion = 0;
+  /** Whether the type list couldn't be loaded, so the picker stops saying it is loading. The error line says why. */
+  protected readonly typesFailed = signal(false);
 
   constructor() {
     this.repo.load().subscribe({
@@ -183,7 +214,10 @@ export class RemoteEntryComponent {
           this.fillForm(first.type);
         }
       },
-      (err) => this.error.set(describeApiError(err, 'Could not load the cipher types.')),
+      (err) => {
+        this.typesFailed.set(true);
+        this.error.set(describeApiError(err, 'Could not load the cipher types.'));
+      },
     );
     // The list needs each type's plug-in to describe its settings and to know whether they can be edited. If the type
     // list can't be loaded, the error above says so.
@@ -197,6 +231,33 @@ export class RemoteEntryComponent {
   startNew(type: string): void {
     this.clearMessages();
     this.fillForm(type);
+  }
+
+  /** Takes a click on a type's card. The card of the form's own type leaves the form as it is. */
+  protected pick(type: string): void {
+    if (type !== this.type() || !this.draft()) {
+      this.startNew(type);
+    }
+  }
+
+  /**
+   * Takes what was typed in the bypass box: a space or its mark is a space, and a character counts once. The box then
+   * shows what the draft holds.
+   */
+  protected setBypass(event: Event): void {
+    const box = event.target as HTMLInputElement;
+    const characters = [...new Set(box.value.replaceAll(SPACE_MARK, ' '))].join('');
+    this.drafts.patch({ bypassCharacters: characters });
+
+    const shown = characters.replaceAll(' ', SPACE_MARK);
+    if (box.value !== shown) {
+      // A mark for a space is as long as the space, so the caret can stay; a dropped character moves it to the end.
+      const caret = box.value.length === shown.length ? box.selectionStart : null;
+      box.value = shown;
+      if (caret !== null) {
+        box.setSelectionRange(caret, caret);
+      }
+    }
   }
 
   /** Fills the form with a new setting of `type`, as its plug-in makes it. */
@@ -231,11 +292,11 @@ export class RemoteEntryComponent {
     this.startNew(this.type() || (this.draft()?.type ?? ''));
   }
 
-  /** Takes the plug-in's change. The name and summary are the page's, whatever the plug-in sends back. */
+  /** Takes the plug-in's change. The name, summary and bypass characters are the page's, whatever the plug-in sends back. */
   protected configure(setting: CipherSettingBase): void {
     const draft = this.draft();
     if (draft) {
-      this.drafts.set({ ...setting, name: draft.name, summary: draft.summary });
+      this.drafts.set({ ...setting, name: draft.name, summary: draft.summary, bypassCharacters: draft.bypassCharacters });
     }
   }
 

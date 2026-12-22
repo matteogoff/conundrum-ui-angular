@@ -1,5 +1,5 @@
 import { letterAt, today } from '@conundrum/cipher-kit';
-import { EnigmaCatalog, hasCounter, modelOf } from './enigma-catalog';
+import { CatalogReflector, EnigmaCatalog, EnigmaModel, hasCounter, modelOf } from './enigma-catalog';
 import { EnigmaState } from './enigma-keys';
 import { EnigmaMachineSetting } from './enigma-setting';
 
@@ -9,7 +9,7 @@ import { EnigmaMachineSetting } from './enigma-setting';
  */
 export function newEnigmaSetting(catalog: EnigmaCatalog, date = today()): EnigmaMachineSetting {
   const model = catalog.models.find((m) => m.id === 'EnigmaI') ?? catalog.models[0];
-  const reflector = model.reflectors.find((r) => r.name === 'B') ?? model.reflectors[0];
+  const reflector = defaultReflector(model);
   return {
     type: 'Enigma',
     name: '',
@@ -22,6 +22,11 @@ export function newEnigmaSetting(catalog: EnigmaCatalog, date = today()): Enigma
     reflector: { name: reflector.name },
     plugboard: [],
   };
+}
+
+/** The reflector that a new setting of the model gets: B where it has one, or else its first. */
+export function defaultReflector(model: EnigmaModel): CatalogReflector {
+  return model.reflectors.find((r) => r.name === 'B') ?? model.reflectors[0];
 }
 
 /** Where the setting's wheels start. A saved position wins over the key sheet's. */
@@ -43,19 +48,6 @@ export function windowLetter(wheel: { position?: number | null; startingPosition
 /** The start letters, left to right, e.g. `"QEV"`. */
 export function startLetters(setting: EnigmaMachineSetting): string {
   return setting.rotors.map(windowLetter).join('');
-}
-
-/** Reads typed start letters: one per rotor, A where there are too few. */
-export function parseStartLetters(text: string, rotorCount: number): string {
-  return text.toUpperCase().replace(/[^A-Z]/g, '').slice(0, rotorCount).padEnd(rotorCount, 'A');
-}
-
-/** Sets the start letters, one per rotor. Clears any saved position, which would win over them. */
-export function withStartLetters(setting: EnigmaMachineSetting, letters: string): EnigmaMachineSetting {
-  return {
-    ...setting,
-    rotors: setting.rotors.map((rotor, i) => ({ ...rotor, startingPosition: letters[i], position: null })),
-  };
 }
 
 /** What each rotor slot is called, left to right, for a machine with `count` wheels. */

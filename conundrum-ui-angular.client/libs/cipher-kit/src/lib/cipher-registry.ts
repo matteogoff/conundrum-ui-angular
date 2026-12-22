@@ -8,6 +8,8 @@ export interface CipherTypeDescriptor {
   /** The `type` of its settings and the `{type}` of its routes. */
   readonly type: string;
   readonly displayName: string;
+  /** One sentence on what the cipher is, for a list of types. */
+  readonly description: string;
   /** The federation remote that exposes its plug-in. */
   readonly remote: string;
   /** Whether encrypting the ciphertext again gives the plaintext. */
