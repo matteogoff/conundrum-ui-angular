@@ -1,7 +1,10 @@
+import type { CipherAbout } from '@conundrum/cipher-kit';
 import { EnigmaMachineSetting } from './enigma-setting';
 
 /** `GET /api/v2/ciphers/enigma/catalog`. Mirrors the server's `EnigmaCatalogDto`. */
 export interface EnigmaCatalog {
+  /** What the form says about the machine, above everything else. A catalog cached before it had the text has none. */
+  readonly about?: CipherAbout;
   models: EnigmaModel[];
   uhr: UhrReference;
   ukwD: UkwDReference;
@@ -11,6 +14,10 @@ export interface EnigmaModel {
   /** The value for a setting's `model`. */
   id: string;
   name: string;
+  /** The heading it is listed under, such as "Navy". A catalog cached before it had the text has none. */
+  readonly group?: string;
+  /** A sentence about it: when it was used and what sets it apart. */
+  readonly note?: string;
   /** The wiring of the entry wheel, from A. */
   entryWheel: string;
   /** `Lever` has the double step; `CogWheel` counts like an odometer. */

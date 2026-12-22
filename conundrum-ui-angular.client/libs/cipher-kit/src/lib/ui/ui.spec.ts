@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AboutComponent, DOCS_URL } from './about.component';
 import { ALPHABET, letterAt, ringNumber, shuffled } from './alphabet';
 import { keptText } from './kept-text';
 import { KeyboardComponent } from './keyboard.component';
 import { LetterWheelComponent } from './letter-wheel.component';
+import { SectionComponent } from './section.component';
 import { SegmentedComponent } from './segmented.component';
 
 describe('alphabet', () => {
@@ -193,5 +195,96 @@ describe('KeyboardComponent', () => {
     const { events, type } = keyboard({ disabled: true });
     type('keydown', 'q');
     expect(events).toEqual([]);
+  });
+});
+
+describe('SectionComponent', () => {
+  function section(inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(SectionComponent);
+    fixture.componentRef.setInput('heading', 'Moving parts');
+    Object.entries(inputs).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+    fixture.detectChanges();
+    const details: HTMLDetailsElement = fixture.nativeElement.querySelector('details');
+    /** What a click on the heading does: the browser flips `open`, then says so. */
+    const toggle = () => {
+      details.open = !details.open;
+      details.dispatchEvent(new Event('toggle'));
+      fixture.detectChanges();
+    };
+    return { fixture, details, toggle, line: () => details.querySelector('summary span') as HTMLElement };
+  }
+
+  it('starts closed and says what is inside', () => {
+    const { details, line } = section({ summary: 'Speed 0: it stays put' });
+
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary b')?.textContent).toBe('Moving parts');
+    expect(line().textContent).toBe('Speed 0: it stays put');
+    expect(line().classList.contains('changed')).toBe(false);
+  });
+
+  it('marks a line that names something set', () => {
+    const { line } = section({ summary: 'Speed 3', changed: true });
+
+    expect(line().classList.contains('changed')).toBe(true);
+  });
+
+  it('opens itself for a problem, says it in the heading, and stays open once it is fixed', () => {
+    const { fixture, details, line } = section({ summary: 'Speed 3' });
+
+    fixture.componentRef.setInput('problem', '1 problem');
+    fixture.detectChanges();
+    expect(details.open).toBe(true);
+    expect(line().textContent).toBe('1 problem');
+    expect(line().classList.contains('problem')).toBe(true);
+
+    fixture.componentRef.setInput('problem', '');
+    fixture.detectChanges();
+    expect(details.open).toBe(true);
+    expect(line().textContent).toBe('Speed 3');
+  });
+
+  it('leaves the user to open and close it', () => {
+    const { fixture, details, toggle } = section();
+
+    toggle();
+    fixture.componentRef.setInput('summary', 'Speed 4');
+    fixture.detectChanges();
+    expect(details.open).toBe(true);
+
+    toggle();
+    fixture.componentRef.setInput('summary', 'Speed 5');
+    fixture.detectChanges();
+    expect(details.open).toBe(false);
+  });
+});
+
+describe('AboutComponent', () => {
+  const about = { summary: 'Swaps letters for fruit.', description: 'A made-up cipher that swaps every letter for a fruit.' };
+
+  function panel(providers: unknown[] = [], page = 'ciphers/fruit.html') {
+    TestBed.configureTestingModule({ providers: providers as never[] });
+    const fixture = TestBed.createComponent(AboutComponent);
+    fixture.componentRef.setInput('heading', 'About the fruit cipher');
+    fixture.componentRef.setInput('about', about);
+    fixture.componentRef.setInput('page', page);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('shows the paragraph, with a link to the cipher\'s page on the docs site', () => {
+    const element = panel([{ provide: DOCS_URL, useValue: 'https://docs.example/' }]);
+
+    expect(element.querySelector('h3')?.textContent).toBe('About the fruit cipher');
+    expect(element.querySelector('p')?.textContent).toContain(about.description);
+    expect(element.querySelector('a')?.getAttribute('href')).toBe('https://docs.example/ciphers/fruit.html');
+  });
+
+  it('has no link where there is no docs site, or no page', () => {
+    expect(panel().querySelector('a')).toBeNull();
+  });
+
+  it('has no link for a cipher with no page', () => {
+    expect(panel([{ provide: DOCS_URL, useValue: 'https://docs.example/' }], '').querySelector('a')).toBeNull();
   });
 });

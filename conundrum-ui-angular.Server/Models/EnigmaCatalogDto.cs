@@ -10,7 +10,8 @@ namespace conundrum_ui_angular.Server.Models
     /// <param name="Models">Every catalog model. <c>"Custom"</c> is not listed: it takes its wirings from the setting.</param>
     /// <param name="Uhr">The Enigma-Uhr reference data.</param>
     /// <param name="UkwD">The UKW-D reference data.</param>
-    public record EnigmaCatalogDto(IReadOnlyList<EnigmaModelDto> Models, UhrReferenceDto Uhr, UkwDReferenceDto UkwD)
+    /// <param name="About">What to tell a reader about the machine.</param>
+    public record EnigmaCatalogDto(IReadOnlyList<EnigmaModelDto> Models, UhrReferenceDto Uhr, UkwDReferenceDto UkwD, CipherAboutDto About)
     {
         /// <summary>
         /// Builds the catalog from Core's <see cref="EnigmaCatalog"/>.
@@ -20,7 +21,8 @@ namespace conundrum_ui_angular.Server.Models
             return new EnigmaCatalogDto(
                 EnigmaCatalog.Models.Select(EnigmaModelDto.From).ToList(),
                 new UhrReferenceDto(UhrPlugboard.PositionCount, UhrPlugboard.CableCount, UhrPlugboard.TensCode, UhrPlugboard.UnitsCode),
-                new UkwDReferenceDto(Conundrum.Enigma.UkwD.PairCount, Conundrum.Enigma.UkwD.FixedPair, Conundrum.Enigma.UkwD.GermanToBletchley));
+                new UkwDReferenceDto(Conundrum.Enigma.UkwD.PairCount, Conundrum.Enigma.UkwD.FixedPair, Conundrum.Enigma.UkwD.GermanToBletchley),
+                CipherAboutDto.From(EnigmaCatalog.About));
         }
     }
 
@@ -29,6 +31,8 @@ namespace conundrum_ui_angular.Server.Models
     /// </summary>
     /// <param name="Id">The id to store in <see cref="EnigmaSettingDto.Model"/>, e.g. <c>"EnigmaI"</c>.</param>
     /// <param name="Name">The display name.</param>
+    /// <param name="Group">The family to list the model under, such as <c>"Navy"</c>.</param>
+    /// <param name="Note">One or two short sentences on when it was used and what sets it apart.</param>
     /// <param name="EntryWheel">The entry wheel wiring.</param>
     /// <param name="Stepping">The stepping mechanism: <c>"Lever"</c> (with the double step) or <c>"CogWheel"</c> (odometer).</param>
     /// <param name="RotorSlots">The number of rotor slots, not counting the M4's Greek wheel.</param>
@@ -44,6 +48,8 @@ namespace conundrum_ui_angular.Server.Models
     public record EnigmaModelDto(
         string Id,
         string Name,
+        string Group,
+        string Note,
         string EntryWheel,
         string Stepping,
         int RotorSlots,
@@ -65,6 +71,8 @@ namespace conundrum_ui_angular.Server.Models
             return new EnigmaModelDto(
                 model.Id,
                 model.Name,
+                model.Group,
+                model.Note,
                 model.EntryWheel,
                 model.Stepping.ToString(),
                 model.RotorSlots,

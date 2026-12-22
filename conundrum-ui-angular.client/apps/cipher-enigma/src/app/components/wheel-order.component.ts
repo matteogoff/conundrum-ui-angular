@@ -1,53 +1,36 @@
-import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
-import { SegmentOption, SegmentedComponent } from '@conundrum/cipher-kit';
-import { EnigmaModel, hasRewirableReflector } from '../models/enigma-catalog';
-import { EnigmaMachineSetting, ReflectorSetting, RotorSetting } from '../models/enigma-setting';
-import { slotNames, startLetters, windowLetter } from '../models/enigma-setting.factory';
-import { hasGreekWheel, withReflector, withRotor } from '../models/machine-parts';
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { SegmentedComponent } from '@conundrum/cipher-kit';
+import { EnigmaModel } from '../models/enigma-catalog';
+import { EnigmaMachineSetting } from '../models/enigma-setting';
+import { slotNames, startLetters } from '../models/enigma-setting.factory';
+import { hasGreekWheel, withRotor } from '../models/machine-parts';
+import { turnoverNote } from '../models/model-info';
 import { RotorSlotComponent, dragRotor } from './rotor-slot.component';
 
-/** Which wheels are in the machine, in what order, with their rings and starts. */
+/** Which rotors are in the machine, in what order, and where each one starts. */
 @Component({
   selector: 'enigma-wheel-order',
   imports: [RotorSlotComponent, SegmentedComponent],
   template: `
-    <div class="top">
-      @if (model()) {
-        <div class="box" role="group" aria-label="Rotor box">
-          @for (rotor of box(); track rotor.name) {
-            <button
-              type="button"
-              draggable="true"
-              [class.used]="rotor.slot"
-              [attr.aria-label]="'Rotor ' + rotor.name + (rotor.slot ? ', in use: ' + rotor.slot : '')"
-              [title]="rotor.note"
-              (click)="fill(rotor.name)"
-              (dragstart)="dragRotor($event, rotor.name)"
-            >
-              {{ rotor.name }}
-            </button>
-          }
-        </div>
-      }
-      <cipher-segmented label="Show rings and starts as" [options]="formats" [value]="format()" (valueChange)="format.set($event)" />
-    </div>
+    @if (model()) {
+      <div class="box" role="group" aria-label="Rotor box">
+        @for (rotor of box(); track rotor.name) {
+          <button
+            type="button"
+            draggable="true"
+            [class.used]="rotor.slot"
+            [attr.aria-label]="'Rotor ' + rotor.name + (rotor.slot ? ', in use: ' + rotor.slot : '')"
+            [title]="rotor.note"
+            (click)="fill(rotor.name)"
+            (dragstart)="dragRotor($event, rotor.name)"
+          >
+            {{ rotor.name }}
+          </button>
+        }
+      </div>
+    }
 
     <div class="slots">
-      <enigma-rotor-slot
-        slot="Reflector"
-        [name]="setting().reflector.name"
-        [note]="reflectorNote()"
-        [settable]="model()?.reflectorSettable ?? false"
-        [numbers]="format() === 'numbers'"
-        [ring]="setting().reflector.ringSetting ?? 0"
-        [start]="windowLetter(setting().reflector)"
-        (ringChange)="setReflector({ ringSetting: $event })"
-        (startChange)="setReflector({ startingPosition: $event, position: null })"
-      >
-        @if (reflectors().length > 1) {
-          <cipher-segmented label="Reflector" [options]="reflectors()" [value]="setting().reflector.name" (valueChange)="fitReflector($event)" />
-        }
-      </enigma-rotor-slot>
       @for (slot of slots(); track $index) {
         <enigma-rotor-slot
           [slot]="slot.title"
@@ -55,11 +38,10 @@ import { RotorSlotComponent, dragRotor } from './rotor-slot.component';
           [note]="slot.note"
           [fillable]="slot.fillable"
           [selected]="slot.fillable && $index === next()"
-          [numbers]="format() === 'numbers'"
-          [ring]="slot.rotor.ringSetting"
+          [hasRing]="false"
+          [numbers]="numbers()"
           [start]="starts()[$index]"
-          (ringChange)="setRotor($index, { ringSetting: $event })"
-          (startChange)="setRotor($index, { startingPosition: $event, position: null })"
+          (startChange)="setStart($index, $event)"
           (choose)="next.set($index)"
           (rotorDrop)="put($index, $event)"
         >
@@ -75,7 +57,6 @@ import { RotorSlotComponent, dragRotor } from './rotor-slot.component';
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 12px; }
-    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
     .box { display: flex; flex-wrap: wrap; gap: 8px; }
     .box button { min-width: 48px; padding: 8px 10px; font: 700 14px var(--mono); background: var(--panel-2); cursor: grab; }
     .box .used { color: var(--muted); border-style: dashed; }
@@ -90,15 +71,11 @@ export class WheelOrderComponent {
   readonly setting = input.required<EnigmaMachineSetting>();
   /** `undefined` for a custom machine: its wheels can be set, but not changed. */
   readonly model = input<EnigmaModel>();
+  /** Shows the starts as 01-26 instead of A-Z. */
+  readonly numbers = input(false);
   readonly settingChange = output<EnigmaMachineSetting>();
 
-  protected readonly windowLetter = windowLetter;
   protected readonly dragRotor = dragRotor;
-  protected readonly formats: SegmentOption<'letters' | 'numbers'>[] = [
-    { value: 'letters', name: 'A–Z' },
-    { value: 'numbers', name: '01–26' },
-  ];
-  protected readonly format = signal<'letters' | 'numbers'>('letters');
 
   protected readonly starts = computed(() => startLetters(this.setting()));
   private readonly greek = computed(() => hasGreekWheel(this.setting(), this.model()));
@@ -108,31 +85,22 @@ export class WheelOrderComponent {
     const names = slotNames(rotors.length);
     return rotors.map((rotor, i) => {
       const greek = this.greek() && i === 0;
-      return { rotor, title: names[i], note: this.turnoverNote(rotor), greek, fillable: !!this.model() && !greek };
+      return { rotor, title: names[i], note: turnoverNote(rotor, this.model()), greek, fillable: !!this.model() && !greek };
     });
   });
 
   protected readonly box = computed(() =>
     (this.model()?.rotors ?? []).map((rotor) => ({
       name: rotor.name,
-      note: this.turnoverNote(rotor),
+      note: turnoverNote(rotor, this.model()),
       slot: this.slots().find((slot) => slot.fillable && slot.rotor.name === rotor.name)?.title,
     })),
   );
-  protected readonly reflectors = computed(() => (this.model()?.reflectors ?? []).map(({ name }) => ({ value: name, name })));
   protected readonly greekWheels = computed(() => (this.model()?.greekWheels ?? []).map(({ name }) => ({ value: name, name })));
 
   private readonly firstSlot = computed(() => (this.greek() ? 1 : 0));
   /** The slot that the next rotor from the box goes in: the leftmost, until another is picked or it is filled. */
   protected readonly next = linkedSignal<number>(() => this.firstSlot());
-
-  protected readonly reflectorNote = computed(() => {
-    const model = this.model();
-    if (hasRewirableReflector(this.setting(), model)) {
-      return 'wired below';
-    }
-    return model?.reflectorDriven ? 'moves while typing' : model?.reflectorSettable ? 'can be set' : 'fixed';
-  });
 
   protected fill(name: string): void {
     const slot = this.next();
@@ -146,32 +114,9 @@ export class WheelOrderComponent {
     }
   }
 
-  protected fitReflector(name: string): void {
-    const model = this.model();
-    if (model) {
-      this.settingChange.emit(withReflector(this.setting(), model, name));
-    }
-  }
-
-  protected setRotor(index: number, change: Partial<RotorSetting>): void {
-    const rotors = this.setting().rotors.map((rotor, i) => (i === index ? { ...rotor, ...change } : rotor));
+  /** Clears any saved position, which would win over the start letter. */
+  protected setStart(index: number, startingPosition: string): void {
+    const rotors = this.setting().rotors.map((rotor, i) => (i === index ? { ...rotor, startingPosition, position: null } : rotor));
     this.settingChange.emit({ ...this.setting(), rotors });
-  }
-
-  protected setReflector(change: Partial<ReflectorSetting>): void {
-    this.settingChange.emit({ ...this.setting(), reflector: { ...this.setting().reflector, ...change } });
-  }
-
-  private turnoverNote({ name, notches }: { name: string; notches?: string }): string {
-    const model = this.model();
-    const wheel = model && [...model.rotors, ...model.greekWheels].find((w) => w.name === name);
-    const turnovers = wheel?.turnovers ?? notches ?? '';
-    if (!turnovers) {
-      return 'never turns the next';
-    }
-    if (model?.notchOnBody) {
-      return 'notch on the body';
-    }
-    return turnovers.length > 3 ? `${turnovers.length} turnovers` : `turnover at ${[...turnovers].join(', ')}`;
   }
 }

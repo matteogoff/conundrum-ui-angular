@@ -121,3 +121,31 @@ single replacement, not a layer over other ciphers.
   can list them. Uploaded ones bring storage, licensing and security work.
 - **Still to do:** all of it. See the
   [glyph cipher plan](../ui/glyph-cipher-plan.md).
+
+## D-10 A short form for each cipher, with the rest in sections (2026-12-22)
+
+Each cipher's form shows only what its simplest use needs. Everything else
+sits in sections that are closed on a new setting. The Settings page owns what
+every type shares: the type picker, the name, the summary and the bypass
+characters. A new user lands on Caesar, the simplest type.
+
+- **Why:** a UX review found that a newcomer met Enigma's 60 controls first,
+  with nothing to say what any of them did.
+- **Why sections and not a second "advanced" page:** a closed section says
+  what is inside it, so a ready-made cipher can't change a value out of sight.
+- **Why one shared component:** the three forms then behave alike, and it
+  isn't part of the plug-in contract (U-17).
+- **Still to do:** see the
+  [simpler forms plan](../ui/simple-forms-plan.md).
+
+## D-11 What the app says about a cipher is reference data (2026-12-22)
+
+The sentence and the paragraph that describe each cipher live in its Core
+catalog, as its wirings and presets do (D-2, C-13). The type list carries the
+sentence, and the type's catalog carries the paragraph.
+
+- **Why Core:** the text is facts about the cipher, and one home keeps the
+  API, the app and any later client saying the same thing.
+- **What it costs:** a wording change is a Core pull request.
+- **Why the type list too:** the picker shows every type before any cipher's
+  code has loaded.

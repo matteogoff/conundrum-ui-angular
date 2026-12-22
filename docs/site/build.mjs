@@ -28,6 +28,18 @@ const pages = [
     blurb: 'Sign in, set up a cipher setting, then encrypt and decrypt a message, worked through with a real 1941 Army key.',
   },
   {
+    src: 'ciphers/caesar.md', nav: 'Caesar', title: 'The Caesar cipher', group: 'The ciphers',
+    blurb: 'A shift along the alphabet, from Julius Caesar to ROT13: what it is, where it comes from, what you can change, and a six-step guide.',
+  },
+  {
+    src: 'ciphers/vigenere.md', nav: 'Vigenère', title: 'The Vigenère cipher', group: 'The ciphers',
+    blurb: 'A key word that moves the shift with every letter. Bellaso, Beaufort and Kasiski, the five variants, and a six-step guide.',
+  },
+  {
+    src: 'ciphers/enigma.md', nav: 'Enigma', title: 'The Enigma machine', group: 'The ciphers',
+    blurb: 'Rotors, a reflector and a plugboard. How it works, who broke it, the twelve models, and a six-step guide.',
+  },
+  {
     src: 'architecture/overview.html', nav: 'Architecture', title: 'Architecture overview', group: 'How it is built', copy: true,
     blurb: 'The three parts of the app, one key press followed through all of them, and the design patterns it uses (SOLID, factory, strategy, repository and more), each with an example from the ciphers.',
   },
@@ -58,6 +70,10 @@ const pages = [
   {
     src: 'ui/glyph-cipher-plan.md', nav: 'Glyph plan', title: 'Glyph cipher plan', group: 'Where it is going',
     blurb: 'A cipher you make yourself, with a rune or another symbol for each letter: which symbols and fonts, and what has to change. Planned.',
+  },
+  {
+    src: 'ui/simple-forms-plan.md', nav: 'Forms plan', title: 'Simpler forms and teaching text plan', group: 'Where it is going',
+    blurb: 'A short form for each cipher with the rest in closed sections, and a few sentences on where each cipher comes from. Built.',
   },
   {
     src: 'ui/enigma-ui-plan.md', nav: 'UI plan', title: 'Cipher UI plan', group: 'How the UI was designed',

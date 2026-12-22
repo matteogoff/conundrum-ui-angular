@@ -14,6 +14,10 @@ reference **A2** in [enigma-models-reference.md](enigma-models-reference.md)).
 7. [Managing your messages](#7-managing-your-messages)
 8. [Troubleshooting](#8-troubleshooting)
 
+New to a cipher? Each type has a short page of its own, with what it is, where it comes from, what you
+can change and a six-step guide: [Caesar](../ciphers/caesar.md), [Vigenère](../ciphers/vigenere.md) and
+[Enigma](../ciphers/enigma.md).
+
 ## Getting around
 
 Conundrum has two pages, both in the top bar:
@@ -61,8 +65,10 @@ You stay signed in in that browser until you choose **Sign out** or the session 
 
 Your account is created automatically on your first request:
 
-- Two Enigma **starter settings** are copied into your account: **One rotor preset** and **Three
-  rotor preset**. They are yours to use, edit or delete; changing them never affects anyone else.
+- Four **starter settings** are copied into your account: **Classic Caesar**, **Vigenère with the
+  key LEMON**, **One rotor preset** and **Three rotor preset** (the last two are Enigmas). They are
+  yours to use, edit or delete; changing them never affects anyone else. An account that already
+  existed keeps the settings it has.
 - Your settings are **private**. Nobody else can see or use them, and you can't see theirs.
 - You can store up to **50** cipher settings.
 
@@ -79,35 +85,56 @@ actions:
 A setting of a type this version of the app can't handle is greyed out and marked **Not supported
 in this version**. You can't edit it or start a message from it, but it stays in your account.
 
+The form beside the list starts on a new setting. Its top part is the same for every cipher:
+
+- **Cipher type**: one card for each type, simplest first, with a line that says what it is. A new
+  setting starts on **Caesar**. Picking another card swaps the lower part of the form.
+- **Name** and **Summary**: how the setting shows in your list.
+- **Characters that pass through unchanged**: such as a space or a full stop. The machine passes them
+  on as typed, and they don't move a shift, use up a key letter or turn a rotor. A space shows as
+  `␣` in the box.
+
+Below that comes the cipher's own part. It opens with a short **About** panel (what the cipher is and
+where it comes from, with a link to its page in these docs), then the few controls most settings
+need. The rest are in **sections** that start closed. A closed section's heading says what is in it
+at the moment, such as `Step 0: the shift stays put`, so you can leave it shut. A section opens by
+itself when something in it needs fixing.
+
 ### 1.4 Create your first Enigma setting
 
-We'll enter the 1941 key sheet. The form in **Settings** starts on a new setting; pick **Enigma** as the
-**Cipher type**. **Name** and **Summary** are at the top and the Enigma controls below.
+We'll enter the 1941 key sheet. In **Settings**, pick the **Enigma** card under **Cipher type**.
 
-**Model.** Pick **Enigma I** (Army and Air Force). The card lists what the model has: three rotors
-chosen from I–V, reflector A, B or C, and a plugboard.
+**Model.** The form starts on **Enigma I**, the Army and Air Force machine, which is the one we want.
+The card says when it was used, and the labels under it list what it has: three rotors chosen from
+five, a fixed reflector and a plugboard. For another model, open **Change model**: the twelve models
+are grouped by who used them.
 
-**Wheels** (Walzenlage · Ringstellung · Grundstellung):
+**Rotors and start** (Walzenlage · Grundstellung):
 
 1. Drag **II**, **IV** and **V** from the **Rotor box** into the left, middle and right slots. You can
    also click a slot, then click a rotor. A rotor already in use is greyed out in the box.
-2. Choose reflector **B**.
-3. Set each rotor's **Ring** wheel: **02, 21, 12**. The **A–Z / 01–26** toggle switches the
-   display, so this is the same as **B, U, L**.
-4. Set each rotor's **Start** wheel: **B, L, A**. These are the letters that show in the machine's
+2. Set each rotor's **Start** wheel: **B, L, A**. These are the letters that show in the machine's
    windows when a new message starts.
 
 To turn a wheel, scroll on it, drag it, use ▲/▼, press ↑/↓, or type a letter to jump straight to it.
 
-**Plugboard** (Steckerbrett): connect **AV BS CG DL FU HZ IN KM OW RX**.
+**Plugboard pairs** (Steckerbrett): type `AV BS CG DL FU HZ IN KM OW RX`.
 
-- Click one socket, then another, to plug a cable between them. Click a plugged socket to unplug it.
-- Or type the pairs into **Plugboard pairs**: `AV BS CG DL FU HZ IN KM OW RX`. The field and the
-  cables stay in sync either way.
 - **Random 10** plugs ten random cables, **Clear** removes them all, and the counter shows how many
   are in use (10 is usual; 13 is the maximum).
+- To plug cables by hand, open **Plugboard board**. Click one socket, then another, to plug a cable
+  between them, and click a plugged socket to unplug it. The box and the board stay in step.
 
-The panel beside the form shows a live key-sheet summary, so you can check everything at a glance.
+**Rings and reflector** (Ringstellung · Umkehrwalze). Open this section:
+
+1. Reflector **B** is already chosen.
+2. Set each rotor's **Ring** wheel: **02, 21, 12**. The **A–Z / 01–26** switch changes the display,
+   so this is the same as **B, U, L**.
+
+The last section, **Uhr and UKW-D**, holds two late-war extras. It shows only for the models that
+took them, and this key doesn't use either.
+
+The line above **Save setting** is the key sheet in short, so you can check everything at a glance.
 
 ### 1.5 Try it before you save
 
@@ -370,38 +397,52 @@ are exceptions. They undo themselves, so either direction reads them.
 
 ### 5.2 Create a Caesar setting
 
-In **Settings**, pick **Caesar** as the **Cipher type**. Fill in **Name** and **Summary**, then:
+In **Settings**, the **Caesar** card under **Cipher type** is already chosen for a new setting. Fill
+in **Name** and **Summary**. For a plain Caesar cipher there is one thing to set:
 
-- **Map**: the 26-letter alphabet. Every letter must appear exactly once. Type it, or fill it with
-  one of the buttons below it. **Random map** shuffles it, and the others are ready-made ciphers that
-  set the map, the starting position and the step together:
+- **Shift**: turn the wheel to the letter that A should become. **D** is a shift of 3, because A is
+  0, B is 1, and so on. The strip below shows the alphabet over the map and marks the shift:
+  encrypting turns A into the marked pair's lower letter, B into the next one, and so on.
 
-  | Button | What it does | `HELLO` becomes |
-  | --- | --- | --- |
-  | **Classic Caesar** | Shifts every letter by 3 | `KHOOR` |
-  | **ROT13** | Shifts every letter by 13 | `URYYB` |
-  | **Atbash** | Turns the alphabet round: A becomes Z | `SVOOL` |
-  | **Keyword (KRYPTOS)** | Starts the alphabet with a word | `ATEEH` |
-  | **Identity** | Moves a plain alphabet by one before every letter | `IGOPT` |
-  | **Trithemius** | The same, with the first letter unshifted | `HFNOS` |
-  | **Reversed** | Moves a reversed alphabet by one before every letter | `RTLKG` |
+A saved setting calls the shift **Start** in its summary line, because a moving shift starts there.
 
+**Start from** offers ready-made ciphers. Each sets the map, the shift and the step together, and the
+line under the buttons says what the chosen one does. Change anything afterwards and it reads **Your
+own cipher**.
+
+| Button | What it does | `HELLO` becomes |
+| --- | --- | --- |
+| **Classic Caesar** | Shifts every letter by 3 | `KHOOR` |
+| **ROT13** | Shifts every letter by 13 | `URYYB` |
+| **Atbash** | Turns the alphabet round: A becomes Z | `SVOOL` |
+| **Keyword (KRYPTOS)** | Starts the alphabet with a word | `ATEEH` |
+| **Identity** | Moves a plain alphabet by one before every letter | `IGOPT` |
+| **Trithemius** | The same, with the first letter unshifted | `HFNOS` |
+| **Reversed** | Moves a reversed alphabet by one before every letter | `RTLKG` |
+
+The rest is in two sections.
+
+**Mixed alphabet** replaces the plain A to Z:
+
+- **Map**: the 26-letter alphabet the shift moves along. Every letter must appear exactly once; a
+  warning names the missing ones, and the section opens itself while the map is incomplete.
 - **Keyword**: type a word and the map becomes that word, each letter once, then the rest of the
-  alphabet. It changes only the map. For the plain keyword cipher, also set **Start** to **A** and
+  alphabet. It changes only the map. For the plain keyword cipher, also set **Shift** to **A** and
   **Step** to **0**.
 - **Multiplier**: fills in the map of an **affine** cipher, and sets the step to 0. An affine cipher
   numbers the letters from A = 0, multiplies by one number and adds another. The shift comes before
-  the map, so it is multiplied too: the number added is the multiplier times the start. For
-  `5x + 8`, pick **5** and start at **M**, because M is 12 and 5 × 12 = 60, which is 8 once you take
-  away two alphabets of 26. `AFFINECIPHER` becomes `IHHWVCSWFRCP`.
-- **Start**: the starting position, which is the shift before the first step.
-- **Step**: how far the shift moves before every letter, from 0 to 25.
-- **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
-  don't move the shift on.
+  the map, so it is multiplied too: the number added is the multiplier times the shift. For
+  `5x + 8`, pick **5** and set **Shift** to **M**, because M is 12 and 5 × 12 = 60, which is 8 once
+  you take away two alphabets of 26. `AFFINECIPHER` becomes `IHHWVCSWFRCP`.
+- **Random map** shuffles the alphabet.
 
-The strip shows the alphabet over the map and marks the starting position. Encrypting at the mark
-turns A into the marked pair's lower letter, B into the next one, and so on. If the step isn't 0, the
-mark moves before the first letter.
+**Moving shift** has one control:
+
+- **Step**: how far the shift moves before every letter, from 0 to 25. At 0 it stays put. If the step
+  isn't 0, the mark on the strip moves before the first letter.
+
+Characters that pass through unchanged are set in the top part of the form
+([section 1.3](#13-find-your-way-around-settings)). They don't move the shift on.
 
 Try it in the **Test** panel, then choose **Save setting**.
 
@@ -461,14 +502,16 @@ Two of them behave in a way to know about:
 
 ### 6.2 Create a Vigenère setting
 
-In **Settings**, pick **Vigenère** as the **Cipher type**. Fill in **Name** and **Summary**, then:
+In **Settings**, pick the **Vigenère** card under **Cipher type**. Fill in **Name** and **Summary**,
+then:
 
 - **Variant**: one of the five above. If your key can't be used with the one you pick, the form puts in
   an example key. Replace it with your own.
 - **Key**: up to 40 characters. They are letters, or digits for a Gronsfeld. If you type something the
   variant can't use, a warning below the box names it.
-- **Bypass characters**: characters that pass through unchanged, such as a space or full stop. They
-  don't use up a letter of the key.
+
+Characters that pass through unchanged are set in the top part of the form
+([section 1.3](#13-find-your-way-around-settings)). They don't use up a letter of the key.
 
 Try it in the **Test** panel, then choose **Save setting**. The Test panel shows the **Encrypt /
 Decrypt** switch for a Beaufort too, where it makes no difference.

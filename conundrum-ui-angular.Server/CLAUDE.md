@@ -25,7 +25,8 @@ web/hosting/persistence layer.
   (`ICipherCatalogProvider`, `ICipherKeysHandler`, `ICipherSettingMapper`),
   `CipherSettingMapper` (hands a setting of any type to its type's mapper),
   `CipherKeysHandler<…>` (the part of key presses every type shares),
-  `CipherKeysResult` and `AddCipherTypes`/`AddCipher`. One folder per type:
+  `CipherKeysResult`, `ICipherStarterSettings` (the templates a type gives a
+  new user) and `AddCipherTypes`/`AddCipher`. One folder per type:
   `Ciphers/Enigma/`, `Ciphers/Caesar/`, `Ciphers/Vigenere/`.
 - **`Authentication/`** — `ICurrentUser` / `HttpContextCurrentUser` (the caller's
   Entra `oid`) and `TestAuthHandler` (the `Testing`-only `X-Test-User` scheme).
@@ -60,8 +61,9 @@ stable: cite them, add new ones at the end, and never renumber.
   is the only place that picks concrete classes. *Violation:* a repository,
   mapper or handler created with `new` outside it and the tests.
 - **S-3 Keyed services per cipher type.** A type registers its descriptor,
-  `ICipherSettingMapper`, `ICipherCatalogProvider` and `ICipherKeysHandler`
-  under its discriminator with one `AddCipher` call. Turn a route's `{type}`
+  `ICipherSettingMapper`, `ICipherCatalogProvider`, `ICipherKeysHandler` and,
+  if it has starter settings, `ICipherStarterSettings` under its discriminator
+  with one `AddCipher` call. Turn a route's `{type}`
   into the canonical key with `CipherTypeRegistry.TryFind` before resolving.
   *Violation:* a type check in a controller, the repository or
   `UserProvisioner`; keyed resolution with the raw route value.
@@ -112,8 +114,8 @@ stable: cite them, add new ones at the end, and never renumber.
 - **S-15 Safe logging.** `ILogger<T>` with message templates. *Violation:*
   plaintext, ciphertext, settings or tokens in a log call; string
   interpolation in a template.
-- **S-16 Lifetimes.** Repositories, the registry, mappers, catalog providers
-  and `UserProvisioner` are stateless singletons. Keys handlers and
+- **S-16 Lifetimes.** Repositories, the registry, mappers, catalog providers,
+  starter settings and `UserProvisioner` are stateless singletons. Keys handlers and
   `ICurrentUser` are scoped. Machines are never registered (X-7).
   *Violation:* a singleton that depends on a scoped service, or that keeps
   per-user state with no bound.
@@ -141,9 +143,6 @@ Accepted, with what retires each:
 - **`POST api/encrypt`** is Enigma-only, and `EncryptController` builds and
   runs the machine itself (S-1, S-3, X-4). It stays as a route (D-3) and is
   retired as an exception when it delegates to the Enigma keys handler.
-- **`CipherSettingsInitializer`** seeds only Enigma presets and checks for
-  legacy Enigma templates (S-3). Retired when a type can supply its own
-  templates.
 - **`EnigmaMachineFactory.CreateSetting`** switches on `EnigmaPreset` (X-3).
   A new preset is a new arm.
 - **`CipherSettingDtoConverter`** reads a missing `type` as Enigma (X-4):
@@ -152,6 +151,10 @@ Accepted, with what retires each:
 Gaps to fix, not to copy:
 
 - `EnigmaKeysHandler` turns position letters into indexes itself (X-2).
+- `CaesarStarterSettings` and `VigenereStarterSettings` choose the bypass
+  characters, and the second its name, themselves (C-13). With
+  `EnigmaMachineFactory` above, they go when starter settings are catalog
+  data in Core.
 - `UserProvisioner` keeps a dictionary entry per user until the process
   restarts (S-16).
 
@@ -204,8 +207,9 @@ harder, such as new logic in a controller or a MongoDB type outside
 - **Application Insights** has no connection string in `appsettings.json`: a
   local or test run sends nothing, and a deployed site gets
   `ApplicationInsights__ConnectionString` from its app settings.
-- **`Mongo:SeedPresets`** (true in Development) inserts the two preset templates
-  when no templates exist, and replaces templates still in the legacy shape —
+- **`Mongo:SeedPresets`** (true in Development) inserts each type's starter
+  templates (`ICipherStarterSettings`) when the type has none, and replaces
+  every template when a type calls one of its own outdated —
   against whatever database the connection string names.
 - **Mongo concerns stay here.** `Conundrum.Model` is storage-agnostic (string
   ids, no attributes); `MongoMappings.Register()` maps `Id` ↔ ObjectId, sets the
@@ -272,9 +276,13 @@ harder, such as new logic in a controller or a MongoDB type outside
    deriving from `CipherKeysRequest<T>`, and the response.
 3. `Ciphers/<Type>/`: an `ICipherSettingMapper`, an `ICipherCatalogProvider`, a
    keys handler deriving from `CipherKeysHandler<…>`, and an `Add<Type>()` that
-   calls `AddCipher`.
+   calls `AddCipher` with the one-sentence description from the type's Core
+   catalog (D-11). To give new users a setting of the type, add an
+   `ICipherStarterSettings` and name it as `AddCipher`'s last type argument.
 4. Call `Add<Type>()` in `Program.cs`. The routes, the type list, settings CRUD
-   and Swagger pick it up from there.
+   and Swagger pick it up from there. The type list keeps the order of the
+   calls, simplest first, and a client starts a new setting on the first
+   (D-10).
 5. The client needs a remote with the name given to `AddCipher`, or it lists the
    type as unsupported: see its
    [CLAUDE.md](../conundrum-ui-angular.client/CLAUDE.md).
@@ -282,8 +290,9 @@ harder, such as new logic in a controller or a MongoDB type outside
 ### A new Enigma preset
 Add a value to `EnigmaPreset` and a `switch` arm in
 `EnigmaMachineFactory.CreateSetting`; set `Model` and take wirings from
-`EnigmaCatalog`. Seeding picks it up only in a database with no templates, so
-existing databases keep their old templates (delete them to reseed).
+`EnigmaCatalog`. `EnigmaStarterSettings` makes a template of every preset.
+Seeding picks it up only in a database with no Enigma templates, so existing
+databases keep their old templates (delete them to reseed).
 
 ### A new persisted entity
 1. Model it in `Conundrum.Model` (string `Id`, plain get/set properties).

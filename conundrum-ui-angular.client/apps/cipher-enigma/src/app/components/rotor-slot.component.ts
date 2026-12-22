@@ -9,8 +9,8 @@ export function dragRotor(event: DragEvent, name: string): void {
 }
 
 /**
- * One wheel of the machine as the key sheet sets it: which wheel, its ring and where it starts. What else the slot
- * needs, such as a choice of reflectors, goes in its content.
+ * One wheel of the machine as the key sheet sets it: which wheel, and its ring, where it starts, or both. What else the
+ * slot needs, such as a choice of reflectors, goes in its content.
  */
 @Component({
   selector: 'enigma-rotor-slot',
@@ -41,22 +41,26 @@ export function dragRotor(event: DragEvent, name: string): void {
     }
     <small>{{ note() }}</small>
     <ng-content />
-    @if (settable()) {
+    @if (hasRing() || hasStart()) {
       <div>
-        <cipher-letter-wheel
-          caption="Ring"
-          [label]="slot() + ' ring'"
-          [numbers]="numbers()"
-          [value]="ringLetter()"
-          (valueChange)="ringChange.emit(ALPHABET.indexOf($event))"
-        />
-        <cipher-letter-wheel
-          caption="Start"
-          [label]="slot() + ' start'"
-          [numbers]="numbers()"
-          [value]="start()"
-          (valueChange)="startChange.emit($event)"
-        />
+        @if (hasRing()) {
+          <cipher-letter-wheel
+            caption="Ring"
+            [label]="slot() + ' ring'"
+            [numbers]="numbers()"
+            [value]="ringLetter()"
+            (valueChange)="ringChange.emit(ALPHABET.indexOf($event))"
+          />
+        }
+        @if (hasStart()) {
+          <cipher-letter-wheel
+            caption="Start"
+            [label]="slot() + ' start'"
+            [numbers]="numbers()"
+            [value]="start()"
+            (valueChange)="startChange.emit($event)"
+          />
+        }
       </div>
     }
   `,
@@ -83,8 +87,10 @@ export class RotorSlotComponent {
   /** 0-25: 0 is ring A, shown as 01. */
   readonly ring = input(0);
   readonly start = input('A');
-  /** Whether it has a ring and a start. A fixed reflector hasn't. */
-  readonly settable = input(true);
+  /** Whether it shows its Ring wheel. A fixed reflector has none. */
+  readonly hasRing = input(true);
+  /** Whether it shows its Start wheel. */
+  readonly hasStart = input(true);
   /** Whether a rotor from the box fits in it. */
   readonly fillable = input(false);
   /** Whether the next rotor picked from the box goes in here. */

@@ -1,4 +1,4 @@
-import { CipherDirection, today } from '@conundrum/cipher-kit';
+import { CipherAbout, CipherDirection, today } from '@conundrum/cipher-kit';
 import type { CipherSettingBase } from '@conundrum/shared-domain';
 
 /**
@@ -16,6 +16,8 @@ export interface VigenereSetting extends CipherSettingBase {
 
 /** `GET /api/v2/ciphers/vigenere/catalog`. */
 export interface VigenereCatalog {
+  /** What the cipher is, for the top of the form. Missing in a catalog the browser cached before there was any. */
+  readonly about?: CipherAbout;
   /** A new setting starts from the first. */
   variants: VigenereVariant[];
   maxKeyLength: number;

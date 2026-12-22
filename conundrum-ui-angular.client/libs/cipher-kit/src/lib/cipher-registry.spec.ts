@@ -7,8 +7,8 @@ import { CipherRegistry, CipherTypeDescriptor } from './cipher-registry';
 import { provideCipherKit } from './provide-cipher-kit';
 
 const types: CipherTypeDescriptor[] = [
-  { type: 'One', displayName: 'Cipher One', remote: 'cipherOne', reciprocal: true },
-  { type: 'Two', displayName: 'Cipher Two', remote: 'cipherTwo', reciprocal: false },
+  { type: 'One', displayName: 'Cipher One', description: 'The cipher One cipher.', remote: 'cipherOne', reciprocal: true },
+  { type: 'Two', displayName: 'Cipher Two', description: 'The cipher Two cipher.', remote: 'cipherTwo', reciprocal: false },
 ];
 
 describe('cipher-kit', () => {

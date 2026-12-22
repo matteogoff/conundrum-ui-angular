@@ -62,8 +62,8 @@ Angular client / Swagger
 | `POST` | `api/ciphersettings` | Create; validated (400 `ValidationProblemDetails`), returns 201 + `Location`. |
 | `PUT` | `api/ciphersettings/{id}` | Replace and bump `revision`; 400 on validation/id mismatch or a different cipher type, 404 if missing, 409 if the body's `revision` is stale. |
 | `DELETE` | `api/ciphersettings/{id}` | Delete; 204 or 404. |
-| `GET` | `api/v2/ciphers` | The supported cipher types: `type`, `displayName`, `remote` (the client's federation remote with the type's UI) and `reciprocal` (whether encrypting again decrypts). |
-| `GET` | `api/v2/ciphers/{type}/catalog` | The type's reference data; 404 for an unsupported type. Enigma: every model with its rotors, Greek wheels and reflectors, plus the Enigma-Uhr code tables and the UKW-D letter mapping. Caesar: `presets`, ready-made ciphers, and `multipliers`, the affine alphabets. Vigenère: `variants`, each with the characters its key may have, an example key and whether it is reciprocal, and `maxKeyLength`. Cacheable (`Cache-Control: private, max-age=3600`). |
+| `GET` | `api/v2/ciphers` | The supported cipher types, simplest first: `type`, `displayName`, `description` (one sentence from the type's Core catalog), `remote` (the client's federation remote with the type's UI) and `reciprocal` (whether encrypting again decrypts). |
+| `GET` | `api/v2/ciphers/{type}/catalog` | The type's reference data; 404 for an unsupported type. Every catalog has `about`: the `summary` sentence the type list gives, and a `description` paragraph. Enigma: every model with its `group`, `note`, rotors, Greek wheels and reflectors, plus the Enigma-Uhr code tables and the UKW-D letter mapping. Caesar: `presets`, ready-made ciphers, and `multipliers`, the affine alphabets. Vigenère: `variants`, each with the characters its key may have, an example key and whether it is reciprocal, and `maxKeyLength`. Cacheable (`Cache-Control: private, max-age=3600`). |
 | `POST` | `api/v2/ciphers/{type}/keys` | Stateless key presses on an inline `setting` or a stored `cipherSettingId` (+ optional `revision`, 409 if stale). The rest of the body and the response are the type's own. Enigma: starts from optional `positions` (`"ADU"`, left to right) and `reflectorPosition`. Returns per key: output, positions, what stepped (incl. the double step) and the signal `path`; plus the final positions to send with the next batch. Caesar: needs `direction` (`"encrypt"` or `"decrypt"`) and starts from an optional `position` letter. Returns per key: output and position; plus the final position. Vigenère: needs `direction`, and starts from an optional `upcomingKey`, the key letters still to come. Returns per key: output and `upcomingKey`; plus the final `upcomingKey`. At most 500 keys. |
 
 Encoding is stateless: every request starts from the positions it is given (or
@@ -132,7 +132,7 @@ stays free of database attributes. Documents written by the old adapter (no
 | `ConnectionStrings:ConundrumDBConnection` | Key Vault (`ConnectionStrings--ConundrumDBConnection`), user secrets, env var, `appsettings.Development.json` | dev: `mongodb://localhost:27018` |
 | `Mongo:DatabaseName` | config, else `ConnectionStrings:ConundrumDBName` | `conundrum` |
 | `Mongo:CiphersCollection` | config | `Ciphers` |
-| `Mongo:SeedPresets` | config | `true` in Development. Seeds the preset templates when there are none, and replaces templates stored in the legacy shape. |
+| `Mongo:SeedPresets` | config | `true` in Development. Seeds each cipher type's starter templates when the type has none, and replaces every template when a type calls one of its own outdated. |
 
 For Cosmos DB for MongoDB the connection string must include
 `retryWrites=false`. Never commit credentials.

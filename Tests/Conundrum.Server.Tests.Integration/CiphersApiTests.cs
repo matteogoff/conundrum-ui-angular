@@ -75,11 +75,40 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Equal(
                 new[]
                 {
-                    new CipherTypeDto("Enigma", "Enigma", "cipherEnigma", Reciprocal: true),
-                    new CipherTypeDto("Caesar", "Caesar", "cipherCaesar", Reciprocal: false),
-                    new CipherTypeDto("Vigenere", "Vigenère", "cipherVigenere", Reciprocal: false),
+                    // Simplest first: a client starts a new setting on the first type.
+                    new CipherTypeDto("Caesar", "Caesar", "Moves every letter a fixed number of places along the alphabet.", "cipherCaesar", Reciprocal: false),
+                    new CipherTypeDto("Vigenere", "Vigenère", "A key word changes the shift with every letter.", "cipherVigenere", Reciprocal: false),
+                    new CipherTypeDto("Enigma", "Enigma", "A rotor machine that rewires itself after every key.", "cipherEnigma", Reciprocal: true),
                 },
                 types);
+        }
+
+        [Fact]
+        public async Task Catalogs_SayTheSameAboutACipherAsTheTypeList()
+        {
+            // Arrange
+            var types = await _client.GetFromJsonAsync<List<CipherTypeDto>>("/api/v2/ciphers");
+
+            // Act & Assert: a card and the About panel can't disagree
+            foreach (var type in types!)
+            {
+                var about = (await JsonAsync(await _client.GetAsync($"/api/v2/ciphers/{type.Type}/catalog"))).GetProperty("about");
+                Assert.Equal(type.Description, about.GetProperty("summary").GetString());
+                Assert.True(about.GetProperty("description").GetString()!.Length > type.Description.Length);
+            }
+        }
+
+        [Fact]
+        public async Task Catalog_Enigma_GroupsItsModels()
+        {
+            // Act
+            var catalog = await JsonAsync(await _client.GetAsync("/api/v2/ciphers/enigma/catalog"));
+
+            // Assert
+            var first = catalog.GetProperty("models")[0];
+            Assert.Equal("EnigmaI", first.GetProperty("id").GetString());
+            Assert.Equal("Army and Air Force", first.GetProperty("group").GetString());
+            Assert.StartsWith("1932", first.GetProperty("note").GetString());
         }
 
         [Theory]
@@ -210,9 +239,9 @@ namespace Conundrum.Server.Tests.Integration
                 new[] { "bypassCharacters", "date", "id", "map", "name", "revision", "startingPosition", "step", "summary", "type" },
                 fetched.EnumerateObject().Select(p => p.Name).Order());
 
-            // Assert: it is listed next to the two Enigma preset copies
+            // Assert: it is listed next to the four preset copies
             var list = await JsonAsync(await _client.GetAsync("/api/ciphersettings"));
-            Assert.Equal(new[] { "Caesar", "Enigma", "Enigma" }, list.EnumerateArray().Select(s => s.GetProperty("type").GetString()).Order());
+            Assert.Equal(new[] { "Caesar", "Caesar", "Enigma", "Enigma", "Vigenere" }, list.EnumerateArray().Select(s => s.GetProperty("type").GetString()).Order());
 
             // Assert: it saves as a Caesar setting, but not as an Enigma
             async Task<HttpResponseMessage> PutAsync(string json) => await _client.PutAsync($"/api/ciphersettings/{id}", new StringContent(json, Encoding.UTF8, "application/json"));
@@ -420,8 +449,8 @@ namespace Conundrum.Server.Tests.Integration
             var get = await _client.GetAsync($"/api/ciphersettings/{id}");
             var keys = await PostAsync("/api/v2/ciphers/enigma/keys", $$"""{ "cipherSettingId": "{{id}}", "input": "A" }""");
 
-            // Assert: only the caller's two preset copies are listed
-            Assert.Equal(2, list!.Count);
+            // Assert: only the caller's four preset copies are listed
+            Assert.Equal(4, list!.Count);
             Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, keys.StatusCode);
         }
@@ -436,7 +465,7 @@ namespace Conundrum.Server.Tests.Integration
             // Assert
             var body = document.Paths["/api/CipherSettings"].Operations?[HttpMethod.Post].RequestBody?.Content?["application/json"].Schema;
             Assert.NotNull(body?.OneOf);
-            Assert.Equal(new[] { "EnigmaSettingDto", "CaesarSettingDto", "VigenereSettingDto" }, body.OneOf.Select(s => Assert.IsType<OpenApiSchemaReference>(s).Reference.Id));
+            Assert.Equal(new[] { "CaesarSettingDto", "VigenereSettingDto", "EnigmaSettingDto" }, body.OneOf.Select(s => Assert.IsType<OpenApiSchemaReference>(s).Reference.Id));
         }
     }
 }

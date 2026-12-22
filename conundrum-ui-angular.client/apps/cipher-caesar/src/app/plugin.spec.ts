@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { DOCS_URL } from '@conundrum/cipher-kit';
 import { CaesarConfiguratorComponent } from './caesar-configurator.component';
 import { CaesarMachineComponent } from './caesar-machine.component';
 import { CaesarSetting, CaesarState, stepOf } from './models/caesar';
@@ -67,8 +68,36 @@ describe('CaesarConfiguratorComponent', () => {
     const button = (name: string) => [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === name);
     const field = (name: string) =>
       [...element.querySelectorAll('label')].find((l) => l.textContent?.trim().startsWith(name))?.querySelector('input, select');
-    return { fixture, element, button, field, current: () => current };
+    /** A section by its heading: the control itself, and the line it shows beside the heading. */
+    const section = (heading: string) => {
+      const details = [...element.querySelectorAll('details')].find((d) => d.querySelector('summary b')?.textContent === heading);
+      return { details: details as HTMLDetailsElement, line: () => details?.querySelector('summary span') as HTMLElement };
+    };
+    const pressed = () => [...element.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent?.trim());
+    const turnShift = (letter: string) => {
+      element.querySelector('[aria-label="Shift"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: letter }));
+      fixture.detectChanges();
+    };
+    return { fixture, element, button, field, section, pressed, turnShift, current: () => current };
   }
+
+  it('says what the cipher is, with a link to its page on the docs site', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: DOCS_URL, useValue: 'https://docs.example/' }] });
+    const { element } = open();
+
+    expect(element.querySelector('cipher-about h3')?.textContent).toBe('About the Caesar cipher');
+    expect(element.querySelector('cipher-about p')?.textContent).toContain(sampleCatalog.about?.description);
+    expect(element.querySelector('cipher-about a')?.getAttribute('href')).toBe('https://docs.example/ciphers/caesar.html');
+  });
+
+  it('has no About panel for a catalog cached before it had the text', () => {
+    const { fixture, element, pressed } = open();
+    fixture.componentRef.setInput('catalog', { presets: sampleCatalog.presets });
+    fixture.detectChanges();
+
+    expect(element.querySelector('cipher-about')).toBeNull();
+    expect(pressed()).toEqual(['Classic Caesar']);
+  });
 
   it('applies a preset', () => {
     const { button, current } = open();
@@ -76,6 +105,88 @@ describe('CaesarConfiguratorComponent', () => {
     button('Trithemius')?.click();
 
     expect(current()).toMatchObject({ map: PLAIN, startingPosition: 'Z', step: 1 });
+  });
+
+  it('presses the ready-made cipher the setting is, and says what it does on the page', () => {
+    const { element, button, pressed } = open();
+    const presets = [...element.querySelectorAll('[role="group"][aria-label="Start from"] button')];
+    expect(presets.map((b) => b.textContent?.trim())).toEqual(['Classic Caesar', 'Identity', 'Trithemius', 'Reversed']);
+    expect(presets.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(presets.some((b) => b.hasAttribute('title'))).toBe(false);
+    expect(element.querySelector('.chosen')?.textContent?.trim()).toBe('Classic Caesar. Every letter is shifted by 3, as Julius Caesar did.');
+
+    button('Reversed')?.click();
+
+    expect(pressed()).toEqual(['Reversed']);
+    expect(element.querySelector('.chosen')?.textContent).toContain('The alphabet backwards, moving on by one before every letter.');
+    expect(button('Random map')?.hasAttribute('aria-pressed')).toBe(false);
+  });
+
+  it('says "Your own cipher." once the setting is none of the ready-made ones', () => {
+    const { element, pressed, turnShift, current } = open();
+
+    turnShift('e');
+
+    expect(current().startingPosition).toBe('E');
+    expect(pressed()).toEqual([]);
+    expect(element.querySelector('.chosen')?.textContent?.trim()).toBe('Your own cipher.');
+
+    turnShift('d');
+    expect(pressed()).toEqual(['Classic Caesar']);
+  });
+
+  it('calls the starting position the shift, with its number beside the letter', () => {
+    const { element, turnShift, current } = open();
+    const wheel = element.querySelector('cipher-letter-wheel');
+    expect(wheel?.getAttribute('aria-label')).toBe('Shift');
+    expect(wheel?.querySelector('small')?.textContent).toBe('Shift');
+    expect(element.querySelector('.shift .hint')?.textContent).toBe('D = 3. A is 0, B is 1, and so on.');
+
+    turnShift('z');
+
+    expect(current().startingPosition).toBe('Z');
+    expect(element.querySelector('.shift .hint')?.textContent).toBe('Z = 25. A is 0, B is 1, and so on.');
+    expect(plugin.summarize(current())).toContain('Start Z');
+  });
+
+  it('keeps the map and the step in closed sections that say what they hold', () => {
+    const { button, section } = open();
+    const map = section('Mixed alphabet');
+    const step = section('Moving shift');
+    expect(map.line().textContent).toBe('A to Z, not mixed');
+    expect(step.line().textContent).toBe('Step 0: the shift stays put');
+    expect([map.line(), step.line()].some((line) => line.classList.contains('changed'))).toBe(false);
+
+    button('Reversed')?.click();
+
+    expect(map.line().textContent).toBe('Map ZYXWVUTSRQPONM…');
+    expect(step.line().textContent).toBe('Step 1: the shift moves on by 1 before every letter');
+    expect([map.line(), step.line()].every((line) => line.classList.contains('changed'))).toBe(true);
+    expect([map.details.open, step.details.open]).toEqual([false, false]);
+  });
+
+  it('has the map, the keyword, the multiplier and Random map in one section, and the step in the other', () => {
+    const { button, field, section } = open();
+    const map = section('Mixed alphabet').details;
+    const step = section('Moving shift').details;
+
+    expect(['Map', 'Keyword', 'Multiplier'].every((name) => map.contains(field(name) ?? null))).toBe(true);
+    expect(map.contains(button('Random map') ?? null)).toBe(true);
+    expect(step.contains(field('Step') ?? null)).toBe(true);
+    expect(map.contains(button('Classic Caesar') ?? null)).toBe(false);
+  });
+
+  it('leaves the bypass characters to the Settings page', () => {
+    const { element, field } = open();
+
+    expect(field('Bypass')).toBeUndefined();
+    expect([...element.querySelectorAll('label')].map((l) => l.textContent?.trim().split(/\s/)[0])).toEqual([
+      'Map',
+      'Keyword',
+      'Multiplier',
+      'Step',
+    ]);
+    expect(element.querySelector('p.mono')?.textContent).toContain('Bypass ␣');
   });
 
   it('fills in the map from a keyword, and forgets the keyword once the map is another', async () => {
@@ -163,8 +274,38 @@ describe('CaesarConfiguratorComponent', () => {
 
     expect(current().map).toBe('BBCDEFGHIJKLMNOPQRSTUVWXYZ');
     expect(element.querySelector('.warning')?.textContent).toContain('Missing: A');
+    expect(element.querySelector('.warning')?.getAttribute('role')).toBe('alert');
     expect(element.querySelectorAll('.wrong')).toHaveLength(2);
     expect(field.value).toBe('bbcdefghijklmnopqrstuvwxyz');
+  });
+
+  it('opens the Mixed alphabet section for a map that is wrong, and leaves it open once the map is right', async () => {
+    const { fixture, element, button, field, section } = open();
+    await fixture.whenStable();
+    const { details, line } = section('Mixed alphabet');
+    const map = field('Map') as HTMLInputElement;
+    const type = async (text: string) => {
+      map.value = text;
+      map.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+    expect(details.open).toBe(false);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+
+    await type('BBCDEFGHIJKLMNOPQRSTUVWXYZ');
+
+    expect(details.open).toBe(true);
+    expect(line().textContent).toBe('1 problem');
+    expect(line().classList.contains('problem')).toBe(true);
+    expect(details.querySelector('[role="alert"]')?.textContent).toContain('Missing: A');
+    expect(section('Moving shift').details.open).toBe(false);
+
+    button('Classic Caesar')?.click();
+    await fixture.whenStable();
+
+    expect(details.open).toBe(true);
+    expect(line().textContent).toBe('A to Z, not mixed');
+    expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 });
 

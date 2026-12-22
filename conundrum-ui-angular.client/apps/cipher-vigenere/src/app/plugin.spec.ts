@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { VigenereSetting, VigenereState } from './models/vigenere';
+import { DOCS_URL } from '@conundrum/cipher-kit';
+import { VigenereCatalog, VigenereSetting, VigenereState } from './models/vigenere';
 import { plugin } from './plugin';
 import { sampleCatalog } from './testing/vigenere-samples';
 import { VigenereConfiguratorComponent } from './vigenere-configurator.component';
@@ -37,7 +38,7 @@ describe('Vigenère plug-in', () => {
 });
 
 describe('VigenereConfiguratorComponent', () => {
-  async function open() {
+  async function open(catalog: VigenereCatalog = sampleCatalog) {
     const fixture = TestBed.createComponent(VigenereConfiguratorComponent);
     let current = setting;
     const set = (changed: VigenereSetting) => {
@@ -45,7 +46,7 @@ describe('VigenereConfiguratorComponent', () => {
       fixture.componentRef.setInput('setting', changed);
       fixture.detectChanges();
     };
-    fixture.componentRef.setInput('catalog', sampleCatalog);
+    fixture.componentRef.setInput('catalog', catalog);
     fixture.componentInstance.settingChange.subscribe(set);
     set(setting);
     await fixture.whenStable();
@@ -64,6 +65,33 @@ describe('VigenereConfiguratorComponent', () => {
     };
     return { element, key, choose, type, current: () => current };
   }
+
+  it('says what the cipher is, with a link to its page on the docs site', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: DOCS_URL, useValue: 'https://docs.example/' }] });
+    const { element } = await open();
+
+    expect(element.querySelector('cipher-about h3')?.textContent).toBe('About the Vigenère cipher');
+    expect(element.querySelector('cipher-about p')?.textContent).toContain(sampleCatalog.about?.description);
+    expect(element.querySelector('cipher-about a')?.getAttribute('href')).toBe('https://docs.example/ciphers/vigenere.html');
+    expect(element.firstElementChild?.localName).toBe('cipher-about');
+  });
+
+  it('has no About panel for a catalog cached before it had the text', async () => {
+    const { variants, maxKeyLength } = sampleCatalog;
+    const { element, key } = await open({ variants, maxKeyLength });
+
+    expect(element.querySelector('cipher-about')).toBeNull();
+    expect(key.value).toBe('LEMON');
+  });
+
+  it('has the variant and the key, and leaves the bypass characters to the Settings page', async () => {
+    const { element } = await open();
+
+    expect([...element.querySelectorAll('label')].map((label) => label.textContent?.trim().split(/\s/)[0])).toEqual(['Variant', 'Key']);
+    expect(element.querySelectorAll('input')).toHaveLength(1);
+    expect(element.querySelector('details')).toBeNull();
+    expect(element.querySelector('p.mono')?.textContent).toBe('Vigenere · Key LEMON · Bypass ␣');
+  });
 
   it('lists the variants and says what each one does', async () => {
     const { element, choose } = await open();
@@ -109,6 +137,7 @@ describe('VigenereConfiguratorComponent', () => {
     await type('LE MON 11');
 
     expect(element.querySelector('.warning')?.textContent).toContain("This key can't have: ␣ 1");
+    expect(element.querySelector('.warning')?.getAttribute('role')).toBe('alert');
   });
 });
 

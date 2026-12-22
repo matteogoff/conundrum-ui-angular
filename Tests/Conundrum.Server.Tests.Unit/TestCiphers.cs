@@ -11,7 +11,7 @@ namespace Conundrum.Server.Tests.Unit
     /// </summary>
     internal static class TestCiphers
     {
-        private static readonly IServiceProvider Services = new ServiceCollection().AddCipherTypes().AddEnigma().AddCaesar().AddVigenere().BuildServiceProvider();
+        public static IServiceProvider Services { get; } = new ServiceCollection().AddCipherTypes().AddCaesar().AddVigenere().AddEnigma().BuildServiceProvider();
 
         public static CipherTypeRegistry Types { get; } = Services.GetRequiredService<CipherTypeRegistry>();
 

@@ -30,7 +30,7 @@ namespace conundrum_ui_angular.Server.Controllers
         /// </summary>
         [HttpGet]
         public IEnumerable<CipherTypeDto> List()
-            => _types.Types.Select(t => new CipherTypeDto(t.Type, t.DisplayName, t.Remote, t.Reciprocal));
+            => _types.Types.Select(t => new CipherTypeDto(t.Type, t.DisplayName, t.Description, t.Remote, t.Reciprocal));
 
         /// <summary>
         /// Gets a type's reference data, in the type's own shape: each type's catalog DTO describes it. The data only

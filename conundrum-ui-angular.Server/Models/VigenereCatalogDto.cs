@@ -7,7 +7,8 @@ namespace conundrum_ui_angular.Server.Models
     /// </summary>
     /// <param name="Variants">Every variant. A new setting starts from the first.</param>
     /// <param name="MaxKeyLength">The most characters a key may have.</param>
-    public record VigenereCatalogDto(IReadOnlyList<VigenereVariantDto> Variants, int MaxKeyLength)
+    /// <param name="About">What to tell a reader about the cipher.</param>
+    public record VigenereCatalogDto(IReadOnlyList<VigenereVariantDto> Variants, int MaxKeyLength, CipherAboutDto About)
     {
         /// <summary>
         /// Builds the catalog from Core's <see cref="VigenereCatalog"/>.
@@ -16,7 +17,8 @@ namespace conundrum_ui_angular.Server.Models
         {
             return new VigenereCatalogDto(
                 VigenereCatalog.Variants.Select(v => new VigenereVariantDto(v.Id, v.Name, v.Description, v.KeyCharacters, v.ExampleKey, v.Reciprocal)).ToList(),
-                VigenereCatalog.MaxKeyLength);
+                VigenereCatalog.MaxKeyLength,
+                CipherAboutDto.From(VigenereCatalog.About));
         }
     }
 

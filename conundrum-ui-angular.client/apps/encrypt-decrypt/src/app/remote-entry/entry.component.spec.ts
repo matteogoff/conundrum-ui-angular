@@ -90,8 +90,8 @@ describe('Messages page', () => {
     await fixture.whenStable();
     http.match('/api/v2/ciphers').forEach((r) =>
       r.flush([
-        { type: 'One', displayName: 'Cipher One', remote: 'cipherOne', reciprocal: true },
-        { type: 'Broken', displayName: 'Broken one', remote: 'cipherBroken', reciprocal: true },
+        { type: 'One', displayName: 'Cipher One', description: 'The cipher One cipher.', remote: 'cipherOne', reciprocal: true },
+        { type: 'Broken', displayName: 'Broken one', description: 'The broken one cipher.', remote: 'cipherBroken', reciprocal: true },
       ]),
     );
     await settle();

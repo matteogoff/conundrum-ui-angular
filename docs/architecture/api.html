@@ -141,13 +141,21 @@ each route names its type in the URL. <b>Enigma</b>, <b>Caesar</b> and <b>Vigen�
 An unknown type answers 404 with a problem details body.</p>
 <pre><code><span class="c">// GET /api/v2/ciphers</span>
 [
-  { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>, <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> },
-  { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>, <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> },
-  { <span class="s">"type"</span>: <span class="s">"Vigenere"</span>, <span class="s">"displayName"</span>: <span class="s">"Vigenère"</span>, <span class="s">"remote"</span>: <span class="s">"cipherVigenere"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> }
+  { <span class="s">"type"</span>: <span class="s">"Caesar"</span>, <span class="s">"displayName"</span>: <span class="s">"Caesar"</span>,
+    <span class="s">"description"</span>: <span class="s">"Moves every letter a fixed number of places along the alphabet."</span>,
+    <span class="s">"remote"</span>: <span class="s">"cipherCaesar"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> },
+  { <span class="s">"type"</span>: <span class="s">"Vigenere"</span>, <span class="s">"displayName"</span>: <span class="s">"Vigenère"</span>,
+    <span class="s">"description"</span>: <span class="s">"A key word changes the shift with every letter."</span>,
+    <span class="s">"remote"</span>: <span class="s">"cipherVigenere"</span>, <span class="s">"reciprocal"</span>: <span class="k">false</span> },
+  { <span class="s">"type"</span>: <span class="s">"Enigma"</span>, <span class="s">"displayName"</span>: <span class="s">"Enigma"</span>,
+    <span class="s">"description"</span>: <span class="s">"A rotor machine that rewires itself after every key."</span>,
+    <span class="s">"remote"</span>: <span class="s">"cipherEnigma"</span>, <span class="s">"reciprocal"</span>: <span class="k">true</span> }
 ]</code></pre>
 <p><code>remote</code> is the client's federation remote name. The client's own manifest maps it to a URL per
 environment, so the server never knows where the client is deployed. <code>reciprocal</code> tells the client whether the
-same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar, Vigenère).</p>
+same settings decrypt (Enigma) or whether it needs an Encrypt / Decrypt switch (Caesar, Vigenère).
+<code>description</code> is one sentence from the type's Core catalog, for a list of types to show. The types come
+simplest first, and a client starts a new setting on the first.</p>
 
 <h3>One handler per type: keyed DI</h3>
 <p>Each type registers three services under its name, and the route's <code>{type}</code> picks them. Nothing in
@@ -197,12 +205,13 @@ matched letter for letter.</p>
 
 <pre><code><span class="c">// Program.cs</span>
 builder.Services.AddCipherTypes();   <span class="c">// the registry and what every type shares</span>
-builder.Services.AddEnigma();
-builder.Services.AddCaesar();        <span class="c">// a new type adds one line here</span>
+builder.Services.AddCaesar();        <span class="c">// listed in this order, simplest first</span>
+builder.Services.AddVigenere();
+builder.Services.AddEnigma();        <span class="c">// a new type adds one line here</span>
 
 <span class="c">// AddEnigma(): one call registers the descriptor and the three keyed services.</span>
 services.AddCipher&lt;<span class="t">EnigmaMachineSetting</span>, <span class="t">EnigmaSettingDto</span>, <span class="t">EnigmaSettingMapper</span>, <span class="t">EnigmaCatalogProvider</span>, <span class="t">EnigmaKeysHandler</span>&gt;(
-    <span class="s">"Enigma"</span>, <span class="s">"Enigma"</span>, remote: <span class="s">"cipherEnigma"</span>, reciprocal: <span class="k">true</span>);
+    <span class="s">"Enigma"</span>, <span class="s">"Enigma"</span>, <span class="t">EnigmaCatalog</span>.About.Summary, remote: <span class="s">"cipherEnigma"</span>, reciprocal: <span class="k">true</span>);
 
 <span class="c">// In the controller (shortened): no switch on the type, just a lookup by key.</span>
 <span class="k">var</span> handler = provider.GetRequiredKeyedService&lt;<span class="t">ICipherKeysHandler</span>&gt;(cipher.Type);</code></pre>
@@ -401,7 +410,8 @@ The <code>EnigmaMachine</code> constructor reads the model's definition from the
 static lookup, such as <code>Steppers.For(kind)</code>. So the models are data, and no <code>if (model == …)</code>
 checks are scattered through the engine.</p>
 <p><code>EnigmaMachineFactory</code> is a small static factory in the server. It builds the two built-in presets for
-anonymous encoding, and the start-up seeder uses it to create the starter settings everyone receives. A machine for a
+anonymous encoding, and <code>EnigmaStarterSettings</code> uses it for the Enigma's starter settings. Each type supplies
+its own through <code>ICipherStarterSettings</code>, and the start-up seeder stores them as templates. A machine for a
 <em>saved</em> setting is built directly with <code>new EnigmaMachine(setting)</code>.</p>
 
 <h3>Planned <span class="badge planned">planned</span></h3>

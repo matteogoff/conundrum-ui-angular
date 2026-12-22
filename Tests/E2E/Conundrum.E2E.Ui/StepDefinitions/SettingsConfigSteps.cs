@@ -49,7 +49,7 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         // ---- When ----
 
         [When("I choose the cipher type {string}")]
-        public Task WhenIChooseTheCipherType(string displayName) => _settings.CipherType.SelectOptionAsync(displayName);
+        public Task WhenIChooseTheCipherType(string displayName) => _settings.ChooseCipherTypeAsync(displayName);
 
         [When("I choose the Enigma model {string}")]
         public Task WhenIChooseTheEnigmaModel(string name) => _settings.ChooseModelAsync(name);
@@ -79,11 +79,16 @@ namespace Conundrum.E2E.Ui.StepDefinitions
             foreach (var row in fields.Rows)
             {
                 var value = row["value"];
+                if (row["field"] == "Starting positions")
+                {
+                    await _settings.SetStartingPositionsAsync(value);
+                    continue;
+                }
+
                 var field = row["field"] switch
                 {
                     "Name" => _settings.Name,
                     "Summary" => _settings.Summary,
-                    "Starting positions" => _settings.StartingPositions,
                     "Plugboard pairs" => _settings.PlugboardPairs,
                     var other => throw new ArgumentException($"Unknown Settings Config field '{other}'.", nameof(fields)),
                 };

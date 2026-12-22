@@ -1,4 +1,5 @@
 using conundrum_ui_angular.Server.Models;
+using Conundrum.Enigma.Catalog;
 using Conundrum.Model;
 
 namespace conundrum_ui_angular.Server.Ciphers.Enigma
@@ -13,8 +14,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Enigma
         /// </summary>
         public static IServiceCollection AddEnigma(this IServiceCollection services)
         {
-            return services.AddCipher<EnigmaMachineSetting, EnigmaSettingDto, EnigmaSettingMapper, EnigmaCatalogProvider, EnigmaKeysHandler>(
-                EnigmaMachineSetting.MachineType, "Enigma", remote: "cipherEnigma", reciprocal: true);
+            return services.AddCipher<EnigmaMachineSetting, EnigmaSettingDto, EnigmaSettingMapper, EnigmaCatalogProvider, EnigmaKeysHandler, EnigmaStarterSettings>(
+                EnigmaMachineSetting.MachineType, "Enigma", EnigmaCatalog.About.Summary, remote: "cipherEnigma", reciprocal: true);
         }
     }
 }

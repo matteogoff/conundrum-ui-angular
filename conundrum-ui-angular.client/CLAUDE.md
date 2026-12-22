@@ -35,7 +35,8 @@ reimplement it here.
 - **Library** `cipher-kit` (`@conundrum/cipher-kit`) — `libs/cipher-kit/`. The
   plug-in contract, `CipherRegistry`, `CipherGateway` / `HttpCipherGateway`,
   `CipherRunner`, `MessageStarter`, the two host components, the letter wheel,
-  keyboard and segmented buttons, and the design tokens. See its
+  keyboard and segmented buttons, the collapsible form section and the About
+  panel (D-10, D-11), and the design tokens. See its
   [README](libs/cipher-kit/README.md).
 - **Library** `shared-domain` (`@conundrum/shared-domain`) — `libs/shared-domain/`.
   `CipherSettingBase`, the `Message` model, `CipherApiService`,

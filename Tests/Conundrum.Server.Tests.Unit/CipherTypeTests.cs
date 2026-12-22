@@ -101,7 +101,7 @@ namespace Conundrum.Server.Tests.Unit
                 new CipherSettingDtoConverter(new CipherTypeRegistry(new[]
                 {
                     TestCiphers.Types.Types.Single(t => t.Type == "Enigma"),
-                    new CipherTypeDescriptor("Other", "Other", "cipherOther", false, typeof(CaesarMachineSetting), typeof(OtherSettingDto)),
+                    new CipherTypeDescriptor("Other", "Other", "A made-up cipher.", "cipherOther", false, typeof(CaesarMachineSetting), typeof(OtherSettingDto)),
                 })),
             },
         };

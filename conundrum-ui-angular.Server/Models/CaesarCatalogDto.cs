@@ -7,7 +7,8 @@ namespace conundrum_ui_angular.Server.Models
     /// </summary>
     /// <param name="Presets">Ready-made ciphers to start a setting from. A new setting starts from the first.</param>
     /// <param name="Multipliers">The alphabets of the affine ciphers.</param>
-    public record CaesarCatalogDto(IReadOnlyList<CaesarPresetDto> Presets, IReadOnlyList<CaesarMultiplierDto> Multipliers)
+    /// <param name="About">What to tell a reader about the cipher.</param>
+    public record CaesarCatalogDto(IReadOnlyList<CaesarPresetDto> Presets, IReadOnlyList<CaesarMultiplierDto> Multipliers, CipherAboutDto About)
     {
         /// <summary>
         /// Builds the catalog from Core's <see cref="CaesarCatalog"/>.
@@ -16,7 +17,8 @@ namespace conundrum_ui_angular.Server.Models
         {
             return new CaesarCatalogDto(
                 CaesarCatalog.Presets.Select(p => new CaesarPresetDto(p.Name, p.Description, p.Map, p.StartingPosition.ToString(), p.Step)).ToList(),
-                CaesarCatalog.Multipliers.Select(m => new CaesarMultiplierDto(m.Multiplier, m.Map)).ToList());
+                CaesarCatalog.Multipliers.Select(m => new CaesarMultiplierDto(m.Multiplier, m.Map)).ToList(),
+                CipherAboutDto.From(CaesarCatalog.About));
         }
     }
 

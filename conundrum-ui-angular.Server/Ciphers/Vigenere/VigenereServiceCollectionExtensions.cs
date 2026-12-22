@@ -1,5 +1,6 @@
 using conundrum_ui_angular.Server.Models;
 using Conundrum.Model;
+using Conundrum.Vigenere;
 
 namespace conundrum_ui_angular.Server.Ciphers.Vigenere
 {
@@ -14,8 +15,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Vigenere
         public static IServiceCollection AddVigenere(this IServiceCollection services)
         {
             // Not reciprocal as a type, because most variants aren't. The catalog says which are.
-            return services.AddCipher<VigenereMachineSetting, VigenereSettingDto, VigenereSettingMapper, VigenereCatalogProvider, VigenereKeysHandler>(
-                VigenereMachineSetting.MachineType, "Vigenère", remote: "cipherVigenere", reciprocal: false);
+            return services.AddCipher<VigenereMachineSetting, VigenereSettingDto, VigenereSettingMapper, VigenereCatalogProvider, VigenereKeysHandler, VigenereStarterSettings>(
+                VigenereMachineSetting.MachineType, "Vigenère", VigenereCatalog.About.Summary, remote: "cipherVigenere", reciprocal: false);
         }
     }
 }
