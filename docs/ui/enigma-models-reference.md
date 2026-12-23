@@ -376,8 +376,9 @@ Shared traits:
   * Recommendation: simulate unmodified K stepping for Swiss‑K (Air Force). Treat the Army
     modification as an optional, uncertain mode.
 
-### 4.4 Railway Enigma ("Rocket I", Deutsche Reichsbahn, 1940–41)
-A standard Enigma K with rewired rotors and UKW. UKW settable (26 positions), **not driven**.
+### 4.4 Railway Enigma ("Rocket I", Deutsche Reichsbahn)
+Bletchley Park first met its traffic in July 1940 and broke it in February 1941; it was still in use
+in 1944. A standard Enigma K with rewired rotors and UKW. UKW settable (26 positions), **not driven**.
 Friedman's "moving UKW" claim is rejected by Crypto Museum. Single notch per rotor. ETW QWERTZ.
 Known serials K432–K441 and K456.
 

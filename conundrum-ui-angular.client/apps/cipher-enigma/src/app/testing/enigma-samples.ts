@@ -6,7 +6,7 @@ const enigmaI: EnigmaModel = {
   id: 'EnigmaI',
   name: 'Enigma I',
   group: 'Army and Air Force',
-  note: '1932–45. The Air Force added the UKW-D and the Uhr in 1944.',
+  note: '1930–45. The Air Force added the UKW-D and the Uhr in 1944.',
   entryWheel: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
   stepping: 'Lever',
   rotorSlots: 3,

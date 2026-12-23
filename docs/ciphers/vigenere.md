@@ -1,7 +1,7 @@
 # The Vigenère cipher
 
 A Vigenère cipher is a Caesar cipher whose shift changes with every letter, and a **key word** says
-how. For about 300 years nobody published a way to break it, and it was known as *le chiffre
+how. For about 300 years nobody published a way to break it, and it came to be called *le chiffre
 indéchiffrable*: the cipher that can't be deciphered.
 
 This page explains the cipher, says where it comes from, lists what Conundrum lets you change, and
@@ -27,15 +27,18 @@ The two Ls come out as X and Z. Counting the most common letter, which breaks a
 
 - **Giovan Battista Bellaso**, an Italian, described this cipher in 1553. The name is a mistake:
   in the 19th century it was credited to the French diplomat **Blaise de Vigenère**.
-- **Vigenère's own cipher**, from his book of 1586, was a better one. After the key word, the message
-  itself carries on as the key. That is the **Autokey** variant.
-- **The Count of Gronsfeld** gave his name to a 17th-century version with a number for a key, which
-  is easier to remember and pass on.
-- **Sir Francis Beaufort**, the admiral of the wind scale, left a variant that was published after
-  his death in 1857. It takes the letter away from the key, so the same steps both encrypt and decrypt.
-- **The Confederate army** used a Vigenère with a brass cipher disk in the American Civil War, with
-  keys such as `COMPLETE VICTORY`. The Union's codebreakers read the messages regularly.
-- **It was broken in 1863**, when the Prussian officer Friedrich Kasiski published a general method.
+- **Vigenère's own cipher**, from his book of 1586, was a better one. After one agreed letter, the
+  message itself carries on as the key. The **Autokey** variant here starts from a key word instead.
+- **The Count of Gronsfeld** gave his name to a 17th-century version with a number for a key: each
+  digit says how many letters to count forward.
+- **Sir Francis Beaufort**, the admiral of the wind scale, gave his name to a variant that was
+  published after his death in 1857. An Italian, Giovanni Sestri, had described it in 1710. It takes
+  the letter away from the key, so the same steps both encrypt and decrypt.
+- **The Confederate army** used a Vigenère in the American Civil War, sometimes on a brass cipher
+  disk, with keys such as `COMPLETE VICTORY`. The Union's codebreakers solved a number of the
+  messages they intercepted.
+- **It was broken in 1863**, when the retired Prussian officer Friedrich Kasiski published a general
+  method.
   Charles Babbage had found one about ten years earlier and never published it.
 
 ## What you can change

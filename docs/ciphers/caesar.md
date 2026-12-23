@@ -21,17 +21,20 @@ To decrypt, move each letter back by the same number.
 
 ## Where it comes from
 
-- **Julius Caesar**, first century BC. The Roman writer Suetonius says Caesar wrote his private
-  letters with every letter moved three places, so that D stood for A. His heir Augustus used a shift
-  of one.
+- **Julius Caesar**, first century BC. The Roman writer Suetonius says that when Caesar had something
+  secret to put in a private letter, he moved every letter three places, so that D stood for A. His
+  heir Augustus used a shift of one.
 - **Atbash** is older still. It turns the Hebrew alphabet round, first letter for last, and the Book
   of Jeremiah uses it to write *Sheshach* for *Babel*.
-- **Al-Kindi**, in ninth-century Baghdad, wrote down the method that breaks every cipher of this
-  kind: count the letters. The most common letter in the ciphertext probably stands for the most
-  common letter of the language.
-- **Johannes Trithemius**, a German abbot, answered that in 1508 with a table of all 26 shifted
-  alphabets, the *tabula recta*. His cipher moves the shift on by one for every letter, so the same
-  letter doesn't always come out the same.
+- **Al-Kindi**, in ninth-century Baghdad, wrote the earliest known account of the method that breaks
+  ciphers of this kind, given enough text: count the letters. The most common letter in the
+  ciphertext probably stands for the most common letter of the language.
+- **Leon Battista Alberti**, an Italian architect, answered that around 1467 with a cipher disk that
+  changed to a new alphabet part-way through a message.
+- **Johannes Trithemius**, a German abbot, made the idea simple in 1508 with a table of every shifted
+  alphabet, the *tabula recta*: 24 rows in his Latin alphabet, 26 in ours. His cipher moves the shift
+  on by one for every letter, so the same letter doesn't always come out the same. The book was
+  printed in 1518, after his death.
 - **ROT13**, a shift of 13, comes from the Usenet newsgroups of the early 1980s, where it hid jokes and
   spoilers. Thirteen is half the alphabet, so doing it twice brings the text back.
 
@@ -97,3 +100,4 @@ The [Vigenère cipher](vigenere.md) fixes that last point: a key word decides ho
   affine cipher worked through.
 - Suetonius, *The Twelve Caesars*: Julius Caesar, chapter 56, and Augustus, chapter 88.
 - David Kahn, *The Codebreakers* (1967), for the whole history.
+- Simon Singh, *The Code Book* (1999), for Al-Kindi and the Arab codebreakers.
