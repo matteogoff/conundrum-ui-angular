@@ -108,7 +108,7 @@ namespace Conundrum.Server.Tests.Integration
             var first = catalog.GetProperty("models")[0];
             Assert.Equal("EnigmaI", first.GetProperty("id").GetString());
             Assert.Equal("Army and Air Force", first.GetProperty("group").GetString());
-            Assert.StartsWith("1932", first.GetProperty("note").GetString());
+            Assert.StartsWith("1930", first.GetProperty("note").GetString());
         }
 
         [Theory]

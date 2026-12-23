@@ -31,10 +31,10 @@ Two things follow from the reflector:
 
 ## Where it comes from
 
-- **Arthur Scherbius**, a German engineer, patented the machine in 1918 and sold it from 1923 to banks
-  and businesses, under the name Enigma.
-- **The German Navy** adopted it in 1926 and the **Army** in 1928. The Army's version gained the
-  plugboard, and as the *Enigma I* it was the Army and Air Force machine through the war.
+- **Arthur Scherbius**, a German engineer, patented the machine in 1918 and from 1923 offered it to
+  banks and businesses, under the name Enigma.
+- **The German Navy** adopted it in 1926 and the **Army** within two years. The Army's version gained
+  the plugboard in 1930, and as the *Enigma I* it was the Army and Air Force machine through the war.
 - **Poland broke it first.** In December 1932 the mathematician Marian Rejewski worked out the
   rotors' wiring, with papers bought by French intelligence. He, Jerzy Różycki and Henryk Zygalski
   read German messages for years. In July 1939, weeks before the invasion, they gave everything they
@@ -43,8 +43,8 @@ Two things follow from the reflector:
   rotor settings against a guessed piece of the message, and Gordon Welchman made it far more powerful. The
   first ran in 1940.
 - **The U-boats' four-rotor Enigma**, the *M4*, came into use in February 1942 and shut Bletchley out
-  for ten months. Papers taken from the sinking U-559 that October let them back in.
-- The intelligence it gave was called **Ultra**, and it stayed secret until 1974.
+  until that December. Papers taken from the sinking U-559 in October let them back in.
+- The intelligence it gave was called **Ultra**, and Britain kept it secret until 1974.
 
 ## What you can change
 
@@ -67,7 +67,7 @@ what an operator read off the daily **key sheet**.
 | **Sockets** | Plugboard board | The plugboard itself, to plug cables by clicking. It stays in step with the pairs you type | No cables |
 | **Reflector** (*Umkehrwalze*) | Rings and reflector | Which reflector is fitted. On some models it can be turned as well | B |
 | **Ring** (*Ringstellung*) | Rings and reflector | Turns a rotor's wiring against its letters, which also moves the point where it turns its neighbour | 01, 01, 01, which is A, A, A |
-| **Uhr** | Uhr and UKW-D | A box on the plugboard cables with a dial of 40 positions, each a different set of swaps | Only on the Enigma I |
+| **Uhr** | Uhr and UKW-D | A box on the plugboard cables with a dial of 40 positions, each of which wires the cables differently | Only on the Enigma I |
 | **UKW-D wiring** | Uhr and UKW-D | A reflector whose wires are plugged from the key sheet | Only with reflector D |
 | **Characters that pass through unchanged** | Top of the form | Characters the machine passes on without turning a rotor | A space and a hyphen |
 
@@ -76,9 +76,9 @@ The twelve models, in the groups the form shows:
 | Group | Models | What sets them apart |
 | --- | --- | --- |
 | Army and Air Force | Enigma I | Three rotors from five, and a plugboard |
-| Navy | M3, M4, T | Eight rotors to choose from. The M4 adds the Greek wheel. The T was made for Japan |
+| Navy | M3, M4, T | Eight rotors to choose from. The M4 adds the Greek wheel. The T was made for messages between the German and Japanese navies |
 | Commercial | D, K, Swiss-K, Railway (two wirings) | No plugboard, and a reflector you can set |
-| Counter machines | G31, G-312, G-260 | Wheels that move like a mileage counter, and a reflector that turns too. The Abwehr, German military intelligence, used them |
+| Counter machines | G31, G-312, G-260 | Wheels that move like a mileage counter, and a reflector that turns too. The Abwehr, German military intelligence, was their best-known user |
 
 The [models reference](../ui/enigma-models-reference.md) has every wiring and its sources.
 

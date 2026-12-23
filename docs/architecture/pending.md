@@ -104,8 +104,6 @@ scenarios, the accessibility checks) aren't repeated here.
 
 Built (D-10, D-11); the [plan](../ui/simple-forms-plan.md) is the record. Left over:
 
-- [ ] **Check the history against sources.** The dates and names in Core's About text and on the pages under
-  `docs/ciphers/` were written from memory. The cipher examples were checked against the engine.
 - [ ] **Six proposals from this work and its review of 2026-12-22, to decide:**
   - C-13 could name the About text beside wirings, alphabets and presets, so that D-11 has a rule to cite;
   - a client rule for D-10: a configurator shows the few controls most settings need and puts the rest in
