@@ -18,17 +18,25 @@ namespace Conundrum.E2E.Ui.Pages
         public ILocator CipherTypes => _page.GetByRole(AriaRole.Group, new() { Name = "Cipher type" }).GetByRole(AriaRole.Button);
 
         /// <summary>
-        /// Picks a cipher type for a new setting by the name on its card.
+        /// Picks a cipher type for a new setting by the name on its card, and waits for that type's form. Without the
+        /// wait, the next step can type into the form that is about to be replaced.
         /// </summary>
-        public Task ChooseCipherTypeAsync(string displayName) =>
-            CipherTypes.Filter(new() { Has = _page.GetByText(displayName, new() { Exact = true }) }).ClickAsync();
+        public async Task ChooseCipherTypeAsync(string displayName)
+        {
+            var card = CipherTypes.Filter(new() { Has = _page.GetByText(displayName, new() { Exact = true }) });
+            await card.ClickAsync();
+            await Expect(card).ToHaveAttributeAsync("aria-pressed", "true");
+            await Expect(Name).ToBeVisibleAsync();
+        }
 
         public ILocator Name => _page.GetByLabel("Name", new() { Exact = true });
 
         public ILocator Summary => _page.GetByLabel("Summary", new() { Exact = true });
 
         /// <summary>
-        /// Turns the Start wheels of a three-rotor Enigma, left to right, by typing a letter on each.
+        /// Turns the Start wheels of a three-rotor Enigma, left to right, by typing a letter on each. Each wheel must
+        /// show its letter before the next change: a change made before the form has redrawn starts from the setting as
+        /// it was, and undoes the one before it.
         /// </summary>
         public async Task SetStartingPositionsAsync(string letters)
         {
@@ -36,8 +44,10 @@ namespace Conundrum.E2E.Ui.Pages
             for (var i = 0; i < slots.Length; i++)
             {
                 var wheel = _page.GetByRole(AriaRole.Spinbutton, new() { Name = slots[i], Exact = true });
+                var letter = letters[i].ToString();
                 await wheel.FocusAsync();
-                await wheel.PressAsync(letters[i].ToString());
+                await wheel.PressAsync(letter);
+                await Expect(wheel).ToHaveAttributeAsync("aria-valuetext", letter.ToUpperInvariant());
             }
         }
 
