@@ -21,6 +21,19 @@ export function shuffled(letters: string): string[] {
   return result;
 }
 
+/**
+ * The alphabet a keyword makes: its letters once each, then the rest in order. It only fills in a field for the user,
+ * who could have typed it (U-4); the server checks the alphabet like any other.
+ */
+export function keywordAlphabet(keyword: string): string {
+  return [...new Set(keyword.toUpperCase().replace(/[^A-Z]/g, '') + ALPHABET)].join('');
+}
+
+/** The letters A-Z that `letters` lacks. Twenty-six characters lack one whenever they repeat a letter or have another character. */
+export function missingLetters(letters: string): string {
+  return [...ALPHABET].filter((letter) => !letters.includes(letter)).join('');
+}
+
 /** Today as `yyyy-MM-dd`, for a new setting's `date`. */
 export function today(now = new Date()): string {
   return now.toISOString().slice(0, 10);

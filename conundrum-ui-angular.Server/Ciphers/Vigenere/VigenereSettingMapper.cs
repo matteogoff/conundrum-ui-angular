@@ -19,7 +19,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Vigenere
             return valid;
         }
 
-        // There is only one stored shape so far.
+        // There is only one stored shape so far. A setting stored before there was an alphabet has none, which is right
+        // for every variant it could have had.
         CipherSetting ICipherSettingMapper.Upgrade(CipherSetting setting) => setting;
 
         /// <summary>
@@ -36,7 +37,8 @@ namespace conundrum_ui_angular.Server.Ciphers.Vigenere
                 new string(setting.BypassCharacters.ToArray()),
                 setting.Variant,
                 setting.Key,
-                setting.Revision);
+                setting.Revision,
+                setting.Alphabet);
         }
 
         /// <summary>
@@ -59,6 +61,7 @@ namespace conundrum_ui_angular.Server.Ciphers.Vigenere
                 BypassCharacters = (dto.BypassCharacters ?? string.Empty).ToList(),
                 Variant = dto.Variant,
                 Key = dto.Key,
+                Alphabet = string.IsNullOrEmpty(dto.Alphabet) ? null : dto.Alphabet,
             };
 
             errors = VigenereSettingValidator.Validate(candidate);

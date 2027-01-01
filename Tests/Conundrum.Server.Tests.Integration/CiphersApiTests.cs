@@ -306,8 +306,69 @@ namespace Conundrum.Server.Tests.Integration
             // Assert: the response shape clients depend on
             Assert.Equal(40, catalog.GetProperty("maxKeyLength").GetInt32());
             var variants = catalog.GetProperty("variants");
-            Assert.Equal(new[] { "Vigenere", "Gronsfeld", "Beaufort", "VariantBeaufort", "Autokey" }, variants.EnumerateArray().Select(v => v.GetProperty("id").GetString()));
-            Assert.Equal(new[] { "description", "exampleKey", "id", "keyCharacters", "name", "reciprocal" }, variants[0].EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal(
+                new[] { "Vigenere", "Gronsfeld", "Beaufort", "VariantBeaufort", "Autokey", "Porta", "QuagmireIII" },
+                variants.EnumerateArray().Select(v => v.GetProperty("id").GetString()));
+            Assert.Equal(
+                new[] { "description", "exampleAlphabet", "exampleKey", "id", "keyCharacters", "name", "reciprocal" },
+                variants[0].EnumerateObject().Select(p => p.Name).Order());
+
+            // Only a variant with a mixed alphabet has one to start from.
+            Assert.Equal(JsonValueKind.Null, variants[0].GetProperty("exampleAlphabet").ValueKind);
+            Assert.Equal("KRYPTOSABCDEFGHIJLMNQUVWXZ", variants[6].GetProperty("exampleAlphabet").GetString());
+        }
+
+        [Fact]
+        public async Task Settings_VigenereWithAMixedAlphabet_IsStoredAndReadsKryptos()
+        {
+            // Act: create
+            var created = await PostAsync("/api/ciphersettings", """
+                {
+                  "type": "Vigenere", "date": "2026-12-23", "name": "Kryptos K1", "bypassCharacters": " ",
+                  "variant": "QuagmireIII", "key": "PALIMPSEST", "alphabet": "KRYPTOSABCDEFGHIJLMNQUVWXZ"
+                }
+                """);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await JsonAsync(created)).GetProperty("id").GetString()!;
+
+            // Assert: the stored and the fetched alphabet
+            var raw = await _fixture.Ciphers.Find(new BsonDocument("_id", ObjectId.Parse(id))).SingleAsync();
+            Assert.Equal("KRYPTOSABCDEFGHIJLMNQUVWXZ", raw["alphabet"].AsString);
+            var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
+            Assert.Equal("KRYPTOSABCDEFGHIJLMNQUVWXZ", fetched.GetProperty("alphabet").GetString());
+
+            // Act & Assert: the first panel of the sculpture, in two requests that carry the key on
+            async Task<JsonElement> ReadAsync(string rest) => await JsonAsync(
+                await PostAsync("/api/v2/ciphers/vigenere/keys", $$"""{ "cipherSettingId": "{{id}}", "revision": 1, "direction": "decrypt", {{rest}} }"""));
+            var first = await ReadAsync(""" "input": "EMUFPHZLRFAXYUSDJKZLDKRNSHGNFIVJ" """);
+            var rest = await ReadAsync($$""" "upcomingKey": "{{first.GetProperty("upcomingKey").GetString()}}", "input": "YQTQUXQBQVYUVLLTREVJYQTMKYRDMFD" """);
+            Assert.Equal("BETWEENSUBTLESHADINGANDTHEABSENCEOFLIGHTLIESTHENUANCEOFIQLUSION", Output(first) + Output(rest));
+
+            // Assert: the alphabet is checked like the rest of the setting
+            async Task<IEnumerable<string>> SaveAsync(string variant, string alphabet) => ErrorKeys(await AssertProblemAsync(
+                HttpStatusCode.BadRequest,
+                await PostAsync("/api/ciphersettings", $$"""{ "type": "Vigenere", "date": "2026-12-23", "name": "Bad", "variant": "{{variant}}", "key": "KEY", "alphabet": {{alphabet}} }""")));
+            Assert.Contains("setting", await SaveAsync("QuagmireIII", "null"));
+            Assert.Contains("setting", await SaveAsync("QuagmireIII", "\"KRYPTOS\""));
+            Assert.Contains("setting", await SaveAsync("Vigenere", "\"KRYPTOSABCDEFGHIJLMNQUVWXZ\""));
+        }
+
+        [Fact]
+        public async Task Settings_VigenereStoredBeforeThereWasAnAlphabet_StillWorks()
+        {
+            // Arrange: a document as it was first written, with no alphabet element at all
+            var id = (await JsonAsync(await PostAsync("/api/ciphersettings", $$"""{ {{Vigenere}} }"""))).GetProperty("id").GetString()!;
+            var document = new BsonDocument("_id", ObjectId.Parse(id));
+            await _fixture.Ciphers.UpdateOneAsync(document, new BsonDocument("$unset", new BsonDocument("alphabet", "")));
+            Assert.False((await _fixture.Ciphers.Find(document).SingleAsync()).Contains("alphabet"));
+
+            // Act
+            var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
+            var typed = await JsonAsync(await PostAsync("/api/v2/ciphers/vigenere/keys", $$"""{ "cipherSettingId": "{{id}}", "direction": "encrypt", "input": "attack at dawn" }"""));
+
+            // Assert
+            Assert.Equal(JsonValueKind.Null, fetched.GetProperty("alphabet").ValueKind);
+            Assert.Equal("QNXEPV YT WTWP", Output(typed));
         }
 
         [Fact]
@@ -323,9 +384,10 @@ namespace Conundrum.Server.Tests.Integration
             Assert.Contains("Vigenere", raw["_t"].AsBsonArray.Select(v => v.AsString));
             Assert.Equal("Autokey", raw["variant"].AsString);
             Assert.Equal("QUEENLY", raw["key"].AsString);
+            Assert.True(raw["alphabet"].IsBsonNull);
             var fetched = await JsonAsync(await _client.GetAsync($"/api/ciphersettings/{id}"));
             Assert.Equal(
-                new[] { "bypassCharacters", "date", "id", "key", "name", "revision", "summary", "type", "variant" },
+                new[] { "alphabet", "bypassCharacters", "date", "id", "key", "name", "revision", "summary", "type", "variant" },
                 fetched.EnumerateObject().Select(p => p.Name).Order());
 
             // Act & Assert: encrypt in one go, then decrypt in two requests that carry the key on

@@ -131,7 +131,7 @@ each route names its type in the URL. <b>Enigma</b>, <b>Caesar</b> and <b>Vigen�
   <thead><tr><th style="width:38%">Route</th><th>Notes</th></tr></thead>
   <tbody>
     <tr><td><code>GET /api/v2/ciphers</code></td><td>The supported types, one descriptor each.</td></tr>
-    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made ciphers, such as ROT13, and the affine alphabets. Vigenère: the variants, the characters each one's key may have, and the longest key.</td></tr>
+    <tr><td><code>GET /api/v2/ciphers/{type}/catalog</code></td><td>The type's reference data. Enigma: models, rotors, reflectors, the Uhr table. Caesar: ready-made ciphers, such as ROT13, and the affine alphabets. Vigenère: the variants, the characters each one's key may have, an alphabet to start from where a variant counts along its own, and the longest key.</td></tr>
     <tr><td><code>POST /api/v2/ciphers/{type}/keys</code></td><td>Stateless key presses. The request carries the setting (inline or by id) and the state; the response returns each step.</td></tr>
     <tr><td><code>/api/ciphersettings</code></td><td>Accepts and returns settings of every supported type. A saved setting keeps its type: a PUT that would change it answers 400.</td></tr>
     <tr><td><code>POST /api/encrypt</code></td><td>Enigma-only.</td></tr>
@@ -509,7 +509,7 @@ fields in a subtype, and <code>type</code> is the JSON discriminator.</p>
 
 <span class="k">public record</span> <span class="t">EnigmaSettingDto</span>(…) : <span class="t">CipherSettingDto</span>(…);
 <span class="k">public record</span> <span class="t">CaesarSettingDto</span>(…, <span class="k">string</span> Map, <span class="k">string</span> StartingPosition, …, <span class="k">int</span>? Step = <span class="k">null</span>) : <span class="t">CipherSettingDto</span>(…);
-<span class="k">public record</span> <span class="t">VigenereSettingDto</span>(…, <span class="k">string</span> Variant, <span class="k">string</span> Key, …) : <span class="t">CipherSettingDto</span>(…);</code></pre>
+<span class="k">public record</span> <span class="t">VigenereSettingDto</span>(…, <span class="k">string</span> Variant, <span class="k">string</span> Key, …, <span class="k">string</span>? Alphabet) : <span class="t">CipherSettingDto</span>(…);</code></pre>
 <ul>
   <li><b>Existing clients keep working.</b> The Enigma's fields didn't change on the wire, and a missing
   <code>type</code> still reads as <code>Enigma</code>. An unsupported one answers 400.</li>

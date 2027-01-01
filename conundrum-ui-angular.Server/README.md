@@ -84,9 +84,12 @@ classic Caesar. Without a `step` it is 1. `bypassCharacters` can't contain
 letters.
 
 **Vigenère setting shape.** `variant` is a catalog id (`Vigenere`, `Gronsfeld`,
-`Beaufort`, `VariantBeaufort` or `Autokey`), and `key` has 1 to 40 characters:
-capital letters, or digits for a Gronsfeld. `bypassCharacters` can't contain
-letters.
+`Beaufort`, `VariantBeaufort`, `Autokey`, `Porta` or `QuagmireIII`), and `key`
+has 1 to 40 characters: capital letters, or digits for a Gronsfeld. `alphabet`
+is for a variant with a mixed alphabet, which the catalog marks with an
+`exampleAlphabet`: the 26 capital letters, each once, in the order the cipher
+counts them. Any other variant takes none, and the API answers `null` for it.
+`bypassCharacters` can't contain letters.
 
 **Enigma setting shape.** `model` is a catalog id (`EnigmaI`, `M4`, …) or `Custom`,
 and `rotors` run left to right. The API always answers in this shape: documents

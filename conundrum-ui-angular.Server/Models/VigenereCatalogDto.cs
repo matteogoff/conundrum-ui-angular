@@ -16,7 +16,7 @@ namespace conundrum_ui_angular.Server.Models
         public static VigenereCatalogDto FromCore()
         {
             return new VigenereCatalogDto(
-                VigenereCatalog.Variants.Select(v => new VigenereVariantDto(v.Id, v.Name, v.Description, v.KeyCharacters, v.ExampleKey, v.Reciprocal)).ToList(),
+                VigenereCatalog.Variants.Select(v => new VigenereVariantDto(v.Id, v.Name, v.Description, v.KeyCharacters, v.ExampleKey, v.Reciprocal, v.ExampleAlphabet)).ToList(),
                 VigenereCatalog.MaxKeyLength,
                 CipherAboutDto.From(VigenereCatalog.About));
         }
@@ -31,5 +31,15 @@ namespace conundrum_ui_angular.Server.Models
     /// <param name="KeyCharacters">The characters a key may have.</param>
     /// <param name="ExampleKey">A key to start a new setting from.</param>
     /// <param name="Reciprocal">Whether encrypting and decrypting are the same, so that the direction makes no difference.</param>
-    public record VigenereVariantDto(string Id, string Name, string Description, string KeyCharacters, string ExampleKey, bool Reciprocal);
+    /// <param name="ExampleAlphabet">An alphabet to start a new setting from, when the variant counts along the setting's
+    /// own <see cref="VigenereSettingDto.Alphabet"/>; <see langword="null"/> when it counts along A to Z and a setting
+    /// has none.</param>
+    public record VigenereVariantDto(
+        string Id,
+        string Name,
+        string Description,
+        string KeyCharacters,
+        string ExampleKey,
+        bool Reciprocal,
+        string? ExampleAlphabet);
 }

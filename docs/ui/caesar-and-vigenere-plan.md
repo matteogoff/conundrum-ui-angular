@@ -30,7 +30,7 @@ takes more than that, or uses another alphabet, it is another type.**
 | Vigenère, Gronsfeld | The shift comes from a repeating word, or digits | `Vigenere` |
 | Beaufort, Variant Beaufort | Key minus letter, or letter minus key | `Vigenere` |
 | Autokey | A key word, then the message itself | `Vigenere` |
-| Quagmire III, Porta | Mixed alphabets, or 13 paired ones | `Vigenere`, later |
+| Quagmire III, Porta | Mixed alphabets, or 13 paired ones | `Vigenere` |
 | Rail fence, columnar transposition | Reorders the whole message | Not planned |
 | Playfair, Hill, ADFGVX | Works on groups of letters | Not planned |
 
@@ -187,6 +187,23 @@ ciphers, which the same script reproduces:
 | Autokey | `QUEENLY` | `ATTACKATDAWN` | `QNXEPVYTWTWP` |
 
 ## Phase 3: Kryptos and Porta
+
+**Status: built** 2026-12-23. The text below is the plan as it was written. How it was built:
+
+- **Both are catalog entries**, `Porta` and `QuagmireIII`, after the five of phase 2. The machine still has no code for
+  any one variant.
+- **Porta is one new letter rule**, `SwapHalves`: 13 alphabets, each shared by two key letters. It is reciprocal, so the
+  catalog says so and the machine view has no direction switch.
+- **A variant says whether it has a mixed alphabet**, by having an example one. Only a setting of such a variant has an
+  `alphabet`, and the validator refuses one anywhere else, so nothing is saved that the machine would ignore. A setting
+  saved in phase 2 has none and means what it did.
+- **The key sits under the first letter of the alphabet.** The American Cryptogram Association lets it sit under any
+  letter of the plaintext alphabet. Kryptos and the association's own example both use the first.
+- **The form shows Alphabet and Keyword only for a variant that has an alphabet.** The keyword helper moved from the
+  Caesar remote to `cipher-kit`, now that two ciphers use it.
+- **Vectors:** the association's worked examples for both ciphers, a second Porta from Practical Cryptography, and the
+  whole first panel of Kryptos.
+- No page, host code or controller changed.
 
 - **Quagmire III** is a Vigenère on a mixed alphabet, so the setting gains an optional `alphabet`. It brings a real
   message: the first panel of the Kryptos sculpture (K1), with the alphabet `KRYPTOS…` and the key `PALIMPSEST`.

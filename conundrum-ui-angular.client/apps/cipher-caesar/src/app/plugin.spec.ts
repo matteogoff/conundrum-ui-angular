@@ -3,7 +3,6 @@ import { DOCS_URL } from '@conundrum/cipher-kit';
 import { CaesarConfiguratorComponent } from './caesar-configurator.component';
 import { CaesarMachineComponent } from './caesar-machine.component';
 import { CaesarSetting, CaesarState, stepOf } from './models/caesar';
-import { keywordAlphabet } from './models/keyword-alphabet';
 import { plugin } from './plugin';
 import { sampleCatalog } from './testing/caesar-samples';
 
@@ -20,12 +19,6 @@ describe('Caesar plug-in', () => {
     const [preset] = sampleCatalog.presets;
     expect(plugin.newSetting({ presets: [{ ...preset, step: undefined }] })).toMatchObject({ step: 1 });
     expect(plugin.summarize({ ...setting, step: undefined })).toContain('Step 1');
-  });
-
-  it('makes an alphabet from a keyword', () => {
-    expect(keywordAlphabet('Kryptos')).toBe('KRYPTOSABCDEFGHIJLMNQUVWXZ');
-    expect(keywordAlphabet('hello, world')).toBe('HELOWRDABCFGIJKMNPQSTUVXYZ');
-    expect(keywordAlphabet('')).toBe(PLAIN);
   });
 
   it('writes the setting in one line', () => {

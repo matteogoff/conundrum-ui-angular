@@ -106,7 +106,9 @@ So Vigenère and its relatives are one new type, `Vigenere`.
 - **Replaces** answer 20 of the UI plan's resolved questions (no other
   classical ciphers named).
 - **Done** 2026-12-22: five variants, each an entry in Core's `VigenereCatalog`.
-  The state is the key letters still to come. See the
+  The state is the key letters still to come. Two more came on 2026-12-23:
+  Porta, which is a new letter rule, and Quagmire III, which counts along an
+  alphabet of its own in the setting. See the
   [Caesar and Vigenère plan](../ui/caesar-and-vigenere-plan.md).
 
 ## D-9 Glyphs are Unicode characters in fonts we ship (2026-12-20)

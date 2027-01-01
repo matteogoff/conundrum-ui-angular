@@ -127,8 +127,6 @@ Planned. Caesar's `step` and the `Vigenere` type are done. The plans have the de
 
 - [ ] **A plug-in can supply its symbols, their font and their spoken names** (U-17, U-29). Glyphs need it.
 - [ ] **The `Glyph` type** (D-9): one symbol for each letter, in fonts that ship with the app.
-- [ ] Later: two more variants of the `Vigenere` type. Quagmire III reads the Kryptos sculpture's first panel, and needs a
-  mixed alphabet in the setting; Porta needs a new letter rule and a published vector.
 
 ## Guides, reviews and these pages
 
@@ -160,12 +158,28 @@ Planned. Caesar's `step` and the `Vigenere` type are done. The plans have the de
   - X-4's violation names only Enigma and Caesar. It could say "the name of any cipher type, in code or in comments",
     which settles the question from 2026-12-19, and X-8's list of stored strings could gain `"Vigenere"`;
   - whether a setting needs a direction should come from its plug-in, not only from the type's `reciprocal`. A Beaufort
-    is reciprocal but its type isn't, so the Settings Test panel shows a direction switch that changes nothing;
-  - a Core rule like C-6 and C-7 for Vigenère: a variant is a `VigenereCatalog` entry naming a letter rule and a key
-    rule, and `VigenereMachine` has no code for any one variant;
+    or a Porta is reciprocal but its type isn't, so the Settings Test panel shows a direction switch that changes
+    nothing;
+  - a Core rule like C-6 and C-7 for Vigenère: a variant is a `VigenereCatalog` entry naming a letter rule, a key
+    rule, and whether it counts along the setting's own alphabet. `VigenereMachine` and the validator read those and
+    never a variant id, and a new way to change a letter or continue the key is a new rule class. Since Quagmire III
+    the machine and the validator branch on the catalog's `MixedAlphabet`, which is worked out from the example
+    alphabet: the rule should say whether a second such flag is allowed where a rule class could carry it;
   - X-3 could exempt test code that builds every type, such as the `switch` in `CipherSettingPersistenceTests`;
   - a server rule that a state the client sends is checked against its setting before a machine is built. The keys
     route takes any valid `upcomingKey` of 1 to 40 letters, though Core says it is always as long as the key.
+- [ ] **Three proposals from the review of 2026-12-29 (Porta and Quagmire III), to decide:**
+  - U-29 names "`ALPHABET` and the letter wheel in `cipher-kit`", and its violation covers only a page or
+    `shared-domain`. `keywordAlphabet` and `missingLetters` now sit beside `ALPHABET` in `ui/alphabet.ts`. It could say
+    "`ALPHABET` and the helpers beside it", and count a new A–Z literal in `cipher-kit` outside that file;
+  - X-8 and the table of changes that cross layers say "class map" as if `MongoMappings.cs` must be edited for every
+    property. `AutoMap` covers a plain one, as it did for the Vigenère `alphabet`. They could ask for an integration
+    test that pins the stored element name instead;
+  - D-8 says a cipher that "uses another alphabet" is a new type, yet Quagmire III is a variant with its own order of
+    A–Z. It could say "symbols other than A–Z", which is what the glyph cipher is.
+- [ ] A browser tab still running the bundle from before Quagmire III keeps a setting's `alphabet` when the variant is
+  changed, and the server refuses the save with "The … variant has no alphabet of its own". A reload fixes it. It is the case the U-11 proposal of 2026-12-20
+  describes, so it is settled with that one.
 - [ ] The Vigenère summary line spaces out the variant id, so the first variant reads "Vigenere" without its accent. A
   plug-in's `summarize` has no catalog to read the name from.
 - [ ] **Guides for the parts that have none:** `Tests/E2E`, `infra` and `docs`. The first needs the rule that a step

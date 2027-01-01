@@ -15,6 +15,9 @@ namespace conundrum_ui_angular.Server.Models
     /// Gronsfeld, the digits.</param>
     /// <param name="Revision">The edit count, starting at 1. Send back the revision you loaded when saving: a stale one
     /// is refused with 409. Ignored on create.</param>
+    /// <param name="Alphabet">The alphabet the cipher counts along, for a variant with a mixed alphabet such as
+    /// <c>"QuagmireIII"</c>: the 26 letters A-Z, each once, in any order. Every other variant counts along A to Z and
+    /// takes none, so leave it out.</param>
     public record VigenereSettingDto(
         string? Id,
         DateOnly Date,
@@ -24,6 +27,7 @@ namespace conundrum_ui_angular.Server.Models
         string? BypassCharacters,
         string Variant,
         string Key,
-        int? Revision = null)
+        int? Revision = null,
+        string? Alphabet = null)
         : CipherSettingDto(Id, Date, Type, Name, Summary, BypassCharacters, Revision);
 }

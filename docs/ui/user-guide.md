@@ -37,8 +37,9 @@ Conundrum has three cipher types:
 - **Caesar** is usually **not reciprocal**. To read a Caesar message you switch the machine to
   **Decrypt**, with the same setting and start position as the sender. See
   [section 5](#5-using-a-caesar-setting).
-- **Vigenère** takes its shifts from a key word. Its relatives (Gronsfeld, Beaufort, Variant Beaufort
-  and Autokey) are variants of the same type. All but the Beaufort need **Decrypt** to be read. See
+- **Vigenère** takes its shifts from a key word. Its relatives (Gronsfeld, Beaufort, Variant Beaufort,
+  Autokey, Porta and Quagmire III) are variants of the same type. All but the Beaufort and the Porta
+  need **Decrypt** to be read. See
   [section 6](#6-using-a-vigenère-setting).
 
 Encryption always happens on the Conundrum server, so you need to be online and signed in.
@@ -483,7 +484,7 @@ The two Ls of `HELLO` come out as X and Z, so counting the most common letter no
 key has a weakness of its own: letters that are one key length apart share a shift, and someone who
 works out the length can take each shift as a Caesar. A longer key makes that harder.
 
-There are five variants. The last two columns show each one's key, and what it makes of `HELLOWORLD`:
+There are seven variants. The last two columns show each one's key, and what it makes of `HELLOWORLD`:
 
 | Variant | What is different | Key | `HELLOWORLD` becomes |
 | --- | --- | --- | --- |
@@ -492,11 +493,19 @@ There are five variants. The last two columns show each one's key, and what it m
 | **Beaufort** | Takes the letter away from the key | `LEMON` | `EABDZPQVDK` |
 | **Variant Beaufort** | Takes the key away from the letter | `LEMON` | `WAZXBLKFXQ` |
 | **Autokey** | After the key word, the message itself is the key | `LEMON` | `SIXZBDSCWR` |
+| **Porta** | Each pair of key letters swaps the two halves of the alphabet a different way | `LEMON` | `ZTRSIEMLSW` |
+| **Quagmire III** | Counts along a mixed alphabet instead of A to Z. The row shows the alphabet `KRYPTOSABCDEFGHIJLMNQUVWXZ` | `LEMON` | `OVCVXHJNVP` |
 
-Two of them behave in a way to know about:
+Four of them behave in a way to know about:
 
 - **Beaufort undoes itself**, as an Enigma does: encrypt `EABDZ` with the same key and `HELLO` comes
   back. There is no direction to choose.
+- **Porta undoes itself too.** A letter from A to M always becomes one from N to Z, and the other way
+  round. Two key letters share each of its 13 alphabets, so the keys `LEMON` and `KFMPM` give the same
+  ciphertext.
+- **Quagmire III has an alphabet as well as a key.** A key letter shifts by its place in that
+  alphabet, so both ends need the same one. With `KRYPTOS…` the key letter K shifts by nothing, where
+  on a plain Vigenère that is A.
 - **Autokey never repeats its key.** Its first five letters match the Vigenère's, and then they part,
   because the sixth letter is shifted by the H of `HELLO` and not by the L of `LEMON`.
 
@@ -505,32 +514,42 @@ Two of them behave in a way to know about:
 In **Settings**, pick the **Vigenère** card under **Cipher type**. Fill in **Name** and **Summary**,
 then:
 
-- **Variant**: one of the five above. If your key can't be used with the one you pick, the form puts in
+- **Variant**: one of the seven above. If your key can't be used with the one you pick, the form puts in
   an example key. Replace it with your own.
 - **Key**: up to 40 characters. They are letters, or digits for a Gronsfeld. If you type something the
   variant can't use, a warning below the box names it.
+- **Alphabet** and **Keyword** appear for a Quagmire III. The alphabet is the 26 letters in the order
+  the cipher counts them, and it starts as the one on the Kryptos sculpture. Type your own, or type a
+  **Keyword** to fill it in: the keyword's letters once each, then the rest of the alphabet. A warning
+  names any letter that is missing.
 
 Characters that pass through unchanged are set in the top part of the form
 ([section 1.3](#13-find-your-way-around-settings)). They don't use up a letter of the key.
 
 Try it in the **Test** panel, then choose **Save setting**. The Test panel shows the **Encrypt /
-Decrypt** switch for a Beaufort too, where it makes no difference.
+Decrypt** switch for a Beaufort and a Porta too, where it makes no difference.
+
+To read the first panel of the Kryptos sculpture, choose **Quagmire III**, leave the alphabet as it
+is, and type the key `PALIMPSEST`. Switch the Test panel to **Decrypt** and type `EMUFPHZLRFAXYUSD`.
+It reads `BETWEENSUBTLESHA`, the start of "between subtle shading and the absence of light".
 
 ### 6.3 Encrypt a Vigenère message
 
 1. Start a message on the setting, from **Settings** (**New message**) or **Messages**
    (**+ New message**).
-2. Check the **Encrypt / Decrypt** switch is on **Encrypt**. A Beaufort message has no switch.
+2. Check the **Encrypt / Decrypt** switch is on **Encrypt**. A Beaufort or Porta message has no switch.
 3. Type the message. The **upcoming key** shows the key letters still to come, with the next one
-   marked. On an Autokey you can watch your own message join the end of it.
+   marked. On an Autokey you can watch your own message join the end of it. A Quagmire III shows its
+   alphabet below the key.
 
 A message always starts at the beginning of the key, so there is no start position to agree on. The
 switch locks after the first letter. **Clear** unlocks it.
 
 ### 6.4 Decrypt a Vigenère message
 
-1. Start a new message on the sender's setting: the same variant and the same key.
-2. Switch to **Decrypt**, unless it is a Beaufort.
+1. Start a new message on the sender's setting: the same variant and the same key, and for a
+   Quagmire III the same alphabet.
+2. Switch to **Decrypt**, unless it is a Beaufort or a Porta.
 3. Type or paste the ciphertext. With the key `LEMON`, `SIXZB` decrypts to `HELLO`.
 
 Check an Autokey message letter by letter as you type it. Each letter you read becomes part of the key,

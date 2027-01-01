@@ -42,6 +42,19 @@ Feature: Messages
     And I type "QNXEPVYTWTWP" on the keyboard
     Then the tape reads "ATTAC KATDA WN"
 
+  Scenario: A Quagmire III reads the first panel of Kryptos
+    Given I am on the Settings Config page
+    When I choose the cipher type "Vigenère"
+    And I choose the Vigenère variant "Quagmire III"
+    And I enter the key "Palimpsest"
+    And I enter the name "E2E Kryptos"
+    And I save the setting
+    Then the saved settings list describes "E2E Kryptos" as "Quagmire III · Key PALIMPSEST · Alphabet KRYPTOSABCDEFGHIJLMNQUVWXZ · Bypass ␣"
+    When I start a new message with "E2E Kryptos"
+    And I switch the machine to "Decrypt"
+    And I type "EMUFPHZLRFAXYUSD" on the keyboard
+    Then the tape reads "BETWE ENSUB TLESH A"
+
   Scenario: The start can be set before the first letter only
     Given a cipher setting named "E2E Start" exists
     And I am on the Messages page

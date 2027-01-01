@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AboutComponent, DOCS_URL } from './about.component';
-import { ALPHABET, letterAt, ringNumber, shuffled } from './alphabet';
+import { ALPHABET, keywordAlphabet, letterAt, missingLetters, ringNumber, shuffled } from './alphabet';
 import { keptText } from './kept-text';
 import { KeyboardComponent } from './keyboard.component';
 import { LetterWheelComponent } from './letter-wheel.component';
@@ -19,6 +19,23 @@ describe('alphabet', () => {
 
     expect(letters.join('')).not.toBe(ALPHABET);
     expect([...letters].sort().join('')).toBe(ALPHABET);
+  });
+
+  it('makes an alphabet from a keyword', () => {
+    expect(keywordAlphabet('Kryptos')).toBe('KRYPTOSABCDEFGHIJLMNQUVWXZ');
+    expect(keywordAlphabet('hello, world')).toBe('HELOWRDABCFGIJKMNPQSTUVXYZ');
+    expect(keywordAlphabet('')).toBe(ALPHABET);
+  });
+
+  it.each([
+    [ALPHABET, ''],
+    ['ZYXWVUTSRQPONMLKJIHGFEDCBA', ''],
+    ['BBCDEFGHIJKLMNOPQRSTUVWXYZ', 'A'],
+    ['ABCDEFGHIJKLMNOPQRSTUVWX', 'YZ'],
+    ['ABCDEFGHIJKLMNOPQRSTUVWXY1', 'Z'],
+    ['', ALPHABET],
+  ])('names the letters that "%s" lacks', (letters, missing) => {
+    expect(missingLetters(letters)).toBe(missing);
   });
 });
 
