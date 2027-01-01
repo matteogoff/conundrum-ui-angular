@@ -9,9 +9,13 @@
   "configurations": [
     {
       // .NET API only (no SPA proxy). Opens Swagger when listening.
+      // launchSettingsProfile is null so the debugger ignores launchSettings.json. Left out, it
+      // applies the first profile there, which turns the SPA proxy on: the API then runs its own
+      // hidden "npm start" beside the serve-web task, and the two fight over the ports and dist/.
       "name": "API (.NET)",
       "type": "coreclr",
       "request": "launch",
+      "launchSettingsProfile": null,
       "preLaunchTask": "build-server",
       "program": "${workspaceFolder}/conundrum-ui-angular.Server/bin/Debug/net10.0/conundrum-ui-angular.Server.dll",
       "args": [],
@@ -51,20 +55,22 @@
       }
     },
     {
-      // Federation host + its remotes, opened in Edge.
+      // Federation host + its remotes, opened in Edge. Ending the session stops the dev servers.
       "name": "Web: shell + remotes (Edge)",
       "type": "msedge",
       "request": "launch",
       "preLaunchTask": "web-ready",
+      "postDebugTask": "stop-web",
       "url": "https://localhost:50700",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
     },
     {
-      // Federation host + its remotes, opened in Chrome.
+      // Federation host + its remotes, opened in Chrome. Ending the session stops the dev servers.
       "name": "Web: shell + remotes (Chrome)",
       "type": "chrome",
       "request": "launch",
       "preLaunchTask": "web-ready",
+      "postDebugTask": "stop-web",
       "url": "https://localhost:50700",
       "webRoot": "${workspaceFolder}/conundrum-ui-angular.client"
     },

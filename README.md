@@ -77,7 +77,7 @@ dotnet run                       # or: dotnet run --launch-profile https
 - **API (.NET)** — API only, opens Swagger.
 - **API + SPA proxy (.NET)** — API that auto-launches the Angular app.
 - **Web: shell + remotes (Edge/Chrome)** — the federation host + its remotes on
-  <https://localhost:50700>.
+  <https://localhost:50700>. Ending the debug session stops the dev servers.
 - **Web: …only** — a single remote standalone: a page (`:50710` / `:50720`) or a
   cipher with sample data (`:50730` / `:50740` / `:50750`).
 - **Full stack (API + Web)** — compound that runs the API and web together.

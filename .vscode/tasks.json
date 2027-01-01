@@ -25,7 +25,8 @@
       // via Native Federation.
       // Uses the SSL cert that the package.json "prestart" step exports from
       // dotnet dev-certs to .certs/ on every start.
-      // Keeps running: it is the dev server. "web-ready" below decides when it's usable.
+      // Keeps running while you debug: it is the dev server. "web-ready" below decides when it's
+      // usable, and "stop-web" ends it when the debug session does.
       // NX_TUI=false: in a VS Code terminal Nx would draw a full-screen UI, and VS Code
       // can't reliably find the pattern it waits for in that.
       "label": "serve-web",
@@ -55,6 +56,17 @@
       "dependsOn": "serve-web",
       "problemMatcher": [],
       "presentation": { "group": "web" }
+    },
+    {
+      // Ends serve-web. The "Web: shell + remotes" launch configurations run it when their debug
+      // session ends, so the dev servers don't stay behind holding their ports (a half-started set
+      // would otherwise be reused by the next launch). The input at the foot of this file does the
+      // work, by asking VS Code to end the task with that label; the echo only carries it.
+      "label": "stop-web",
+      "type": "shell",
+      "command": "echo ${input:stopServeWeb}",
+      "problemMatcher": [],
+      "presentation": { "reveal": "never", "group": "web" }
     },
     {
       // Serves ONLY the Messages remote as a standalone app on :50710.
@@ -145,6 +157,15 @@
         }
       },
       "presentation": { "group": "web" }
+    }
+  ],
+  "inputs": [
+    {
+      // Used by "stop-web".
+      "id": "stopServeWeb",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "serve-web"
     }
   ]
 }
