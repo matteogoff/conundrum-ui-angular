@@ -190,6 +190,21 @@ Content-Type: application/json
   "input": "AT DAWN"
 }
 
+### Read the first panel of the Kryptos sculpture on a Quagmire III (-> BETWEENSUBTLESHADINGANDTHEABSENC)
+POST {{host}}/api/v2/ciphers/vigenere/keys
+Authorization: Bearer {{token}}
+X-Test-User: {{testUser}}
+Content-Type: application/json
+
+{
+  "setting": {
+    "type": "Vigenere", "date": "2026-12-23", "name": "Draft", "bypassCharacters": " ",
+    "variant": "QuagmireIII", "key": "PALIMPSEST", "alphabet": "KRYPTOSABCDEFGHIJLMNQUVWXZ"
+  },
+  "direction": "decrypt",
+  "input": "EMUFPHZLRFAXYUSDJKZLDKRNSHGNFIVJ"
+}
+
 ### Delete the created setting
 DELETE {{host}}/api/ciphersettings/{{create.response.body.$.id}}
 Authorization: Bearer {{token}}

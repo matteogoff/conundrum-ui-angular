@@ -7,12 +7,13 @@ import {
   LetterWheelComponent,
   SectionComponent,
   keptText,
+  keywordAlphabet,
+  missingLetters,
   shuffled,
 } from '@conundrum/cipher-kit';
 import { AlphabetStripComponent } from './components/alphabet-strip.component';
 import { CaesarCatalog, CaesarPreset, CaesarSetting, stepOf, summarize } from './models/caesar';
-import { mapLine, mapProblem, matchingPreset, missingLetters, shiftHint, stepLine } from './models/caesar-form';
-import { keywordAlphabet } from './models/keyword-alphabet';
+import { mapLine, mapProblem, matchingPreset, shiftHint, stepLine } from './models/caesar-form';
 
 /**
  * Edits a Caesar setting. A ready-made cipher and the shift are always on show; the map and the step are in sections

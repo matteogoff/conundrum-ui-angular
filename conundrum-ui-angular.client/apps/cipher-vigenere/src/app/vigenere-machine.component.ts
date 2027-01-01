@@ -28,6 +28,11 @@ import { VigenereCatalog, VigenereSetting, VigenereState } from './models/vigene
     }
 
     <vigenere-upcoming-key [value]="message().state.upcomingKey" />
+    @if (message().key.alphabet; as alphabet) {
+      <p>
+        Alphabet <span class="alphabet">{{ alphabet }}</span>
+      </p>
+    }
 
     @if (typing()) {
       <p>
@@ -44,6 +49,7 @@ import { VigenereCatalog, VigenereSetting, VigenereState } from './models/vigene
     :host { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 22px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
     p { margin: 0; color: var(--muted); text-align: center; }
     b { font-family: var(--mono); font-size: 1.2em; color: var(--amber); }
+    .alphabet { font-family: var(--mono); letter-spacing: 0.12em; color: var(--text); overflow-wrap: anywhere; }
     @media (max-width: 760px) {
       :host { padding: 12px 4px; gap: 12px; }
     }

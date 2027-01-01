@@ -1,4 +1,4 @@
-import { ALPHABET } from '@conundrum/cipher-kit';
+import { ALPHABET, missingLetters } from '@conundrum/cipher-kit';
 import { CaesarPreset, CaesarSetting, stepOf } from './caesar';
 
 /** What a closed section of the form says about its part of the setting (D-10). */
@@ -31,11 +31,6 @@ export function matchingPreset(
 export function shiftHint(startingPosition: string): string {
   const shift = startingPosition.length === 1 ? ALPHABET.indexOf(startingPosition) : -1;
   return shift < 0 ? '' : `${startingPosition} = ${shift}. A is 0, B is 1, and so on.`;
-}
-
-/** The letters A-Z that the map lacks. A map of 26 characters lacks one whenever it repeats a letter or has another character. */
-export function missingLetters(map: string): string {
-  return [...ALPHABET].filter((letter) => !map.includes(letter)).join('');
 }
 
 /** What is wrong with the map, in a few words for the heading of its section, or nothing. */

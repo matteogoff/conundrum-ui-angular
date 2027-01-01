@@ -16,11 +16,12 @@ namespace Conundrum.Server.Tests.Unit
 
             // Assert
             Assert.Equal(40, catalog.MaxKeyLength);
-            Assert.Equal(new[] { "Beaufort" }, catalog.Variants.Where(v => v.Reciprocal).Select(v => v.Id));
+            Assert.Equal(new[] { "Beaufort", "Porta" }, catalog.Variants.Where(v => v.Reciprocal).Select(v => v.Id));
             Assert.Contains(catalog.Variants, v => v is { Id: "Gronsfeld", KeyCharacters: "0123456789" });
+            Assert.Equal(new[] { "QuagmireIII" }, catalog.Variants.Where(v => v.ExampleAlphabet != null).Select(v => v.Id));
             Assert.All(catalog.Variants, v =>
             {
-                var dto = new VigenereSettingDto(null, default, null, v.Name, v.Description, null, v.Id, v.ExampleKey);
+                var dto = new VigenereSettingDto(null, default, null, v.Name, v.Description, null, v.Id, v.ExampleKey, Alphabet: v.ExampleAlphabet);
                 Assert.True(VigenereSettingMapper.TryToDomain(dto, out _, out var errors), string.Join(" ", errors));
             });
         }
@@ -28,7 +29,11 @@ namespace Conundrum.Server.Tests.Unit
 
     public class VigenereSettingMapperTests
     {
+        private const string Kryptos = "KRYPTOSABCDEFGHIJLMNQUVWXZ";
+
         private static VigenereSettingDto Dto() => new("665f1c2e9b1d4a3f2c8e7a10", new DateOnly(2026, 12, 20), "Vigenere", "Dawn", "A summary", " -", "Autokey", "QUEENLY", 4);
+
+        private static VigenereSettingDto Mixed() => Dto() with { Variant = "QuagmireIII", Key = "PALIMPSEST", Alphabet = Kryptos };
 
         [Fact]
         public void RoundTrip_KeepsEveryField()
@@ -40,6 +45,27 @@ namespace Conundrum.Server.Tests.Unit
             Assert.Empty(errors);
             Assert.Equal(new[] { ' ', '-' }, setting.BypassCharacters);
             Assert.Equal(Dto(), VigenereSettingMapper.ToDto(setting));
+        }
+
+        [Fact]
+        public void RoundTrip_KeepsTheAlphabetOfAVariantThatHasOne()
+        {
+            // Act
+            Assert.True(VigenereSettingMapper.TryToDomain(Mixed(), out var setting, out _));
+
+            // Assert
+            Assert.Equal(Kryptos, setting.Alphabet);
+            Assert.Equal(Mixed(), VigenereSettingMapper.ToDto(setting));
+        }
+
+        [Fact]
+        public void TryToDomain_AnEmptyAlphabet_IsNone()
+        {
+            // Act
+            Assert.True(VigenereSettingMapper.TryToDomain(Dto() with { Alphabet = "" }, out var setting, out _));
+
+            // Assert: what is stored says the same thing one way, not two.
+            Assert.Null(setting.Alphabet);
         }
 
         [Theory]
@@ -61,12 +87,16 @@ namespace Conundrum.Server.Tests.Unit
         {
             { Dto() with { Type = "Caesar" }, "Type must be" },
             { Dto() with { Name = " " }, "Name is required" },
-            { Dto() with { Variant = "Porta" }, "Unknown variant" },
+            { Dto() with { Variant = "Quagmire" }, "Unknown variant" },
             { Dto() with { Variant = null! }, "Unknown variant" },
             { Dto() with { Key = "" }, "Key must have" },
             { Dto() with { Key = null! }, "Key must have" },
             { Dto() with { Key = "31415" }, "Key must contain" },
             { Dto() with { BypassCharacters = " X" }, "Bypass characters must not" },
+            { Dto() with { Alphabet = Kryptos }, "The Autokey variant has no alphabet" },
+            { Mixed() with { Alphabet = null }, "Alphabet must contain each letter" },
+            { Mixed() with { Alphabet = "kryptosabcdefghijlmnquvwxz" }, "Alphabet must contain each letter" },
+            { Mixed() with { Alphabet = "KRYPTOS" }, "Alphabet must contain each letter" },
         };
 
         [Theory]
@@ -88,8 +118,8 @@ namespace Conundrum.Server.Tests.Unit
 
         private readonly InMemoryCipherSettingsRepository _repository = new();
 
-        private static VigenereSettingDto Setting(string variant = "Vigenere", string key = "LEMON")
-            => new(null, default, "Vigenere", "Dawn", null, " ", variant, key);
+        private static VigenereSettingDto Setting(string variant = "Vigenere", string key = "LEMON", string? alphabet = null)
+            => new(null, default, "Vigenere", "Dawn", null, " ", variant, key, Alphabet: alphabet);
 
         private Task<CipherKeysResult> PressAsync(VigenereKeysRequest request)
             => new VigenereKeysHandler(_repository, TestCiphers.Mapper, new FakeCurrentUser(UserA), new FixedTimeProvider(Now), NullLogger<VigenereKeysHandler>.Instance)
@@ -111,14 +141,16 @@ namespace Conundrum.Server.Tests.Unit
         }
 
         [Theory]
-        [InlineData("Vigenere", "LEMON", "attack at dawn", "LXFOPV EF RNHR")]
-        [InlineData("Beaufort", "FORTIFICATION", "defend the east", "CKMPVC PVW PIWU")]
-        [InlineData("Autokey", "QUEENLY", "attack at dawn", "QNXEPV YT WTWP")]
-        public async Task Press_InlineSetting_MatchesTheVectorInBothDirections(string variant, string key, string plaintext, string ciphertext)
+        [InlineData("Vigenere", "LEMON", null, "attack at dawn", "LXFOPV EF RNHR")]
+        [InlineData("Beaufort", "FORTIFICATION", null, "defend the east", "CKMPVC PVW PIWU")]
+        [InlineData("Autokey", "QUEENLY", null, "attack at dawn", "QNXEPV YT WTWP")]
+        [InlineData("Porta", "PORTA", null, "encipherment is reciprocal", "YGXRCOYJVRGM QJ EYWQGEHWVU")]
+        [InlineData("QuagmireIII", "PALIMPSEST", "KRYPTOSABCDEFGHIJLMNQUVWXZ", "between subtle shading", "EMUFPHZ LRFAXY USDJKZL")]
+        public async Task Press_InlineSetting_MatchesTheVectorInBothDirections(string variant, string key, string? alphabet, string plaintext, string ciphertext)
         {
             // Act
-            var encrypted = Response(await PressAsync(new VigenereKeysRequest { Setting = Setting(variant, key), Direction = "encrypt", Input = plaintext }));
-            var decrypted = Response(await PressAsync(new VigenereKeysRequest { Setting = Setting(variant, key), Direction = "decrypt", Input = ciphertext.ToLowerInvariant() }));
+            var encrypted = Response(await PressAsync(new VigenereKeysRequest { Setting = Setting(variant, key, alphabet), Direction = "encrypt", Input = plaintext }));
+            var decrypted = Response(await PressAsync(new VigenereKeysRequest { Setting = Setting(variant, key, alphabet), Direction = "decrypt", Input = ciphertext.ToLowerInvariant() }));
 
             // Assert
             Assert.Equal(ciphertext, Output(encrypted));

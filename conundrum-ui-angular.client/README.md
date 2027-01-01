@@ -42,8 +42,9 @@ serves the built client in production.
     procedure.
   - `cipherCaesar` — the substitution map with presets, a keyword and a multiplier
     to fill it, how far the shift moves, and an Encrypt / Decrypt switch.
-  - `cipherVigenere` — the variant and its key, and a machine that shows the key
-    letters still to come. The Encrypt / Decrypt switch is hidden for a variant that
+  - `cipherVigenere` — the variant and its key, the alphabet of a variant that
+    counts along its own (with a keyword to fill it), and a machine that shows the
+    key letters still to come. The Encrypt / Decrypt switch is hidden for a variant that
     works the same both ways.
 - **`cipher-kit`** (`@conundrum/cipher-kit`) — the plug-in contract, the registry
   that finds plug-ins, the gateway that runs ciphers on the server, the components

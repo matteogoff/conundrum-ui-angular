@@ -108,7 +108,7 @@ namespace Conundrum.E2E.Ui.Features
         
         private static global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages InitializeCucumberMessages()
         {
-            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Messages.feature.ndjson", 9);
+            return new global::Reqnroll.Formatters.RuntimeSupport.FeatureLevelCucumberMessages("Features/Messages.feature.ndjson", 10);
         }
         
         async global::System.Threading.Tasks.Task global::Xunit.IAsyncLifetime.InitializeAsync()
@@ -307,15 +307,15 @@ namespace Conundrum.E2E.Ui.Features
             await this.ScenarioCleanupAsync();
         }
         
-        [global::Xunit.SkippableFactAttribute(DisplayName="The start can be set before the first letter only")]
+        [global::Xunit.SkippableFactAttribute(DisplayName="A Quagmire III reads the first panel of Kryptos")]
         [global::Xunit.TraitAttribute("FeatureTitle", "Messages")]
-        [global::Xunit.TraitAttribute("Description", "The start can be set before the first letter only")]
-        public async global::System.Threading.Tasks.Task TheStartCanBeSetBeforeTheFirstLetterOnly()
+        [global::Xunit.TraitAttribute("Description", "A Quagmire III reads the first panel of Kryptos")]
+        public async global::System.Threading.Tasks.Task AQuagmireIIIReadsTheFirstPanelOfKryptos()
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
             string pickleIndex = "3";
-            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("The start can be set before the first letter only", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A Quagmire III reads the first panel of Kryptos", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
 #line 45
@@ -329,33 +329,92 @@ namespace Conundrum.E2E.Ui.Features
             {
                 await this.ScenarioStartAsync();
 #line 46
-    await testRunner.GivenAsync("a cipher setting named \"E2E Start\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+    await testRunner.GivenAsync("I am on the Settings Config page", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
 #line 47
-    await testRunner.AndAsync("I am on the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+    await testRunner.WhenAsync("I choose the cipher type \"Vigenère\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 48
-    await testRunner.WhenAsync("I start a message from \"E2E Start\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.AndAsync("I choose the Vigenère variant \"Quagmire III\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 49
-    await testRunner.AndAsync("I turn the \"Right rotor\" up one letter", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+    await testRunner.AndAsync("I enter the key \"Palimpsest\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 50
-    await testRunner.ThenAsync("the \"Right rotor\" shows \"B\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.AndAsync("I enter the name \"E2E Kryptos\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 51
-    await testRunner.WhenAsync("I press the on-screen key \"X\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.AndAsync("I save the setting", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 52
-    await testRunner.ThenAsync("the \"Right rotor\" is locked", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.ThenAsync("the saved settings list describes \"E2E Kryptos\" as \"Quagmire III · Key PALIMPSEST" +
+                        " · Alphabet KRYPTOSABCDEFGHIJLMNQUVWXZ · Bypass ␣\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
 #line 53
-    await testRunner.WhenAsync("I clear the message", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+    await testRunner.WhenAsync("I start a new message with \"E2E Kryptos\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
 #line 54
-    await testRunner.ThenAsync("the \"Right rotor\" shows \"B\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+    await testRunner.AndAsync("I switch the machine to \"Decrypt\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
 #line 55
+    await testRunner.AndAsync("I type \"EMUFPHZLRFAXYUSD\" on the keyboard", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 56
+    await testRunner.ThenAsync("the tape reads \"BETWE ENSUB TLESH A\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+            }
+            await this.ScenarioCleanupAsync();
+        }
+        
+        [global::Xunit.SkippableFactAttribute(DisplayName="The start can be set before the first letter only")]
+        [global::Xunit.TraitAttribute("FeatureTitle", "Messages")]
+        [global::Xunit.TraitAttribute("Description", "The start can be set before the first letter only")]
+        public async global::System.Threading.Tasks.Task TheStartCanBeSetBeforeTheFirstLetterOnly()
+        {
+            string[] tagsOfScenario = ((string[])(null));
+            global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
+            string pickleIndex = "4";
+            global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("The start can be set before the first letter only", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
+            string[] tagsOfRule = ((string[])(null));
+            global::Reqnroll.RuleInfo ruleInfo = null;
+#line 58
+  this.ScenarioInitialize(scenarioInfo, ruleInfo);
+#line hidden
+            if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
+            {
+                await testRunner.SkipScenarioAsync();
+            }
+            else
+            {
+                await this.ScenarioStartAsync();
+#line 59
+    await testRunner.GivenAsync("a cipher setting named \"E2E Start\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
+#line hidden
+#line 60
+    await testRunner.AndAsync("I am on the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 61
+    await testRunner.WhenAsync("I start a message from \"E2E Start\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 62
+    await testRunner.AndAsync("I turn the \"Right rotor\" up one letter", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
+#line hidden
+#line 63
+    await testRunner.ThenAsync("the \"Right rotor\" shows \"B\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 64
+    await testRunner.WhenAsync("I press the on-screen key \"X\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 65
+    await testRunner.ThenAsync("the \"Right rotor\" is locked", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 66
+    await testRunner.WhenAsync("I clear the message", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
+#line hidden
+#line 67
+    await testRunner.ThenAsync("the \"Right rotor\" shows \"B\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
+#line hidden
+#line 68
     await testRunner.AndAsync("the \"Right rotor\" is not locked", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -369,11 +428,11 @@ namespace Conundrum.E2E.Ui.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "4";
+            string pickleIndex = "5";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A pasted message leaves the tape alone", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 57
+#line 70
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -383,22 +442,22 @@ namespace Conundrum.E2E.Ui.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 58
+#line 71
     await testRunner.GivenAsync("a cipher setting named \"E2E Paste\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 59
+#line 72
     await testRunner.AndAsync("I am on the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 60
+#line 73
     await testRunner.WhenAsync("I start a message from \"E2E Paste\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 61
+#line 74
     await testRunner.AndAsync("I paste \"HELLOWORLD\" and encode it", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 62
+#line 75
     await testRunner.ThenAsync("the pasted message is enciphered to 10 letters", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 63
+#line 76
     await testRunner.AndAsync("the tape is empty", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
             }
@@ -412,11 +471,11 @@ namespace Conundrum.E2E.Ui.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "5";
+            string pickleIndex = "6";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("Messages are still there after a reload", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 65
+#line 78
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -426,34 +485,34 @@ namespace Conundrum.E2E.Ui.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 66
+#line 79
     await testRunner.GivenAsync("a cipher setting named \"E2E First\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 67
+#line 80
     await testRunner.AndAsync("a cipher setting named \"E2E Second\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 68
+#line 81
     await testRunner.AndAsync("I am on the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 69
+#line 82
     await testRunner.WhenAsync("I start a message from \"E2E First\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 70
+#line 83
     await testRunner.AndAsync("I type \"ONE\" on the keyboard", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 71
+#line 84
     await testRunner.AndAsync("I start another message from \"E2E Second\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 72
+#line 85
     await testRunner.AndAsync("I open the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 73
+#line 86
     await testRunner.ThenAsync("the message tabs are \"E2E First\" and \"E2E Second\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 74
+#line 87
     await testRunner.WhenAsync("I choose the message \"E2E First\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 75
+#line 88
     await testRunner.ThenAsync("the tape shows 3 enciphered letters", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }
@@ -467,11 +526,11 @@ namespace Conundrum.E2E.Ui.Features
         {
             string[] tagsOfScenario = ((string[])(null));
             global::System.Collections.Specialized.OrderedDictionary argumentsOfScenario = new global::System.Collections.Specialized.OrderedDictionary();
-            string pickleIndex = "6";
+            string pickleIndex = "7";
             global::Reqnroll.ScenarioInfo scenarioInfo = new global::Reqnroll.ScenarioInfo("A closed message can be brought back", null, tagsOfScenario, argumentsOfScenario, featureTags, pickleIndex);
             string[] tagsOfRule = ((string[])(null));
             global::Reqnroll.RuleInfo ruleInfo = null;
-#line 77
+#line 90
   this.ScenarioInitialize(scenarioInfo, ruleInfo);
 #line hidden
             if ((global::Reqnroll.TagHelper.ContainsIgnoreTag(scenarioInfo.CombinedTags) || global::Reqnroll.TagHelper.ContainsIgnoreTag(featureTags)))
@@ -481,28 +540,28 @@ namespace Conundrum.E2E.Ui.Features
             else
             {
                 await this.ScenarioStartAsync();
-#line 78
+#line 91
     await testRunner.GivenAsync("a cipher setting named \"E2E Closed\" exists", ((string)(null)), ((global::Reqnroll.Table)(null)), "Given ");
 #line hidden
-#line 79
+#line 92
     await testRunner.AndAsync("I am on the Messages page", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 80
+#line 93
     await testRunner.WhenAsync("I start a message from \"E2E Closed\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 81
+#line 94
     await testRunner.AndAsync("I type \"ABC\" on the keyboard", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 82
+#line 95
     await testRunner.AndAsync("I close the message \"E2E Closed\"", ((string)(null)), ((global::Reqnroll.Table)(null)), "And ");
 #line hidden
-#line 83
+#line 96
     await testRunner.ThenAsync("no messages are open", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
-#line 84
+#line 97
     await testRunner.WhenAsync("I undo closing the message", ((string)(null)), ((global::Reqnroll.Table)(null)), "When ");
 #line hidden
-#line 85
+#line 98
     await testRunner.ThenAsync("the tape shows 3 enciphered letters", ((string)(null)), ((global::Reqnroll.Table)(null)), "Then ");
 #line hidden
             }

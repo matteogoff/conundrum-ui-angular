@@ -51,5 +51,23 @@ export const sampleCatalog: VigenereCatalog = {
       exampleKey: 'QUEENLY',
       reciprocal: false,
     },
+    {
+      id: 'Porta',
+      name: 'Porta',
+      description: 'Each pair of key letters swaps the two halves of the alphabet a different way. The same steps encrypt and decrypt.',
+      keyCharacters: LETTERS,
+      exampleKey: 'PORTA',
+      reciprocal: true,
+      exampleAlphabet: null,
+    },
+    {
+      id: 'QuagmireIII',
+      name: 'Quagmire III',
+      description: 'A Vigenère that counts along a mixed alphabet instead of A to Z. The Kryptos sculpture uses this one.',
+      keyCharacters: LETTERS,
+      exampleKey: 'PALIMPSEST',
+      reciprocal: false,
+      exampleAlphabet: 'KRYPTOSABCDEFGHIJLMNQUVWXZ',
+    },
   ],
 };

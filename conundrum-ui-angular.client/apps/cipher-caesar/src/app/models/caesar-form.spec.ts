@@ -1,5 +1,5 @@
 import { sampleCatalog } from '../testing/caesar-samples';
-import { mapLine, mapProblem, matchingPreset, missingLetters, shiftHint, stepLine } from './caesar-form';
+import { mapLine, mapProblem, matchingPreset, shiftHint, stepLine } from './caesar-form';
 
 const PLAIN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const { presets } = sampleCatalog;
@@ -43,21 +43,18 @@ describe('shiftHint', () => {
   });
 });
 
-describe('missingLetters and mapProblem', () => {
+describe('mapProblem', () => {
   it('finds nothing wrong with a map that has every letter', () => {
-    expect(missingLetters(PLAIN)).toBe('');
+    expect(mapProblem(PLAIN)).toBe('');
     expect(mapProblem('ZYXWVUTSRQPONMLKJIHGFEDCBA')).toBe('');
   });
 
-  it.each([
-    ['BBCDEFGHIJKLMNOPQRSTUVWXYZ', 'A'],
-    ['ABCDEFGHIJKLMNOPQRSTUVWX', 'YZ'],
-    ['ABCDEFGHIJKLMNOPQRSTUVWXY1', 'Z'],
-    ['', PLAIN],
-  ])('names the letters that "%s" lacks, as one problem', (map, missing) => {
-    expect(missingLetters(map)).toBe(missing);
-    expect(mapProblem(map)).toBe('1 problem');
-  });
+  it.each(['BBCDEFGHIJKLMNOPQRSTUVWXYZ', 'ABCDEFGHIJKLMNOPQRSTUVWX', 'ABCDEFGHIJKLMNOPQRSTUVWXY1', ''])(
+    'counts "%s", which lacks a letter, as one problem',
+    (map) => {
+      expect(mapProblem(map)).toBe('1 problem');
+    },
+  );
 });
 
 describe('mapLine', () => {

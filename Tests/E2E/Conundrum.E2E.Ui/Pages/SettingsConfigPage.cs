@@ -98,6 +98,18 @@ namespace Conundrum.E2E.Ui.Pages
         public ILocator VigenereVariant => _page.Locator("vigenere-configurator").GetByLabel("Variant");
 
         /// <summary>
+        /// Picks a Vigenère variant by its name, and waits for the setting's line to name it. Without the wait, the
+        /// next change starts from the setting as it was, and puts the old variant back.
+        /// </summary>
+        public async Task ChooseVigenereVariantAsync(string name)
+        {
+            await VigenereVariant.SelectOptionAsync(name);
+
+            // The line writes the variant by its id, which has no accent.
+            await Expect(_page.Locator("vigenere-configurator p.mono")).ToContainTextAsync($"{name.Replace('è', 'e')} · Key");
+        }
+
+        /// <summary>
         /// The key of a Vigenère setting.
         /// </summary>
         public ILocator VigenereKey => _page.Locator("vigenere-configurator input.key");

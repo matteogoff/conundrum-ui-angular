@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { DOCS_URL } from '@conundrum/cipher-kit';
-import { VigenereCatalog, VigenereSetting, VigenereState } from './models/vigenere';
+import { VigenereCatalog, VigenereSetting, VigenereState, VigenereVariant, withVariant } from './models/vigenere';
 import { plugin } from './plugin';
 import { sampleCatalog } from './testing/vigenere-samples';
 import { VigenereConfiguratorComponent } from './vigenere-configurator.component';
 import { VigenereMachineComponent } from './vigenere-machine.component';
 
 const setting = plugin.newSetting(sampleCatalog);
+const KRYPTOS = 'KRYPTOSABCDEFGHIJLMNQUVWXZ';
+const variantOf = (id: string) => sampleCatalog.variants.find((variant) => variant.id === id) as VigenereVariant;
 
 describe('Vigenère plug-in', () => {
   it('starts a new setting from the first variant and its example key', () => {
@@ -18,6 +20,26 @@ describe('Vigenère plug-in', () => {
     expect(plugin.summarize({ ...setting, variant: 'VariantBeaufort', key: '', bypassCharacters: '' })).toBe(
       'Variant Beaufort · Key none · Bypass none',
     );
+    expect(plugin.summarize({ ...setting, variant: 'QuagmireIII', key: 'PALIMPSEST', alphabet: KRYPTOS })).toBe(
+      `Quagmire III · Key PALIMPSEST · Alphabet ${KRYPTOS} · Bypass ␣`,
+    );
+    expect(plugin.summarize({ ...setting, alphabet: null })).toBe('Vigenere · Key LEMON · Bypass ␣');
+  });
+
+  it('gives a setting an alphabet only while its variant has one', () => {
+    expect(setting.alphabet).toBeUndefined();
+
+    const mixed = withVariant(setting, variantOf('QuagmireIII'));
+    expect(mixed).toEqual({ variant: 'QuagmireIII', key: 'LEMON', alphabet: KRYPTOS });
+    expect(withVariant({ ...mixed, alphabet: 'ZYXWVUTSRQPONMLKJIHGFEDCBA' }, variantOf('QuagmireIII')).alphabet).toBe(
+      'ZYXWVUTSRQPONMLKJIHGFEDCBA',
+    );
+    expect(withVariant(mixed, variantOf('Porta'))).toEqual({ variant: 'Porta', key: 'LEMON', alphabet: undefined });
+  });
+
+  it('starts from the example key where the variant can’t take the one there is, or there is none', () => {
+    expect(withVariant({ key: 'LEMON' }, variantOf('Gronsfeld')).key).toBe('31415');
+    expect(withVariant({ key: '' }, variantOf('Porta')).key).toBe('PORTA');
   });
 
   it('always sends a direction: the state’s, unless the caller overrides it', () => {
@@ -101,6 +123,8 @@ describe('VigenereConfiguratorComponent', () => {
       'Beaufort',
       'Variant Beaufort',
       'Autokey',
+      'Porta',
+      'Quagmire III',
     ]);
 
     await choose('Autokey');
@@ -118,6 +142,48 @@ describe('VigenereConfiguratorComponent', () => {
     await choose('Gronsfeld');
     expect(current()).toMatchObject({ variant: 'Gronsfeld', key: '31415' });
     expect(element.textContent).toContain('0 to 9');
+  });
+
+  it('has an alphabet and a keyword for a variant with a mixed alphabet, and for no other', async () => {
+    const { element, choose, current } = await open();
+    const labels = () => [...element.querySelectorAll('label')].map((label) => label.textContent?.trim().split(/\s/)[0]);
+
+    await choose('Quagmire III');
+
+    expect(labels()).toEqual(['Variant', 'Key', 'Alphabet', 'Keyword']);
+    expect(current()).toMatchObject({ variant: 'QuagmireIII', key: 'LEMON', alphabet: KRYPTOS });
+    expect(element.querySelectorAll('input')[1].value).toBe(KRYPTOS);
+    expect(element.querySelector('p.mono')?.textContent).toContain(`Alphabet ${KRYPTOS}`);
+
+    await choose('Porta');
+
+    expect(labels()).toEqual(['Variant', 'Key']);
+    expect(current().alphabet).toBeUndefined();
+  });
+
+  it('fills the alphabet from a keyword, and says which letters a typed one lacks', async () => {
+    const { element, choose, current } = await open();
+    await choose('Quagmire III');
+    const [, alphabet, keyword] = element.querySelectorAll('input');
+    const typeIn = async (input: HTMLInputElement, text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    await typeIn(keyword, 'automobile');
+
+    expect(current().alphabet).toBe('AUTOMBILECDFGHJKNPQRSVWXYZ');
+    expect(alphabet.value).toBe('AUTOMBILECDFGHJKNPQRSVWXYZ');
+    expect(keyword.value).toBe('automobile');
+    expect(element.querySelector('.warning')).toBeNull();
+
+    await typeIn(alphabet, 'automobile');
+
+    expect(current().alphabet).toBe('AUTOMOBILE');
+    expect(alphabet.value).toBe('automobile');
+    expect(keyword.value).toBe('');
+    expect(element.querySelector('.warning')?.textContent).toContain('The alphabet needs each letter once. Missing: CDFGHJKNPQRSVWXYZ');
   });
 
   it('upper-cases the key in the setting but not under the caret, and stops at the longest key', async () => {
@@ -179,6 +245,14 @@ describe('VigenereMachineComponent', () => {
 
     expect(element.querySelector('[aria-label="Direction"]')).toBeNull();
     expect(element.textContent).toContain('Beaufort encrypts and decrypts the same way.');
+  });
+
+  it('shows the alphabet of a setting that has one', () => {
+    expect(open(false).element.textContent).not.toContain('Alphabet');
+
+    const { element } = open(false, { ...setting, variant: 'QuagmireIII', alphabet: KRYPTOS });
+
+    expect(element.querySelector('.alphabet')?.textContent).toBe(KRYPTOS);
   });
 
   it('has no keys while a message is pasted', () => {

@@ -55,7 +55,7 @@ namespace Conundrum.E2E.Ui.StepDefinitions
         public Task WhenIChooseTheEnigmaModel(string name) => _settings.ChooseModelAsync(name);
 
         [When("I choose the Vigenère variant {string}")]
-        public Task WhenIChooseTheVigenereVariant(string name) => _settings.VigenereVariant.SelectOptionAsync(name);
+        public Task WhenIChooseTheVigenereVariant(string name) => _settings.ChooseVigenereVariantAsync(name);
 
         [When("I enter the key {string}")]
         public Task WhenIEnterTheKey(string key) => _settings.VigenereKey.FillAsync(key);

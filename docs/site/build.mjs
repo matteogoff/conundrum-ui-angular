@@ -33,7 +33,7 @@ const pages = [
   },
   {
     src: 'ciphers/vigenere.md', nav: 'Vigenère', title: 'The Vigenère cipher', group: 'The ciphers',
-    blurb: 'A key word that moves the shift with every letter. Bellaso, Beaufort and Kasiski, the five variants, and a six-step guide.',
+    blurb: 'A key word that moves the shift with every letter. Bellaso, Beaufort and Kasiski, the seven variants, a panel of Kryptos to read, and a six-step guide.',
   },
   {
     src: 'ciphers/enigma.md', nav: 'Enigma', title: 'The Enigma machine', group: 'The ciphers',
@@ -65,7 +65,7 @@ const pages = [
   },
   {
     src: 'ui/caesar-and-vigenere-plan.md', nav: 'Caesar plan', title: 'Caesar options and Vigenère plan', group: 'Where it is going',
-    blurb: 'Which classical cipher goes where, a step that gives the classic Caesar, ROT13 and Atbash and a Vigenère type with four relatives. Both are built; Kryptos and Porta are planned. With test vectors.',
+    blurb: 'Which classical cipher goes where, a step that gives the classic Caesar, ROT13 and Atbash and a Vigenère type with six relatives, Porta and the Quagmire III of Kryptos among them. All of it is built. With test vectors.',
   },
   {
     src: 'ui/glyph-cipher-plan.md', nav: 'Glyph plan', title: 'Glyph cipher plan', group: 'Where it is going',
